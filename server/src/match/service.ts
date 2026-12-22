@@ -104,6 +104,9 @@ export class MatchService {
   async bowl(matchId: string, force?: ForcedEvent): Promise<BallMessage> {
     const startedAt = performance.now();
     const { ball, snapshot } = await this.db.transaction(async (tx) => {
+      // Waiting for the disk sometimes took over half a second on the shared host. If Postgres itself
+      // crashes, the last ball may be lost and bowled again, but the stored match stays consistent.
+      await tx.execute(sql`set local synchronous_commit = off`);
       const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update');
       if (!match) throw matchNotFound();
 

@@ -77,6 +77,7 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 - **Balls are the only record of play.** `server/src/cricket/scoring.ts` computes every score, batting line and bowling line from them. The tests compare it with a separate recount over 300 simulated matches.
 - **The demo match never stops.** A ball is bowled every 2.5 seconds (`BALL_INTERVAL_MS`). When a match ends, the next ball starts a new one, called a loop.
 - **`seq` never resets.** The match row is locked while a ball is stored, so two servers can't use the same number.
+- **Balls don't wait for the disk.** They are committed to Postgres before any fan sees them, but with `synchronous_commit` off, because disk stalls on the free host delayed some by over half a second. If Postgres itself crashes, the last ball may be lost and bowled again.
 - **One server bowls at a time.** It holds a Postgres advisory lock. If it stops, another server takes over within a couple of seconds and carries on from the last stored ball.
 - **Replay goes back to the start of the previous loop.** A client with an older `since` can tell from `firstSeq`, because it is more than `since + 1`.
 - **Overs are numbered from 0**, so `over: 4, ball: 3` is shown as 4.3. A wide or no-ball shares its number with the ball bowled again.
