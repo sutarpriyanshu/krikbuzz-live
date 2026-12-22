@@ -4,6 +4,11 @@ const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 /** How long to leave a model alone after it reports that the free limit is used up. */
 const LIMIT_PAUSE_MS = 30_000;
 const FAILURE_PAUSE_MS = 5_000;
+/** A new key can't use every model, and that won't change while the server runs. */
+const NOT_FOUND_PAUSE_MS = 3_600_000;
+/** When to stop waiting for one model alone. Most answers take about 700 ms. */
+const SLOW_MS = 900;
+const PAUSES: Record<number, number> = { 404: NOT_FOUND_PAUSE_MS, 429: LIMIT_PAUSE_MS };
 
 export interface AiRequest<T> {
   /** Trusted instructions. Anything written by a fan belongs in `input`. */
@@ -11,7 +16,7 @@ export interface AiRequest<T> {
   input: unknown;
   output: z.ZodType<T>;
   maxTokens: number;
-  /** For the whole call, including a second model if the first one fails. */
+  /** For the whole call, whichever models it takes. */
   timeoutMs: number;
 }
 
@@ -45,12 +50,18 @@ class Model {
   lastError: string | null = null;
   pausedUntil = 0;
   constructor(readonly id: string) {}
+
+  fail(message: string) {
+    this.failed += 1;
+    this.lastError = message.slice(0, 120);
+  }
 }
 
-/** Calls Gemini over REST, trying each model in turn. Every model has its own free limit. */
+/** Calls Gemini over REST, across several models. Every model has its own free limit. */
 export class Gemini implements Ai {
   private models: Model[];
   private times: number[] = [];
+  private timedOut = 0;
 
   constructor(
     private key: string,
@@ -60,24 +71,57 @@ export class Gemini implements Ai {
     this.models = modelIds.map((id) => new Model(id));
   }
 
-  async ask<T>(request: AiRequest<T>): Promise<T> {
-    const signal = AbortSignal.timeout(request.timeoutMs);
-    for (const model of this.models) {
-      if (model.pausedUntil > Date.now()) continue;
-      if (signal.aborted) break;
+  /**
+   * Asks the first model, and the next one as soon as the first fails or is slow. The first usable
+   * answer wins. The free service often stalls on one model while another is quick.
+   */
+  ask<T>(request: AiRequest<T>): Promise<T> {
+    const { promise, resolve, reject } = Promise.withResolvers<T>();
+    const queue = this.models.filter((model) => model.pausedUntil <= Date.now());
+    const stop = new AbortController();
+    let settled = false;
+    let running = 0;
+    let hedge: NodeJS.Timeout | undefined;
+
+    const finish = (settle: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedge);
+      clearTimeout(deadline);
+      settle();
+      stop.abort();
+    };
+    const giveUp = () => finish(() => reject(new AiUnavailable('No AI model is available right now.')));
+    const startNext = () => {
+      clearTimeout(hedge);
+      const model = queue.shift();
+      if (settled) return;
+      if (!model) return running === 0 ? giveUp() : undefined;
+      running += 1;
+      hedge = setTimeout(startNext, SLOW_MS);
       const startedAt = performance.now();
-      try {
-        const answer = await this.call(model, request, signal);
-        model.answered += 1;
-        this.times = [...this.times.slice(-49), Math.round(performance.now() - startedAt)];
-        return answer;
-      } catch (error) {
-        if (error instanceof AiRefused) throw error;
-        model.failed += 1;
-        model.lastError = signal.aborted ? 'timeout' : (error as Error).message.slice(0, 120);
-      }
-    }
-    throw new AiUnavailable('No AI model is available right now.');
+      this.call(model, request, stop.signal).then(
+        (answer) => {
+          if (settled) return;
+          model.answered += 1;
+          this.times = [...this.times.slice(-49), Math.round(performance.now() - startedAt)];
+          finish(() => resolve(answer));
+        },
+        (error: Error) => {
+          if (settled) return;
+          if (error instanceof AiRefused) return finish(() => reject(error));
+          running -= 1;
+          model.fail(error.message);
+          startNext();
+        },
+      );
+    };
+    const deadline = setTimeout(() => {
+      this.timedOut += 1;
+      giveUp();
+    }, request.timeoutMs);
+    startNext();
+    return promise;
   }
 
   status() {
@@ -90,6 +134,7 @@ export class Gemini implements Ai {
         lastError,
         paused: pausedUntil > Date.now(),
       })),
+      timedOut: this.timedOut,
       medianMs: sorted[Math.floor(sorted.length / 2)] ?? null,
     };
   }
@@ -114,7 +159,7 @@ export class Gemini implements Ai {
     });
     if (!response.ok) {
       await response.body?.cancel();
-      model.pausedUntil = Date.now() + (response.status === 429 ? LIMIT_PAUSE_MS : FAILURE_PAUSE_MS);
+      model.pausedUntil = Date.now() + (PAUSES[response.status] ?? FAILURE_PAUSE_MS);
       throw new Error(`HTTP ${response.status}`);
     }
 
@@ -135,5 +180,5 @@ export class Gemini implements Ai {
 /** Used when no key is configured. */
 export const noAi: Ai = {
   ask: () => Promise.reject(new AiUnavailable('No AI key is configured.')),
-  status: () => ({ models: [], medianMs: null }),
+  status: () => ({ models: [], timedOut: 0, medianMs: null }),
 };

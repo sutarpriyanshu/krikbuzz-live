@@ -88,11 +88,11 @@ describe('moderator', () => {
     expect(await settle(fakeAi(answer).moderator.check('hello'))).toEqual({ allowed: true, checkedBy: 'rules' });
   });
 
-  it('never keeps a fan waiting for more than 1.5 seconds', async () => {
+  it('never keeps a fan waiting for more than 2.5 seconds', async () => {
     const moderator = new Moderator({ status: () => ({}), ask: () => new Promise(() => {}) });
     let verdict: unknown;
     void moderator.check('hello').then((v) => (verdict = v));
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(2500);
     expect(verdict).toEqual({ allowed: true, checkedBy: 'rules' });
   });
 
@@ -103,6 +103,27 @@ describe('moderator', () => {
     });
     const checks = ['first', 'vile', 'fine'].map((text) => moderator.check(text));
     expect((await settle(Promise.all(checks))).map((v) => v.allowed)).toEqual([true, false, true]);
+  });
+});
+
+describe('second look', () => {
+  // The AI is out of reach at first, so messages are shown on the rules alone.
+  it.each([
+    ['removes a message', false],
+    ['keeps a message', true],
+  ])('%s once the AI can answer', async (_, allowed) => {
+    let calls = 0;
+    const ai: Ai = {
+      status: () => ({}),
+      async ask<T>({ output }: AiRequest<T>) {
+        if (++calls === 1) throw new AiUnavailable();
+        return output.parse({ verdicts: [{ id: 0, allowed }] });
+      },
+    };
+    const moderator = new Moderator(ai);
+    expect((await moderator.check('hello')).checkedBy).toBe('rules');
+    expect(await moderator.recheck('hello')).toBe(allowed);
+    expect(calls).toBe(2);
   });
 });
 
@@ -135,6 +156,19 @@ describe('Gemini client', () => {
     await gemini.ask(request);
     expect(calls).toEqual(['first', 'second', 'second']);
     expect(JSON.stringify(gemini.status())).not.toContain('secret-key');
+  });
+
+  it('starts the next model when the first is slow, and takes the quicker answer', async () => {
+    const { gemini, calls } = client((model) => (model === 'first' ? new Promise(() => {}) : answer('{"ok":true}')));
+    const startedAt = Date.now();
+    expect(await gemini.ask({ ...request, timeoutMs: 3000 })).toEqual({ ok: true });
+    expect(calls).toEqual(['first', 'second']);
+    expect(Date.now() - startedAt).toBeLessThan(1500);
+  });
+
+  it('gives up at the deadline', async () => {
+    const { gemini } = client(() => new Promise(() => {}));
+    await expect(gemini.ask({ ...request, timeoutMs: 100 })).rejects.toBeInstanceOf(AiUnavailable);
   });
 
   it('gives up when no model gives a usable answer', async () => {

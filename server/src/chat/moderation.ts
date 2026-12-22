@@ -1,8 +1,12 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import { AiRefused, type Ai } from '../ai/gemini.js';
 
-/** Short enough that five messages still fit well inside the 10-second rate limit. */
-const TIMEOUT_MS = 1500;
+/** Fans are watching their message being sent, so don't keep them long. */
+const TIMEOUT_MS = 2500;
+/** Nobody is waiting for a second look, so it can be patient. */
+const RECHECK_TIMEOUT_MS = 15_000;
+const RECHECK_AFTER_MS = [3_000, 30_000, 120_000];
 const MAX_BATCH = 10;
 const REMEMBERED = 500;
 
@@ -64,6 +68,19 @@ export class Moderator {
     });
   }
 
+  /**
+   * Takes a second look at a message that was shown on the rules alone. Returns false if the AI finds
+   * it abusive, and true if it is fine or the AI stays out of reach.
+   */
+  async recheck(text: string): Promise<boolean> {
+    for (const delay of RECHECK_AFTER_MS) {
+      await sleep(delay, undefined, { ref: false });
+      const [verdict] = await this.ask([text], RECHECK_TIMEOUT_MS);
+      if (verdict!.checkedBy === 'ai') return verdict!.allowed;
+    }
+    return true;
+  }
+
   /** Asks about one group at a time. Messages that arrive meanwhile share the next request. */
   private async work() {
     if (this.busy) return;
@@ -73,29 +90,31 @@ export class Moderator {
   }
 
   private async judge(group: Waiting[]) {
+    const answers = await this.ask(group.map(({ text }) => text), TIMEOUT_MS);
+    group.forEach(({ resolve }, i) => resolve(answers[i]!));
+  }
+
+  /** One verdict for each text, in the same order. Never rejects. */
+  private async ask(texts: string[], timeoutMs: number): Promise<Verdict[]> {
     try {
       const { verdicts: answers } = await this.ai.ask({
         instructions: INSTRUCTIONS,
-        input: group.map(({ text }, id) => ({ id, text })),
+        input: texts.map((text, id) => ({ id, text })),
         output: verdicts,
-        maxTokens: 60 + 30 * group.length,
-        timeoutMs: TIMEOUT_MS,
+        maxTokens: 60 + 30 * texts.length,
+        timeoutMs,
       });
-      group.forEach(({ text, resolve }, id) => {
+      return texts.map((text, id) => {
         const answer = answers.find((a) => a.id === id);
-        if (!answer) return resolve({ allowed: true, checkedBy: 'rules' });
+        if (!answer) return { allowed: true, checkedBy: 'rules' };
         this.remember(text, answer.allowed);
-        resolve({ allowed: answer.allowed, checkedBy: 'ai' });
+        return { allowed: answer.allowed, checkedBy: 'ai' };
       });
     } catch (error) {
-      if (error instanceof AiRefused) {
-        const [only, ...others] = group;
-        if (others.length === 0) return only!.resolve({ allowed: false, checkedBy: 'ai' });
-        // One of them tripped the provider's filter. Ask separately, so the others aren't punished.
-        await Promise.all(group.map((one) => this.judge([one])));
-        return;
-      }
-      for (const { resolve } of group) resolve({ allowed: true, checkedBy: 'rules' });
+      if (!(error instanceof AiRefused)) return texts.map(() => ({ allowed: true, checkedBy: 'rules' }));
+      if (texts.length === 1) return [{ allowed: false, checkedBy: 'ai' }];
+      // One of them tripped the provider's filter. Ask separately, so the others aren't punished.
+      return (await Promise.all(texts.map((text) => this.ask([text], timeoutMs)))).flat();
     }
   }
 

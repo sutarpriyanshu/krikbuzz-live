@@ -22,11 +22,18 @@ export interface ChatMessage {
   sentAt: string;
 }
 
+/** Sent when a second look finds that a message should not have been shown. */
+export interface ChatRemovedMessage {
+  type: 'chat_removed';
+  matchId: string;
+  id: number;
+}
+
 export class ChatService {
   constructor(
     private db: Db,
     private moderator: Moderator,
-    private onMessage: (message: ChatMessage) => void,
+    private publish: (event: ChatMessage | ChatRemovedMessage) => void,
   ) {}
 
   async send(matchId: string, author: { id: string; name: string }, text: string): Promise<ChatMessage> {
@@ -42,8 +49,16 @@ export class ChatService {
       .values({ matchId, userId: author.id, text, checkedBy })
       .returning({ id: chatMessages.id, sentAt: chatMessages.sentAt });
     const message = toMessage({ matchId, userId: author.id, name: author.name, text, ...row! });
-    this.onMessage(message);
+    this.publish(message);
+    if (checkedBy === 'rules') void this.recheck(message).catch(() => {});
     return message;
+  }
+
+  /** If the server stops first, the message stays marked `rules`. */
+  private async recheck({ matchId, id, text }: ChatMessage) {
+    if (await this.moderator.recheck(text)) return;
+    await this.db.delete(chatMessages).where(eq(chatMessages.id, id));
+    this.publish({ type: 'chat_removed', matchId, id });
   }
 
   /** The latest messages, oldest first, or the ones before a given id. */

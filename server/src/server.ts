@@ -30,7 +30,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     },
   });
   const predictions = new PredictionService(db, matches);
-  const chat = new ChatService(db, new Moderator(ai), (message) => bus.publish(message));
+  const chat = new ChatService(db, new Moderator(ai), (event) => bus.publish(event));
   await matches.ensureDemo();
   const hub = new Hub(
     (matchId, since) => matches.ballsSince(matchId, since),

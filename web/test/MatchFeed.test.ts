@@ -165,6 +165,8 @@ it('merges chat from the socket and the history without repeats', async () => {
   FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'chat', ...message(3) }) });
   feed.addChat([message(1), message(2), message(3)]);
   expect(feed.getSnapshot().chat.map((m) => m.id)).toEqual([1, 2, 3]);
+  FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'chat_removed', id: 2 }) });
+  expect(feed.getSnapshot().chat.map((m) => m.id)).toEqual([1, 3]);
 });
 
 it('reports a failed first load and recovers on retry', async () => {

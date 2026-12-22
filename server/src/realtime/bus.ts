@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from 'redis';
-import type { ChatMessage } from '../chat/service.js';
+import type { ChatMessage, ChatRemovedMessage } from '../chat/service.js';
 import type { BallMessage } from '../match/service.js';
 import type { LeaderboardMessage } from '../predictions/service.js';
 
 /** Something every fan of a match should receive. */
-export type MatchEvent = BallMessage | LeaderboardMessage | ChatMessage;
+export type MatchEvent = BallMessage | LeaderboardMessage | ChatMessage | ChatRemovedMessage;
 
 type Listener = (event: MatchEvent) => void;
 

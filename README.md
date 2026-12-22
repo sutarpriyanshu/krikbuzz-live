@@ -120,8 +120,9 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 
 - **Every message is checked before anyone sees it.** `server/src/chat/rules.ts` blocks blatant abuse in English and romanised Hindi at once. Gemini then judges the rest, in any language or script. A blocked message gets a 422 and is not stored.
 - **Fans can't talk the AI round.** Their messages are sent as JSON data, apart from the instructions, and the answer can only be allowed or not for each message id.
-- **The chat never waits long for the AI.** After 1.5 seconds, or when the free limit is used up, the message goes through on the plain rules alone and is stored with `checked_by` set to `rules`. The cost is that subtle abuse can get through at those times.
-- **The free limit is stretched.** Messages that arrive during a request share the next one, repeated texts are asked about once, and a second model takes over when the first reaches its limit.
+- **The chat never waits long for the AI.** If one model fails or takes over 0.9 seconds, the next one is asked too. After 2.5 seconds without an answer, the message goes through on the plain rules alone and is stored with `checked_by` set to `rules`.
+- **Those messages get a second look.** The AI is asked again after 3, 30 and 120 seconds. If it finds abuse, the message is deleted and a `"type": "chat_removed"` message takes it off every screen.
+- **The free limit is stretched.** Messages that arrive during a request share the next one, repeated texts are asked about once, and each model has its own limit.
 - **The rate limit is one Postgres update.** It locks the fan's row, so 5 messages in 10 seconds holds for parallel requests and across servers.
 
 ## How the match screen works

@@ -104,6 +104,7 @@ export class MatchFeed {
       if (message.type === 'ball') this.receive(message as Ball);
       if (message.type === 'leaderboard') this.update({ leaderboard: message as Leaderboard });
       if (message.type === 'chat') this.addChat([message as ChatMessage]);
+      if (message.type === 'chat_removed') this.update({ chat: this.snapshot.chat.filter((m) => m.id !== message.id) });
       if (message.type === 'synced') this.finishReplay();
     };
     socket.onclose = () => {
