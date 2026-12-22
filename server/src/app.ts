@@ -10,15 +10,22 @@ import { createTokens } from './auth/tokens.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { ApiError } from './errors.js';
+import type { MatchService } from './match/service.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 
 const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-export async function buildApp({ config, db }: { config: Config; db: Db }) {
+export async function buildApp({ config, db, matches }: { config: Config; db: Db; matches: MatchService }) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
+  });
+
+  // Accept an empty body sent with a JSON content type, which some clients do for a bare POST.
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body === '') return done(null, undefined);
+    return app.getDefaultJsonParser('error', 'error')(request, body as string, done);
   });
 
   app.setErrorHandler((error: FastifyError | ApiError | ZodError, request, reply) => {
@@ -55,7 +62,7 @@ export async function buildApp({ config, db }: { config: Config; db: Db }) {
 
   app.get('/api/health', async () => ({ status: 'ok' }));
   authRoutes(app, { db, tokens, guards });
-  matchRoutes(app, { guards });
+  matchRoutes(app, { guards, matches });
 
   const hasWeb = existsSync(WEB_ROOT);
   if (hasWeb) await app.register(fastifyStatic, { root: WEB_ROOT });

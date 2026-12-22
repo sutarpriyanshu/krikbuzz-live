@@ -1,0 +1,197 @@
+import { and, asc, eq, gt, gte, lt, max, sql } from 'drizzle-orm';
+import { applyDelivery, currentInnings, scoreOf, startMatch, totalRuns } from '../cricket/scoring.js';
+import { nextDelivery, type ForcedEvent, type Random } from '../cricket/simulator.js';
+import { fixtureFor } from '../cricket/teams.js';
+import type { MatchState } from '../cricket/types.js';
+import type { Db, Transaction } from '../db/client.js';
+import { balls, matches, matchLoops, type Ball, type Match } from '../db/schema.js';
+import { ApiError } from '../errors.js';
+
+export const DEMO_MATCH_ID = 'demo';
+const KEEP_BALLS_FOR = sql`interval '7 days'`;
+
+export interface BallMessage extends Omit<Ball, 'bowledAt'> {
+  type: 'ball';
+  /** Runs from the bat plus extras. */
+  runs: number;
+  bowledAt: string;
+}
+
+export const toBallMessage = (ball: Ball): BallMessage => ({
+  type: 'ball',
+  ...ball,
+  runs: totalRuns(ball),
+  bowledAt: ball.bowledAt.toISOString(),
+});
+
+interface Snapshot {
+  loop: number;
+  seq: number;
+  state: MatchState;
+}
+
+export interface LiveMatch extends Match {
+  state: MatchState;
+}
+
+/**
+ * Bowls and reads matches. Postgres is the source of truth. The snapshot kept in memory only saves
+ * replaying a whole innings, and is brought up to date from stored balls before every use.
+ */
+export class MatchService {
+  private snapshots = new Map<string, Snapshot>();
+
+  constructor(
+    private db: Db,
+    private random: Random = Math.random,
+  ) {}
+
+  async ensureDemo() {
+    await this.db.insert(matches).values({ id: DEMO_MATCH_ID, title: 'Krikbuzz T20 Demo' }).onConflictDoNothing();
+  }
+
+  async list(): Promise<LiveMatch[]> {
+    const ids = await this.db.select({ id: matches.id }).from(matches).orderBy(asc(matches.id));
+    return Promise.all(ids.map(({ id }) => this.get(id)));
+  }
+
+  /** Reads the match and its balls from one point in time, so the score always fits `lastSeq`. */
+  get(matchId: string): Promise<LiveMatch> {
+    return this.db.transaction(
+      async (tx) => {
+        const [match] = await tx.select().from(matches).where(eq(matches.id, matchId));
+        if (!match) throw matchNotFound();
+        return { ...match, state: (await this.sync(tx, match)).state };
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
+  }
+
+  /**
+   * Every ball after `since`, in order. Without `since`, the current loop. A long absence is answered
+   * from the start of the previous loop, and `firstSeq` tells the client where that is.
+   */
+  async ballsSince(matchId: string, since?: number) {
+    const [match] = await this.db.select().from(matches).where(eq(matches.id, matchId));
+    if (!match) throw matchNotFound();
+    const [oldest] = await this.db
+      .select({ firstSeq: matchLoops.firstSeq })
+      .from(matchLoops)
+      .where(and(eq(matchLoops.matchId, matchId), gte(matchLoops.loop, match.loop - (since === undefined ? 0 : 1))))
+      .orderBy(asc(matchLoops.loop))
+      .limit(1);
+    const firstSeq = oldest?.firstSeq ?? 1;
+    const after = Math.max(since ?? 0, firstSeq - 1);
+    const rows = await this.db
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, matchId), gt(balls.seq, after)))
+      .orderBy(asc(balls.seq));
+    return { balls: rows.map(toBallMessage), firstSeq };
+  }
+
+  /**
+   * Bowls and stores one ball. The match row stays locked until the ball is committed, so parallel
+   * calls, even from different servers, get consecutive sequence numbers.
+   */
+  async bowl(matchId: string, force?: ForcedEvent): Promise<BallMessage> {
+    const { ball, snapshot } = await this.db.transaction(async (tx) => {
+      const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update');
+      if (!match) throw matchNotFound();
+
+      let { loop } = match;
+      let { state } = await this.sync(tx, match);
+      if (loop === 0 || state.result) {
+        loop += 1;
+        state = await this.startLoop(tx, match, loop);
+      }
+
+      const seq = match.lastSeq + 1;
+      const delivery = nextDelivery(state, this.random, force);
+      const inningsIndex = state.innings.length - 1;
+      state = applyDelivery(state, delivery);
+      const score = scoreOf(state.innings[inningsIndex]!);
+
+      const [ball] = await tx.insert(balls).values({ matchId, seq, loop, ...delivery, score }).returning();
+      await tx.update(matches).set({ loop, lastSeq: seq }).where(eq(matches.id, matchId));
+      if (state.result) {
+        await tx
+          .update(matchLoops)
+          .set({ finalState: state })
+          .where(and(eq(matchLoops.matchId, matchId), eq(matchLoops.loop, loop)));
+      }
+      return { ball: ball!, snapshot: { loop, seq, state } };
+    });
+    this.remember(matchId, snapshot);
+    return toBallMessage(ball);
+  }
+
+  private async startLoop(tx: Transaction, match: Match, loop: number): Promise<MatchState> {
+    const fixture = fixtureFor(loop);
+    await tx.insert(matchLoops).values({ matchId: match.id, loop, fixture, firstSeq: match.lastSeq + 1 });
+
+    const [expired] = await tx
+      .select({ before: max(matchLoops.firstSeq) })
+      .from(matchLoops)
+      .where(and(eq(matchLoops.matchId, match.id), lt(matchLoops.startedAt, sql`now() - ${KEEP_BALLS_FOR}`)));
+    if (expired?.before) {
+      await tx.delete(balls).where(and(eq(balls.matchId, match.id), lt(balls.seq, expired.before)));
+    }
+    return startMatch(fixture);
+  }
+
+  /** Returns the state at `match.lastSeq`, applying any stored balls this server hasn't seen. */
+  private async sync(tx: Transaction, match: Match): Promise<Snapshot> {
+    if (match.loop === 0) return { loop: 0, seq: 0, state: startMatch(fixtureFor(1)) };
+
+    let snapshot = this.snapshots.get(match.id);
+    if (snapshot?.loop !== match.loop || snapshot.seq > match.lastSeq) {
+      const [loop] = await tx
+        .select()
+        .from(matchLoops)
+        .where(and(eq(matchLoops.matchId, match.id), eq(matchLoops.loop, match.loop)));
+      snapshot = { loop: match.loop, seq: loop!.firstSeq - 1, state: startMatch(loop!.fixture) };
+    }
+    if (snapshot.seq === match.lastSeq) return snapshot;
+
+    const missed = await tx
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, match.id), gt(balls.seq, snapshot.seq)))
+      .orderBy(asc(balls.seq));
+    snapshot = { loop: match.loop, seq: match.lastSeq, state: missed.reduce(applyDelivery, snapshot.state) };
+    this.remember(match.id, snapshot);
+    return snapshot;
+  }
+
+  private remember(matchId: string, snapshot: Snapshot) {
+    const known = this.snapshots.get(matchId);
+    if (!known || snapshot.seq > known.seq) this.snapshots.set(matchId, snapshot);
+  }
+}
+
+const matchNotFound = () => new ApiError(404, 'match_not_found', 'There is no match with this id.');
+
+/** The parts of a match that a scoreboard needs. */
+export function toMatchSummary({ id, title, loop, lastSeq, state }: LiveMatch) {
+  const { battingFirst, bowlingFirst } = state.fixture;
+  return {
+    id,
+    title,
+    status: 'live' as const,
+    loop,
+    lastSeq,
+    teams: [battingFirst, bowlingFirst].map(({ name, short }) => ({ name, short })),
+    innings: state.innings.map((inn) => ({ number: inn.number, ...scoreOf(inn) })),
+    currentInnings: currentInnings(state).number,
+    result: state.result,
+  };
+}
+
+export const toMatchDetail = (match: LiveMatch) => ({
+  ...toMatchSummary(match),
+  scorecard: match.state.innings.map((inn) => {
+    const { bowlerRunsThisOver, lastBowler, ...card } = inn;
+    return { ...card, ...scoreOf(inn) };
+  }),
+});

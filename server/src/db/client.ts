@@ -15,6 +15,7 @@ export function connect(url: string) {
 }
 
 export type Db = ReturnType<typeof connect>['db'];
+export type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Applies pending migrations. The lock stops two starting copies from racing. */
 export async function runMigrations(pool: pg.Pool) {

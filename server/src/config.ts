@@ -6,6 +6,8 @@ const schema = z
     HOST: z.string().default('0.0.0.0'),
     PORT: z.coerce.number().int().default(3000),
     DATABASE_URL: z.string().min(1),
+    /** Under 3 seconds, so network delay can't stretch the gap between balls past 3. */
+    BALL_INTERVAL_MS: z.coerce.number().int().min(50).max(3000).default(2500),
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     /** Header holding the real client IP. Set it only behind a proxy that overwrites it. */
     CLIENT_IP_HEADER: z.string().toLowerCase().optional(),

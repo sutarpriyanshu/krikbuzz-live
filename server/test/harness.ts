@@ -3,6 +3,8 @@ import { buildApp } from '../src/app.js';
 import { ensureAdmin } from '../src/auth/service.js';
 import { loadConfig } from '../src/config.js';
 import { connect, runMigrations } from '../src/db/client.js';
+import { startDemo } from '../src/match/runner.js';
+import { MatchService } from '../src/match/service.js';
 
 export interface Target {
   url: string;
@@ -25,12 +27,16 @@ export async function startTarget(): Promise<Target> {
   const { pool, db } = connect(databaseUrl);
   await runMigrations(pool);
   await ensureAdmin(db, admin.email, admin.password);
-  const app = await buildApp({ config, db });
+  const matches = new MatchService(db);
+  await matches.ensureDemo();
+  const app = await buildApp({ config, db, matches });
   await app.listen({ host: '127.0.0.1', port: 0 });
+  const demo = startDemo({ pool, service: matches, intervalMs: 100, log: app.log });
   return {
     url: `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`,
     admin,
     async close() {
+      await demo.stop();
       await app.close();
       await pool.end();
     },
