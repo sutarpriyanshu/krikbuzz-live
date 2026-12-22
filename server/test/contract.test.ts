@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BallMessage } from '../src/match/service.js';
+import { connectFan, isUnbroken } from './fan.js';
 import { recount } from './recount.js';
 import { startTarget, type Target } from './harness.js';
 
@@ -167,4 +168,35 @@ it('answers unknown API paths with JSON', async () => {
   const result = await call('GET', '/api/nothing-here');
   expect(result.status).toBe(404);
   expect(result.body.error.code).toBe('not_found');
+});
+
+describe('realtime', () => {
+  it('sends missed balls in order, then live ones', async () => {
+    const { lastSeq } = (await call('GET', '/api/matches/demo')).body.match;
+    const since = Math.max(0, lastSeq - 4);
+    const fan = await connectFan(target.url, { since });
+    await expect.poll(() => fan.balls.at(-1)?.seq ?? 0, { timeout: 8000 }).toBeGreaterThan(lastSeq + 1);
+    fan.close();
+    expect(fan.balls[0]).toMatchObject({ type: 'ball', seq: since + 1 });
+    expect(isUnbroken(fan.balls.map((ball) => ball.seq))).toBe(true);
+    expect(fan.synced!.replayed).toBeGreaterThanOrEqual(lastSeq - since);
+  });
+
+  it('gives a reconnecting fan every ball it missed', async () => {
+    const before = await connectFan(target.url);
+    await expect.poll(() => before.balls.length, { timeout: 8000 }).toBeGreaterThan(0);
+    before.close();
+    const lastSeen = before.balls.at(-1)!.seq;
+    await sleep(3000);
+    const after = await connectFan(target.url, { since: lastSeen });
+    await expect.poll(() => after.synced).not.toBeNull();
+    after.close();
+    expect(after.balls[0]!.seq).toBe(lastSeen + 1);
+    expect(isUnbroken(after.balls.map((ball) => ball.seq))).toBe(true);
+  });
+
+  it('refuses an unknown match and a bad since', async () => {
+    await expect(connectFan(target.url, { matchId: 'nope' })).rejects.toThrow();
+    await expect(connectFan(target.url, { since: 'abc' })).rejects.toThrow();
+  });
 });

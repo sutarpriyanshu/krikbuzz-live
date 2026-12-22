@@ -43,7 +43,7 @@ export class MatchService {
 
   constructor(
     private db: Db,
-    private random: Random = Math.random,
+    private options: { random?: Random; onBall?: (ball: BallMessage) => void } = {},
   ) {}
 
   async ensureDemo() {
@@ -107,7 +107,7 @@ export class MatchService {
       }
 
       const seq = match.lastSeq + 1;
-      const delivery = nextDelivery(state, this.random, force);
+      const delivery = nextDelivery(state, this.options.random ?? Math.random, force);
       const inningsIndex = state.innings.length - 1;
       state = applyDelivery(state, delivery);
       const score = scoreOf(state.innings[inningsIndex]!);
@@ -123,7 +123,9 @@ export class MatchService {
       return { ball: ball!, snapshot: { loop, seq, state } };
     });
     this.remember(matchId, snapshot);
-    return toBallMessage(ball);
+    const message = toBallMessage(ball);
+    this.options.onBall?.(message);
+    return message;
   }
 
   private async startLoop(tx: Transaction, match: Match, loop: number): Promise<MatchState> {

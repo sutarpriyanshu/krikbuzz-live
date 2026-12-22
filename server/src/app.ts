@@ -16,7 +16,15 @@ import { matchRoutes } from './routes/matches.js';
 
 const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-export async function buildApp({ config, db, matches }: { config: Config; db: Db; matches: MatchService }) {
+interface AppOptions {
+  config: Config;
+  db: Db;
+  matches: MatchService;
+  /** Describes this server, for load tests and for showing two servers working together. */
+  status: () => object;
+}
+
+export async function buildApp({ config, db, matches, status }: AppOptions) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
@@ -61,6 +69,7 @@ export async function buildApp({ config, db, matches }: { config: Config; db: Db
   const guards = createGuards(db, tokens);
 
   app.get('/api/health', async () => ({ status: 'ok' }));
+  app.get('/api/status', async () => status());
   authRoutes(app, { db, tokens, guards });
   matchRoutes(app, { guards, matches });
 

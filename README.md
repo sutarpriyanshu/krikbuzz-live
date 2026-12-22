@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, and an always-live demo match with a scorecard computed from every ball.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, and a WebSocket feed that replays missed balls.
 
 ## Run it
 
@@ -22,7 +22,8 @@ For web work, also run `npm run dev:web`. It reloads on change and forwards API 
 
 ```sh
 docker compose exec postgres createdb -U krikbuzz krikbuzz_test
-TEST_DATABASE_URL=postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz_test npm test
+TEST_DATABASE_URL=postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz_test \
+  TEST_REDIS_URL=redis://localhost:6379 npm test
 ```
 
 The contract tests also run against a live link:
@@ -31,7 +32,13 @@ The contract tests also run against a live link:
 CONTRACT_URL=https://your-app.example npm run test:contract
 ```
 
-Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as well to include the admin check. Each live run creates a few test accounts.
+To check that 50 fans each get every ball within a second, and that a dropped fan catches up:
+
+```sh
+npm run check:realtime -- https://your-app.example 50
+```
+
+For the contract tests, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as well to include the admin check. Each live run creates a few test accounts.
 
 ## Deploy on Railway
 
@@ -60,6 +67,8 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id` | Anyone | `match` with the full scorecard |
 | `GET /api/matches/:id/balls?since=<seq>` | Anyone | `balls` after `seq`, in order, and `firstSeq` |
 | `POST /api/matches/:id/simulate` | Admin | Bowls one ball now. Optional `{ "event": "six" }`: `dot`, `single`, `four`, `six`, `wicket`, `wide` or `noBall` |
+| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers` and `time` |
+| `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
 Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 
@@ -74,6 +83,21 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 - **Balls are kept for 7 days.** Final scorecards are kept for good.
 
 Teams and players are invented.
+
+## How the live feed works
+
+A client connects to `/ws?matchId=demo&since=<last seq it saw>` and receives JSON messages:
+
+1. One `"type": "ball"` message for each ball after `since`, in order.
+2. One `"type": "synced"` message with `firstSeq`, `lastSeq` and `replayed`, the number of balls just sent.
+3. Every new ball as it is bowled.
+
+Without `since`, a client gets live balls only.
+
+- **Replay can't race with live balls.** Each server keeps the current and previous loop in memory. It sends the missed balls and adds the client to the live feed in one step, so no ball can fall between the two.
+- **Lost messages are recovered.** A gap in `seq`, or 4 seconds of silence, makes the hub read the missing balls from Postgres.
+- **Servers are linked by Redis.** The server that bowls sends each ball to its own fans directly and to the others through Redis. If Redis is down, other servers fall back to reading Postgres.
+- **Slow or vanished clients are dropped.** They reconnect with their last `seq` and lose nothing.
 
 ## Security choices
 

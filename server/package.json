@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:contract": "vitest run test/contract.test.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "check:realtime": "tsx scripts/realtime-check.ts"
   },
   "dependencies": {
     "@fastify/helmet": "^13.2.1",
@@ -19,11 +20,14 @@
     "fastify": "^5.12.10",
     "jose": "^6.3.1",
     "pg": "^8.23.1",
+    "redis": "^6.4.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
