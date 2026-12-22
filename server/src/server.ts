@@ -56,7 +56,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const sockets = serveSockets(app.server, hub, (error) => app.log.error(error, 'WebSocket error'));
 
   await app.listen({ host: config.HOST, port: config.PORT });
-  chat.recheckPending().catch((error) => app.log.error(error, 'Chat messages were not rechecked'));
+  chat.recheckRecent().catch((error) => app.log.error(error, 'Chat messages were not rechecked'));
   const demo = startDemo({ pool, service: matches, intervalMs: config.BALL_INTERVAL_MS, log: app.log });
 
   return {

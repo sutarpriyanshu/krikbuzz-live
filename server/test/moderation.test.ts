@@ -17,6 +17,13 @@ describe('plain rules', () => {
     'f**k you all',
     'F.U.C.K you',
     'kill yourself',
+    'fuck this shit',
+    'What the FUCKING hell',
+    'fuuuck',
+    'holy sh1t',
+    'bullshit decision',
+    's**t bowling',
+    'son of a b*tch',
     'chuuutiya umpire',
     'M@darch0d',
     'i will kill you',
@@ -33,6 +40,9 @@ describe('plain rules', () => {
     'Death overs will decide this',
     'Yorker, googly, doosra... he has it all',
     'Classic Assam wicket',
+    'He mishit that, so close to a catch',
+    'Bloody good shot, damn!',
+    'Suhit and Kashit are my friends',
     'Kya shot hai yaar!',
     'कमाल का छक्का',
     'you guys are watching this too?',
@@ -131,7 +141,7 @@ describe('second look', () => {
   });
 });
 
-it('removes abuse that a restart left unchecked', async () => {
+it('removes abuse that a restart left unchecked, or that newer rules forbid', async () => {
   const { pool, db } = connect(process.env.TEST_DATABASE_URL!);
   await runMigrations(pool);
   const matchId = `chat-${Date.now()}`;
@@ -140,6 +150,7 @@ it('removes abuse that a restart left unchecked', async () => {
   const add = (text: string) => db.insert(chatMessages).values({ matchId, userId: author!.id, text, checkedBy: 'rules' });
   await add('nice');
   await add('rude');
+  await db.insert(chatMessages).values({ matchId, userId: author!.id, text: 'what the fuck', checkedBy: 'ai' });
 
   const ai: Ai = {
     status: () => ({}),
@@ -148,7 +159,7 @@ it('removes abuse that a restart left unchecked', async () => {
   };
   const events: object[] = [];
   const chat = new ChatService(db, new Moderator(ai), (event) => events.push(event));
-  await chat.recheckPending();
+  await chat.recheckRecent();
   expect((await chat.history(matchId)).map((m) => m.text)).toEqual(['nice']);
   expect(events).toContainEqual({ type: 'chat_removed', matchId, id: expect.any(Number) });
 

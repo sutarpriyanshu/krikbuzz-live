@@ -19,12 +19,13 @@ Block a message (allowed: false) if it contains any of these, in any language or
 - an insult or harassment aimed at a person or group: a fan, player, umpire, team's supporters or anyone else
 - hate about religion, caste, race, nationality, gender, sexuality or disability
 - a threat, or a wish for someone to be hurt or to harm themselves
+- swearing or crude language, even when it isn't aimed at anyone
 - sexual content
 - a phone number, home address, or an advert, betting or scam link
 
 Allow everything else, including:
 - blunt criticism of the cricket: "worst over ever", "he batted terribly", "drop him", "that umpire got it wrong"
-- friendly banter and mild swearing that isn't aimed at anyone
+- friendly banter and mild words such as damn, hell or bloody
 - cricket words such as duck, killer ball, smashed, destroyed the bowling, death overs`;
 
 const verdicts = z.object({ verdicts: z.array(z.object({ id: z.number().int(), allowed: z.boolean() })) });

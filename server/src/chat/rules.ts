@@ -11,14 +11,23 @@ const SLURS = [
   'chutiya', 'chutiye', 'chutia', 'gandu', 'gaandu', 'harami', 'haramkhor', 'haramzada', 'lavde', 'lodu',
 ];
 
+/** Swearing, blocked even when it isn't aimed at anyone, because families watch. Allows masked letters. */
+const SWEARING = [
+  /\b(mother|mutha|cluster)?f+[u*]+[c*]*k+(e+d|e+r+s?|i+n+g*|s|u|you|off|all|this|that)?\b/,
+  /\bfck(ing|ed|er)?\b/,
+  /\b(bull|horse|dip)?s+h+i+t+(s|ty|tier|tiest|e|head|show)?\b/,
+  /\bs(\*\*|h\*|\*i)t(ty)?\b/,
+  /\b(b[i*]tch(es|y)?|a(ss|\*\*) ?holes?|bastards?|dickheads?|wankers?)\b/,
+];
+
 /** Fine in "what an insane shot", but not when aimed at someone. */
 const INSULTS =
-  'idiots?|idiotic|morons?|stupid|dumb|dumbass|losers?|trash|garbage|pathetic|worthless|scum|bastards?|bitch|bitches|asshole|ass hole|pigs?|dogs?|clowns?';
+  'idiots?|idiotic|morons?|stupid|dumb|dumbass|losers?|trash|garbage|pathetic|worthless|scum|pigs?|dogs?|clowns?';
 
 const PATTERNS = [
   // Doubled letters are allowed, so "chuuutiya" is caught too.
   new RegExp(`\\b(${SLURS.map((word) => word.split('').join('+') + '+').join('|')})(s|es)?\\b`),
-  /\bf+[u*]+[c*]*k+ ?(you|u|off|ur|your)\b/,
+  ...SWEARING,
   /\bkill (your ?self|ur ?self|you|u)\b/,
   /\bkys\b/,
   /\b(go|please|should) (and )?die\b(?! down)/,

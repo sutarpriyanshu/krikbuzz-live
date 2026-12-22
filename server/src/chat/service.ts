@@ -54,15 +54,20 @@ export class ChatService {
     return message;
   }
 
-  /** Picks up second looks that a restart cut short. */
-  async recheckPending() {
-    const pending = await this.db
-      .select({ matchId: chatMessages.matchId, id: chatMessages.id, text: chatMessages.text })
+  /**
+   * Runs when the server starts. Applies the current rules to the last day's messages, which may be
+   * older than the rules, and picks up second looks that a restart cut short.
+   */
+  async recheckRecent() {
+    const { matchId, id, text, checkedBy } = chatMessages;
+    const recent = await this.db
+      .select({ matchId, id, text, checkedBy })
       .from(chatMessages)
-      .where(and(eq(chatMessages.checkedBy, 'rules'), gt(chatMessages.sentAt, sql`now() - interval '1 day'`)))
-      .orderBy(desc(chatMessages.id))
-      .limit(PAGE);
-    for (const message of pending) await this.recheck(message);
+      .where(gt(chatMessages.sentAt, sql`now() - interval '1 day'`))
+      .orderBy(desc(id));
+    for (const message of recent) if (breaksRules(message.text)) await this.remove(message);
+    const pending = recent.filter((message) => message.checkedBy === 'rules' && !breaksRules(message.text));
+    for (const message of pending.slice(0, PAGE)) await this.recheck(message);
   }
 
   private async recheck({ matchId, id, text }: Pick<ChatMessage, 'matchId' | 'id' | 'text'>) {
@@ -72,6 +77,10 @@ export class ChatService {
       await this.db.update(chatMessages).set({ checkedBy }).where(eq(chatMessages.id, id));
       return;
     }
+    await this.remove({ matchId, id });
+  }
+
+  private async remove({ matchId, id }: Pick<ChatMessage, 'matchId' | 'id'>) {
     await this.db.delete(chatMessages).where(eq(chatMessages.id, id));
     this.publish({ type: 'chat_removed', matchId, id });
   }
