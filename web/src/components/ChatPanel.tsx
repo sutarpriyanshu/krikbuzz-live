@@ -9,11 +9,12 @@ interface Props {
   matchId: string;
   messages: ChatMessage[];
   addMessages: (messages: ChatMessage[]) => void;
+  loadMessages: () => Promise<void>;
   connection: FeedSnapshot['connection'];
   account: Account;
 }
 
-export function ChatPanel({ matchId, messages, addMessages, connection, account }: Props) {
+export function ChatPanel({ matchId, messages, addMessages, loadMessages, connection, account }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const path = `/api/matches/${matchId}/chat`;
@@ -22,13 +23,13 @@ export function ChatPanel({ matchId, messages, addMessages, connection, account 
   const load = useCallback(async () => {
     setError('');
     try {
-      addMessages((await request<{ messages: ChatMessage[] }>(path)).messages);
+      await loadMessages();
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [path, addMessages]);
+  }, [loadMessages]);
 
   // Loads again after a reconnect, because chat isn't replayed the way balls are.
   useEffect(() => {

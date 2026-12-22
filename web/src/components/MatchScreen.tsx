@@ -57,7 +57,14 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
             {
               name: 'Chat',
               content: (
-                <ChatPanel matchId={matchId} messages={chat} addMessages={feed.addChat} connection={connection} account={account} />
+                <ChatPanel
+                  matchId={matchId}
+                  messages={chat}
+                  addMessages={feed.addChat}
+                  loadMessages={feed.loadChat}
+                  connection={connection}
+                  account={account}
+                />
               ),
             },
           ]}

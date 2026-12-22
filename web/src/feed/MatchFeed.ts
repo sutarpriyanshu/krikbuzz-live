@@ -46,6 +46,17 @@ export class MatchFeed {
 
   dismissCatchUp = () => this.update({ catchUp: null });
 
+  /** Loads the latest messages, and drops any that were removed while this page was disconnected. */
+  loadChat = async () => {
+    const before = new Set(this.snapshot.chat.map((message) => message.id));
+    const { messages } = await request<{ messages: ChatMessage[] }>(`/api/matches/${this.matchId}/chat`);
+    const oldest = messages[0]?.id ?? 0;
+    const current = new Set(messages.map((message) => message.id));
+    const isRemoved = ({ id }: ChatMessage) => before.has(id) && id >= oldest && !current.has(id);
+    this.update({ chat: this.snapshot.chat.filter((message) => !isRemoved(message)) });
+    this.addChat(messages);
+  };
+
   /** Merges messages from the socket, the history and the fan's own replies, which can overlap. */
   addChat = (messages: ChatMessage[]) => {
     const byId = new Map([...this.snapshot.chat, ...messages].map((message) => [message.id, message]));

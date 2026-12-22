@@ -169,6 +169,19 @@ it('merges chat from the socket and the history without repeats', async () => {
   expect(feed.getSnapshot().chat.map((m) => m.id)).toEqual([1, 3]);
 });
 
+it('drops chat that was removed while disconnected', async () => {
+  await start();
+  const message = (id: number) => ({ id, userId: 'u', name: 'Asha', text: `Message ${id}`, sentAt: '' });
+  feed.addChat([1, 5, 6, 7].map(message));
+  vi.stubGlobal('fetch', async () => {
+    // Arrives over the socket while the history is on its way.
+    feed.addChat([message(9)]);
+    return Response.json({ messages: [message(5), message(6), message(8)] });
+  });
+  await feed.loadChat();
+  expect(feed.getSnapshot().chat.map((m) => m.id)).toEqual([1, 5, 6, 8, 9]);
+});
+
 it('reports a failed first load and recovers on retry', async () => {
   online = false;
   await start();
