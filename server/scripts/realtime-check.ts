@@ -9,6 +9,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { connectFan, isUnbroken } from '../test/fan.js';
 
 const [url = 'http://localhost:3000', fanCount = '50', seconds = '40'] = process.argv.slice(2);
+/** Deliveries slower than this are counted, to tell a slow server from a few bad connections. */
+const SLOW_MS = 400;
 const duration = Number(seconds) * 1000;
 
 /** How far the server's clock is ahead of ours, from the quickest of several requests. */
@@ -45,13 +47,19 @@ fans.forEach((fan) => fan.close());
 const from = Math.max(...fans.map((fan) => fan.balls[0]?.seq ?? Infinity));
 const to = Math.max(...fans.map((fan) => fan.balls.at(-1)?.seq ?? 0)) - 1;
 const delays: number[] = [];
+const slow: { fan: number; seq: number }[] = [];
 let missing = 0;
-for (const fan of fans) {
+for (const [i, fan] of fans.entries()) {
   const bySeq = new Map(fan.balls.map((ball) => [ball.seq, ball]));
   for (let seq = from; seq <= to; seq++) {
     const ball = bySeq.get(seq);
-    if (ball) delays.push(ball.receivedAt + offset - Date.parse(ball.bowledAt));
-    else missing += 1;
+    if (!ball) {
+      missing += 1;
+      continue;
+    }
+    const delay = ball.receivedAt + offset - Date.parse(ball.bowledAt);
+    delays.push(delay);
+    if (delay > SLOW_MS) slow.push({ fan: i, seq });
   }
 }
 delays.sort((a, b) => a - b);
@@ -60,6 +68,8 @@ const allInOrder = fans.every((fan) => isUnbroken(fan.balls.map((ball) => ball.s
 
 console.log(`Fans: ${fans.length}, balls checked: ${to - from + 1}, deliveries: ${delays.length}, missing: ${missing}`);
 console.log(`Delay from ball to fan: median ${at(0.5)} ms, 95% within ${at(0.95)} ms, slowest ${at(1)} ms`);
+const distinct = (key: 'fan' | 'seq') => new Set(slow.map((s) => s[key])).size;
+console.log(`Over ${SLOW_MS} ms: ${slow.length} deliveries, on ${distinct('fan')} fans and ${distinct('seq')} balls`);
 console.log(`Clock error is at most ${Math.ceil(roundTrip / 2)} ms`);
 console.log(`Reconnect: ${reconnect.replayed} missed balls replayed, in order with none lost: ${reconnect.unbroken}`);
 
