@@ -38,7 +38,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             aria-controls={`${id}-panel`}
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className="flex-1 border-b-2 border-transparent py-3 font-medium text-muted -outline-offset-2! aria-selected:border-board aria-selected:text-ink dark:aria-selected:border-ink"
+            className="flex-auto border-b-2 border-transparent px-1 py-3 text-sm font-medium text-muted md:text-base -outline-offset-2! aria-selected:border-board aria-selected:text-ink dark:aria-selected:border-ink"
           >
             {name}
           </button>

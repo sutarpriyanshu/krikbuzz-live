@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { AiRefused, AiUnavailable, Gemini, type Ai, type AiRequest } from '../src/ai/gemini.js';
+import { Moderator } from '../src/chat/moderation.js';
+import { breaksRules } from '../src/chat/rules.js';
+
+describe('plain rules', () => {
+  it.each([
+    'you are an idiot',
+    'You idiot!',
+    'U R A TOTAL M0R0N',
+    'fuck you',
+    'f**k you all',
+    'F.U.C.K you',
+    'kill yourself',
+    'chuuutiya umpire',
+    'M@darch0d',
+    'i will kill you',
+    'you are a fucking bastard',
+  ])('blocks "%s"', (text) => expect(breaksRules(text)).toBe(true));
+
+  it.each([
+    'What an insane shot!',
+    'Worst over ever, drop him',
+    'We will beat them easily',
+    'He got out for a duck, terrible batting',
+    'That was a killer ball',
+    'Smashed for six! 100 up',
+    'Death overs will decide this',
+    'Yorker, googly, doosra... he has it all',
+    'Classic Assam wicket',
+    'Kya shot hai yaar!',
+    'कमाल का छक्का',
+    'you guys are watching this too?',
+  ])('allows "%s"', (text) => expect(breaksRules(text)).toBe(false));
+});
+
+describe('moderator', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  type Input = { id: number; text: string }[];
+  /** An AI that takes 100 ms and blocks any message containing "rude". */
+  const fakeAi = (answer?: (input: Input) => unknown) => {
+    const groups: string[][] = [];
+    const ai: Ai = {
+      status: () => ({}),
+      async ask<T>({ input, output }: AiRequest<T>) {
+        const messages = input as Input;
+        groups.push(messages.map((m) => m.text));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const verdicts = messages.map(({ id, text }) => ({ id, allowed: !text.includes('rude') }));
+        return output.parse(answer ? answer(messages) : { verdicts });
+      },
+    };
+    return { moderator: new Moderator(ai), groups };
+  };
+  const settle = async <T>(work: Promise<T>) => {
+    await vi.advanceTimersByTimeAsync(5000);
+    return work;
+  };
+
+  it('follows the verdict of the AI', async () => {
+    const { moderator } = fakeAi();
+    expect(await settle(moderator.check('rude'))).toEqual({ allowed: false, checkedBy: 'ai' });
+    expect(await settle(moderator.check('nice'))).toEqual({ allowed: true, checkedBy: 'ai' });
+  });
+
+  it('groups messages that arrive during a request, and matches each to its own verdict', async () => {
+    const { moderator, groups } = fakeAi();
+    const checks = ['first', 'rude 1', 'fine', 'rude 2'].map((text) => moderator.check(text));
+    expect((await settle(Promise.all(checks))).map((v) => v.allowed)).toEqual([true, false, true, false]);
+    expect(groups).toEqual([['first'], ['rude 1', 'fine', 'rude 2']]);
+  });
+
+  it('asks only once about a repeated message', async () => {
+    const { moderator, groups } = fakeAi();
+    await settle(moderator.check('six!'));
+    await settle(moderator.check('six!'));
+    expect(groups).toHaveLength(1);
+  });
+
+  it.each([
+    ['is out of quota', () => { throw new AiUnavailable(); }],
+    ['skips a message', () => ({ verdicts: [] })],
+    ['answers nonsense', () => 'ok'],
+  ])('falls back to the rules when the AI %s', async (_, answer) => {
+    expect(await settle(fakeAi(answer).moderator.check('hello'))).toEqual({ allowed: true, checkedBy: 'rules' });
+  });
+
+  it('never keeps a fan waiting for more than 1.5 seconds', async () => {
+    const moderator = new Moderator({ status: () => ({}), ask: () => new Promise(() => {}) });
+    let verdict: unknown;
+    void moderator.check('hello').then((v) => (verdict = v));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(verdict).toEqual({ allowed: true, checkedBy: 'rules' });
+  });
+
+  it('blocks only the message that trips the safety filter', async () => {
+    const { moderator } = fakeAi((input) => {
+      if (input.some((m) => m.text === 'vile')) throw new AiRefused();
+      return { verdicts: input.map(({ id }) => ({ id, allowed: true })) };
+    });
+    const checks = ['first', 'vile', 'fine'].map((text) => moderator.check(text));
+    expect((await settle(Promise.all(checks))).map((v) => v.allowed)).toEqual([true, false, true]);
+  });
+});
+
+describe('Gemini client', () => {
+  const request = { instructions: 'Judge.', input: { a: 1 }, output: z.object({ ok: z.boolean() }), maxTokens: 20, timeoutMs: 500 };
+  const answer = (text: string) => Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] });
+  const client = (respond: (model: string) => Response | Promise<Response>) => {
+    const calls: string[] = [];
+    const bodies: any[] = [];
+    const gemini = new Gemini('secret-key', ['first', 'second'], (async (url: string, init: RequestInit) => {
+      const model = /models\/(.+):/.exec(url)![1]!;
+      calls.push(model);
+      bodies.push(JSON.parse(init.body as string));
+      return respond(model);
+    }) as typeof fetch);
+    return { gemini, calls, bodies };
+  };
+
+  it('keeps instructions apart from what fans wrote and asks for the exact shape', async () => {
+    const { gemini, bodies } = client(() => answer('{"ok":true}'));
+    expect(await gemini.ask(request)).toEqual({ ok: true });
+    expect(bodies[0].systemInstruction.parts[0].text).toBe('Judge.');
+    expect(bodies[0].contents[0].parts[0].text).toBe('{"a":1}');
+    expect(bodies[0].generationConfig.responseJsonSchema).toMatchObject({ type: 'object', required: ['ok'] });
+  });
+
+  it('moves to the next model when the free limit is used up, and leaves the first alone for a while', async () => {
+    const { gemini, calls } = client((model) => (model === 'first' ? new Response('', { status: 429 }) : answer('{"ok":true}')));
+    await gemini.ask(request);
+    await gemini.ask(request);
+    expect(calls).toEqual(['first', 'second', 'second']);
+    expect(JSON.stringify(gemini.status())).not.toContain('secret-key');
+  });
+
+  it('gives up when no model gives a usable answer', async () => {
+    const { gemini } = client(() => answer('{"ok":"maybe"}'));
+    await expect(gemini.ask(request)).rejects.toBeInstanceOf(AiUnavailable);
+  });
+
+  it('reports a refusal by the safety filter', async () => {
+    const { gemini } = client(() => Response.json({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }));
+    await expect(gemini.ask(request)).rejects.toBeInstanceOf(AiRefused);
+  });
+});

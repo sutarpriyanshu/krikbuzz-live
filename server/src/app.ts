@@ -8,12 +8,14 @@ import Fastify, { type FastifyError } from 'fastify';
 import { ZodError } from 'zod';
 import { createGuards } from './auth/guards.js';
 import { createTokens } from './auth/tokens.js';
+import type { ChatService } from './chat/service.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { ApiError } from './errors.js';
 import type { MatchService } from './match/service.js';
 import type { PredictionService } from './predictions/service.js';
 import { authRoutes } from './routes/auth.js';
+import { chatRoutes } from './routes/chat.js';
 import { matchRoutes } from './routes/matches.js';
 import { predictionRoutes } from './routes/predictions.js';
 
@@ -24,11 +26,12 @@ interface AppOptions {
   db: Db;
   matches: MatchService;
   predictions: PredictionService;
+  chat: ChatService;
   /** Describes this server, for load tests and for showing two servers working together. */
   status: () => object;
 }
 
-export async function buildApp({ config, db, matches, predictions, status }: AppOptions) {
+export async function buildApp({ config, db, matches, predictions, chat, status }: AppOptions) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
@@ -78,6 +81,7 @@ export async function buildApp({ config, db, matches, predictions, status }: App
   authRoutes(app, { db, tokens, guards });
   matchRoutes(app, { guards, matches });
   predictionRoutes(app, { guards, predictions });
+  chatRoutes(app, { guards, chat });
 
   const hasWeb = existsSync(WEB_ROOT);
   if (hasWeb) {

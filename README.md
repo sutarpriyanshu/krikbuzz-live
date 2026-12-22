@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, and over predictions with a leaderboard.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, and a fan chat moderated by AI.
 
 ## Run it
 
@@ -70,7 +70,9 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `POST /api/matches/:id/predictions` | Logged in | Body `{ "innings": 1, "over": 7, "bucket": "6-10" }`. 201 with `prediction`; 409 `prediction_locked` or `already_predicted` |
 | `GET /api/matches/:id/predictions` | Logged in | Your `predictions` for the current loop |
 | `GET /api/matches/:id/leaderboard?scope=<match or all>` | Anyone | `leaderboard`, the top 100, plus you if you are logged in and further down. `match` counts the current loop, `all` (the default) counts every loop |
-| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`) |
+| `POST /api/matches/:id/chat` | Logged in | Body `{ "text": "..." }`, up to 300 characters. 201 with `message`; 422 `message_blocked`; 429 `too_many_messages` |
+| `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
+| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`), and how the AI models are doing |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
 Errors look like `{ "error": { "code": "...", "message": "..." } }`.
@@ -98,7 +100,7 @@ A client connects to `/ws?matchId=demo&since=<last seq it saw>` and receives JSO
 
 Without `since`, a client gets live balls only.
 
-A `"type": "leaderboard"` message with the current loop's top 100 follows the last ball of every over.
+A `"type": "leaderboard"` message with the current loop's top 100 follows the last ball of every over. Chat messages arrive as `"type": "chat"`. Neither is replayed after a drop, so read them again over HTTP.
 
 - **Replay can't race with live balls.** Each server keeps the current and previous loop in memory. It sends the missed balls and adds the client to the live feed in one step, so no ball can fall between the two.
 - **Lost messages are recovered.** A gap in `seq`, or 4 seconds of silence, makes the hub read the missing balls from Postgres.
@@ -113,6 +115,14 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **Points can't be awarded twice.** The last ball of an over is stored in the same transaction as the over's runs and what each range earned. The leaderboard adds up points from those rows, so there is no separate scoring job to fail or repeat.
 - **An over cut short by the end of an innings still counts.** An over that is never bowled earns nothing.
 - **Between matches**, predictions are for the match about to start. The app sends `loop` with each prediction, so one made for a finished match is refused.
+
+## How the chat works
+
+- **Every message is checked before anyone sees it.** `server/src/chat/rules.ts` blocks blatant abuse in English and romanised Hindi at once. Gemini then judges the rest, in any language or script. A blocked message gets a 422 and is not stored.
+- **Fans can't talk the AI round.** Their messages are sent as JSON data, apart from the instructions, and the answer can only be allowed or not for each message id.
+- **The chat never waits long for the AI.** After 1.5 seconds, or when the free limit is used up, the message goes through on the plain rules alone and is stored with `checked_by` set to `rules`. The cost is that subtle abuse can get through at those times.
+- **The free limit is stretched.** Messages that arrive during a request share the next one, repeated texts are asked about once, and a second model takes over when the first reaches its limit.
+- **The rate limit is one Postgres update.** It locks the fan's row, so 5 messages in 10 seconds holds for parallel requests and across servers.
 
 ## How the match screen works
 

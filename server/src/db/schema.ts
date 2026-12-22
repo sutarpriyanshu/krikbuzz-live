@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -120,3 +122,29 @@ export const predictions = pgTable(
   // The key allows one prediction per fan per over, even when two requests arrive together.
   (t) => [primaryKey({ columns: [t.matchId, t.loop, t.innings, t.over, t.userId] }), index().on(t.userId)],
 );
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    /** `rules` means the AI couldn't answer in time and the plain checks decided alone. */
+    checkedBy: text('checked_by', { enum: ['ai', 'rules'] }).notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.matchId, t.id), index().on(t.userId)],
+);
+
+/** When each fan sent their recent messages, for the rate limit. */
+export const chatLimits = pgTable('chat_limits', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  sentAt: timestamp('sent_at', { withTimezone: true }).array().notNull().default(sql`'{}'`),
+});

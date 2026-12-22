@@ -1,6 +1,9 @@
 import type { AddressInfo } from 'node:net';
+import { Gemini, noAi, type Ai } from './ai/gemini.js';
 import { buildApp } from './app.js';
 import { ensureAdmin } from './auth/service.js';
+import { Moderator } from './chat/moderation.js';
+import { ChatService } from './chat/service.js';
 import type { Config } from './config.js';
 import { connect, runMigrations } from './db/client.js';
 import { startDemo } from './match/runner.js';
@@ -10,8 +13,9 @@ import { Bus } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { serveSockets } from './realtime/socket.js';
 
-/** Starts one complete server: API, WebSocket hub and a stand-in for the ball simulator. */
-export async function startServer(config: Config) {
+/** Starts one complete server: API, WebSocket hub and the ball simulator. */
+export async function startServer(config: Config, options: { ai?: Ai } = {}) {
+  const ai = options.ai ?? (config.GEMINI_API_KEY ? new Gemini(config.GEMINI_API_KEY, config.GEMINI_MODELS) : noAi);
   const { pool, db } = connect(config.DATABASE_URL);
   await runMigrations(pool);
   if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) await ensureAdmin(db, config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
@@ -26,6 +30,7 @@ export async function startServer(config: Config) {
     },
   });
   const predictions = new PredictionService(db, matches);
+  const chat = new ChatService(db, new Moderator(ai), (message) => bus.publish(message));
   await matches.ensureDemo();
   const hub = new Hub(
     (matchId, since) => matches.ballsSince(matchId, since),
@@ -36,7 +41,15 @@ export async function startServer(config: Config) {
     db,
     matches,
     predictions,
-    status: () => ({ instance: bus.instance, realtime: bus.mode, viewers: hub.viewers, storeMs: matches.storeTime, time: Date.now() }),
+    chat,
+    status: () => ({
+      instance: bus.instance,
+      realtime: bus.mode,
+      viewers: hub.viewers,
+      storeMs: matches.storeTime,
+      ai: ai.status(),
+      time: Date.now(),
+    }),
   });
   const bus = new Bus(config.REDIS_URL, app.log);
   bus.onEvent((event) => hub.receive(event));

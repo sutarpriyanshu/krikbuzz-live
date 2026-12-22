@@ -1,11 +1,12 @@
 import { applyDelivery, startMatch } from '@cricket/scoring';
 import { fixtureFor } from '@cricket/teams';
 import { request } from '../api';
-import type { Ball, FeedSnapshot, Leaderboard, LiveData, MatchInfo } from './types';
+import type { Ball, ChatMessage, FeedSnapshot, Leaderboard, LiveData, MatchInfo } from './types';
 
 /** A ball is due every 2.5 seconds, so a quiet socket has died without telling us. */
 const SILENCE_MS = 10_000;
 const MAX_RETRY_MS = 10_000;
+const MAX_CHAT = 200;
 
 /** Follows one match: loads it, keeps the socket open, and recovers every ball after a drop. */
 export class MatchFeed {
@@ -16,6 +17,7 @@ export class MatchFeed {
     data: null,
     catchUp: null,
     leaderboard: null,
+    chat: [],
   };
   private listeners = new Set<() => void>();
   private socket: WebSocket | null = null;
@@ -43,6 +45,12 @@ export class MatchFeed {
   retry = () => void this.load();
 
   dismissCatchUp = () => this.update({ catchUp: null });
+
+  /** Merges messages from the socket, the history and the fan's own replies, which can overlap. */
+  addChat = (messages: ChatMessage[]) => {
+    const byId = new Map([...this.snapshot.chat, ...messages].map((message) => [message.id, message]));
+    this.update({ chat: [...byId.values()].sort((a, b) => a.id - b.id).slice(-MAX_CHAT) });
+  };
 
   private start() {
     this.running = true;
@@ -95,6 +103,7 @@ export class MatchFeed {
       const message = JSON.parse(raw as string);
       if (message.type === 'ball') this.receive(message as Ball);
       if (message.type === 'leaderboard') this.update({ leaderboard: message as Leaderboard });
+      if (message.type === 'chat') this.addChat([message as ChatMessage]);
       if (message.type === 'synced') this.finishReplay();
     };
     socket.onclose = () => {

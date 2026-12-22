@@ -159,6 +159,14 @@ it('keeps the latest leaderboard the server sends', async () => {
   expect(feed.getSnapshot().leaderboard).toEqual(board);
 });
 
+it('merges chat from the socket and the history without repeats', async () => {
+  await start();
+  const message = (id: number) => ({ id, userId: 'u', name: 'Asha', text: `Message ${id}`, sentAt: '' });
+  FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'chat', ...message(3) }) });
+  feed.addChat([message(1), message(2), message(3)]);
+  expect(feed.getSnapshot().chat.map((m) => m.id)).toEqual([1, 2, 3]);
+});
+
 it('reports a failed first load and recovers on retry', async () => {
   online = false;
   await start();

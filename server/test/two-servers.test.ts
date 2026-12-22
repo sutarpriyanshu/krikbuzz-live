@@ -28,6 +28,17 @@ it.skipIf(!REDIS_URL)('sends every ball to fans on both servers, and survives lo
   // Only the server that bowls works out the leaderboard, so the second fan's copy came through Redis.
   await expect.poll(() => Math.min(...fans.map((f) => f.leaderboards.length)), { timeout: 5000 }).toBeGreaterThan(0);
 
+  // A chat message sent to one server reaches fans on the other, and the limit covers both.
+  const author = { email: `chat-${Date.now()}@example.com`, password: 'cover-drive-4', name: 'Test Fan' };
+  const post = (url: string, path: string, body: object, token = '') =>
+    fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  const { token } = (await (await post(first.url, '/api/auth/signup', author)).json()) as { token: string };
+  const statuses = await Promise.all(
+    Array.from({ length: 8 }, async (_, i) => (await post(servers[i % 2]!.url, '/api/matches/demo/chat', { text: `Hello ${i}` }, token)).status),
+  );
+  expect(statuses.filter((status) => status === 201)).toHaveLength(5);
+  await expect.poll(() => fans.map((f) => f.chat.length)).toEqual([5, 5]);
+
   // The first server started first, so it holds the lock and is the one bowling.
   await first.close();
   await expect.poll(() => fans[0].closed).toBe(true);

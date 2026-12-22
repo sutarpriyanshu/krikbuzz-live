@@ -1,9 +1,11 @@
+import type { ChatMessage } from '../src/chat/service.js';
 import type { BallMessage } from '../src/match/service.js';
 import type { LeaderboardMessage } from '../src/predictions/service.js';
 
 export interface Fan {
   balls: (BallMessage & { receivedAt: number })[];
   leaderboards: LeaderboardMessage[];
+  chat: ChatMessage[];
   synced: { firstSeq: number; lastSeq: number; replayed: number } | null;
   closed: boolean;
   close(): void;
@@ -14,11 +16,12 @@ export function connectFan(url: string, query: { matchId?: string; since?: numbe
   const params = new URLSearchParams({ matchId: query.matchId ?? 'demo' });
   if (query.since !== undefined) params.set('since', String(query.since));
   const socket = new WebSocket(`${url.replace(/^http/, 'ws')}/ws?${params}`);
-  const fan: Fan = { balls: [], leaderboards: [], synced: null, closed: false, close: () => socket.close() };
+  const fan: Fan = { balls: [], leaderboards: [], chat: [], synced: null, closed: false, close: () => socket.close() };
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data as string);
     if (message.type === 'ball') fan.balls.push({ ...message, receivedAt: Date.now() });
     if (message.type === 'leaderboard') fan.leaderboards.push(message);
+    if (message.type === 'chat') fan.chat.push(message);
     if (message.type === 'synced') fan.synced = message;
   };
   return new Promise((resolve, reject) => {

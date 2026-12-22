@@ -13,6 +13,13 @@ const schema = z
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     /** Header holding the real client IP. Set it only behind a proxy that overwrites it. */
     CLIENT_IP_HEADER: z.string().toLowerCase().optional(),
+    /** Without it, the chat is moderated by plain rules only. */
+    GEMINI_API_KEY: z.string().trim().min(1).optional(),
+    /** Tried in order. Each model has its own free limit. */
+    GEMINI_MODELS: z
+      .string()
+      .default('gemini-3.5-flash-lite,gemini-3.1-flash-lite')
+      .transform((list) => list.split(',').map((id) => id.trim())),
     ADMIN_EMAIL: z.email().optional(),
     ADMIN_PASSWORD: z.string().min(12, 'must be at least 12 characters').optional(),
   })

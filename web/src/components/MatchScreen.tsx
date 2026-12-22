@@ -6,6 +6,7 @@ import type { CatchUp, FeedSnapshot } from '../feed/types';
 import type { Account } from './Account';
 import { Announcer } from './Announcer';
 import { BallFeed } from './BallFeed';
+import { ChatPanel } from './ChatPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
 import { PredictionCard } from './PredictionCard';
 import { Scoreboard } from './Scoreboard';
@@ -14,7 +15,7 @@ import { Tabs } from './Tabs';
 
 export function MatchScreen({ matchId, account }: { matchId: string; account: Account }) {
   const [feed] = useState(() => new MatchFeed(matchId));
-  const { status, error, connection, data, catchUp, leaderboard } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+  const { status, error, connection, data, catchUp, leaderboard, chat } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
 
   useEffect(() => {
     if (!data) return;
@@ -52,6 +53,12 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
             {
               name: 'Leaderboard',
               content: <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />,
+            },
+            {
+              name: 'Chat',
+              content: (
+                <ChatPanel matchId={matchId} messages={chat} addMessages={feed.addChat} connection={connection} account={account} />
+              ),
             },
           ]}
         />

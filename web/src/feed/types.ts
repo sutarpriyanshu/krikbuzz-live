@@ -47,6 +47,14 @@ export interface Leaderboard {
   leaderboard: LeaderboardEntry[];
 }
 
+export interface ChatMessage {
+  id: number;
+  userId: string;
+  name: string;
+  text: string;
+  sentAt: string;
+}
+
 export interface FeedSnapshot {
   status: 'loading' | 'ready' | 'error';
   error: string;
@@ -56,4 +64,6 @@ export interface FeedSnapshot {
   catchUp: CatchUp | null;
   /** This match's leaderboard, sent by the server after every over. */
   leaderboard: Leaderboard | null;
+  /** Oldest first. Holds what has arrived since the page opened, plus any history that was loaded. */
+  chat: ChatMessage[];
 }

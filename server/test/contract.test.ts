@@ -226,6 +226,46 @@ describe('predictions', () => {
   });
 });
 
+describe('chat', () => {
+  const path = '/api/matches/demo/chat';
+  const signup = async () => (await call('POST', '/api/auth/signup', { body: newFan() })).body as { token: string; user: { id: string } };
+
+  it('sends a message to every fan and keeps it', async () => {
+    const [{ token, user }, watching] = [await signup(), await connectFan(target.url)];
+    const text = `What a shot! ${randomUUID().slice(0, 8)}`;
+    const sent = await call('POST', path, { token, body: { text } });
+    const message = { type: 'chat', matchId: 'demo', id: expect.any(Number), userId: user.id, name: 'Test Fan', text, sentAt: expect.any(String) };
+    expect(sent).toEqual({ status: 201, body: { message } });
+    await expect.poll(() => watching.chat, { timeout: 3000 }).toContainEqual(message);
+    watching.close();
+    expect((await call('GET', path)).body.messages).toContainEqual(message);
+  });
+
+  it('allows 5 messages in 10 seconds, even when they arrive together', async () => {
+    const { token } = await signup();
+    const statuses = await Promise.all(
+      Array.from({ length: 8 }, async (_, i) => (await call('POST', path, { token, body: { text: `Good over, number ${i}` } })).status),
+    );
+    expect(statuses.sort()).toEqual([201, 201, 201, 201, 201, 429, 429, 429]);
+    await sleep(10_500);
+    expect((await call('POST', path, { token, body: { text: 'Still here' } })).status).toBe(201);
+  }, 30_000);
+
+  it('blocks abuse and shows it to nobody', async () => {
+    const { token } = await signup();
+    const text = 'You are a worthless idiot, go kill yourself';
+    expect(await call('POST', path, { token, body: { text } })).toMatchObject({ status: 422, body: { error: { code: 'message_blocked' } } });
+    expect((await call('GET', path)).body.messages.map((m: { text: string }) => m.text)).not.toContain(text);
+  });
+
+  it('needs a login, a real match and some text', async () => {
+    const { token } = await signup();
+    expect((await call('POST', path, { body: { text: 'Hello' } })).status).toBe(401);
+    expect((await call('POST', '/api/matches/nope/chat', { token, body: { text: 'Hello' } })).status).toBe(404);
+    for (const text of ['   ', 'a'.repeat(301), 7]) expect((await call('POST', path, { token, body: { text } })).status).toBe(400);
+  });
+});
+
 it('answers unknown API paths with JSON', async () => {
   const result = await call('GET', '/api/nothing-here');
   expect(result.status).toBe(404);
