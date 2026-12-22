@@ -1,0 +1,200 @@
+import { applyDelivery, startMatch } from '@cricket/scoring';
+import { fixtureFor } from '@cricket/teams';
+import { request } from '../api';
+import type { Ball, FeedSnapshot, LiveData, MatchInfo } from './types';
+
+/** A ball is due every 2.5 seconds, so a quiet socket has died without telling us. */
+const SILENCE_MS = 10_000;
+const MAX_RETRY_MS = 10_000;
+
+/** Follows one match: loads it, keeps the socket open, and recovers every ball after a drop. */
+export class MatchFeed {
+  private snapshot: FeedSnapshot = { status: 'loading', error: '', connection: 'connecting', data: null, catchUp: null };
+  private listeners = new Set<() => void>();
+  private socket: WebSocket | null = null;
+  private retries = 0;
+  private retryTimer = 0;
+  private silenceTimer = 0;
+  private running = false;
+  /** Balls received since the socket opened, until the server says the replay is complete. */
+  private replay: Ball[] | null = null;
+  private wasLive = false;
+
+  constructor(private matchId: string) {}
+
+  getSnapshot = () => this.snapshot;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    if (this.listeners.size === 1) this.start();
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.stop();
+    };
+  };
+
+  retry = () => void this.load();
+
+  dismissCatchUp = () => this.update({ catchUp: null });
+
+  private start() {
+    this.running = true;
+    addEventListener('online', this.wake);
+    addEventListener('offline', this.onOffline);
+    document.addEventListener('visibilitychange', this.wake);
+    void this.load();
+  }
+
+  private stop() {
+    this.running = false;
+    removeEventListener('online', this.wake);
+    removeEventListener('offline', this.onOffline);
+    document.removeEventListener('visibilitychange', this.wake);
+    this.disconnect();
+  }
+
+  private async load() {
+    this.disconnect();
+    if (!this.snapshot.data) this.update({ status: 'loading', connection: 'connecting' });
+    try {
+      const path = `/api/matches/${this.matchId}`;
+      // Balls are read second, so they always reach at least as far as the match details.
+      const { match } = await request<{ match: MatchInfo }>(path);
+      const { balls } = await request<{ balls: Ball[] }>(`${path}/balls`);
+      if (!this.running) return;
+      this.update({ status: 'ready', data: buildData(match, balls) });
+      this.connect();
+    } catch (error) {
+      if (!this.running) return;
+      if (this.snapshot.data) this.scheduleReconnect(() => this.load());
+      else this.update({ status: 'error', error: (error as Error).message });
+    }
+  }
+
+  private connect = () => {
+    this.disconnect();
+    const { data } = this.snapshot;
+    if (!this.running || !data) return;
+    const { protocol, host } = location;
+    const url = `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws?matchId=${this.matchId}&since=${data.lastSeq}`;
+    const socket = new WebSocket(url);
+    this.socket = socket;
+    this.replay = [];
+    this.update({ connection: 'connecting' });
+    this.watchForSilence();
+
+    socket.onmessage = ({ data: raw }) => {
+      this.watchForSilence();
+      const message = JSON.parse(raw as string);
+      if (message.type === 'ball') this.receive(message as Ball);
+      if (message.type === 'synced') this.finishReplay();
+    };
+    socket.onclose = () => {
+      this.socket = null;
+      this.scheduleReconnect(this.connect);
+    };
+  };
+
+  private receive(ball: Ball) {
+    if (this.replay) this.replay.push(ball);
+    else this.apply([ball]);
+  }
+
+  private finishReplay() {
+    const missed = this.replay ?? [];
+    this.replay = null;
+    this.retries = 0;
+    if (!this.apply(missed)) return;
+    const catchUp =
+      this.wasLive && missed.length > 1
+        ? {
+            balls: missed.length,
+            runs: missed.reduce((total, ball) => total + ball.runs, 0),
+            wickets: missed.filter((ball) => ball.wicket).length,
+          }
+        : this.snapshot.catchUp;
+    this.wasLive = true;
+    this.update({ connection: 'live', catchUp });
+  }
+
+  /** Adds balls in order. Returns false if they don't follow on, in which case the match is reloaded. */
+  private apply(balls: Ball[]): boolean {
+    try {
+      const data = balls.reduce(addBall, this.snapshot.data!);
+      if (data !== this.snapshot.data) this.update({ data });
+      return true;
+    } catch {
+      void this.load();
+      return false;
+    }
+  }
+
+  private scheduleReconnect(action: () => void) {
+    if (!this.running) return;
+    this.disconnect();
+    this.update({ connection: navigator.onLine ? 'connecting' : 'offline' });
+    // The random part stops every fan from reconnecting at the same moment after an outage.
+    const delay = Math.min(500 * 2 ** this.retries++, MAX_RETRY_MS) * (0.5 + Math.random() / 2);
+    this.retryTimer = window.setTimeout(action, delay);
+  }
+
+  private wake = () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine || this.socket || !this.snapshot.data) return;
+    this.retries = 0;
+    this.connect();
+  };
+
+  private onOffline = () => {
+    if (this.snapshot.data) this.scheduleReconnect(this.connect);
+  };
+
+  private watchForSilence() {
+    clearTimeout(this.silenceTimer);
+    this.silenceTimer = window.setTimeout(() => this.scheduleReconnect(this.connect), SILENCE_MS);
+  }
+
+  private disconnect() {
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.silenceTimer);
+    this.replay = null;
+    if (!this.socket) return;
+    this.socket.onclose = null;
+    this.socket.onmessage = null;
+    this.socket.close();
+    this.socket = null;
+  }
+
+  private update(change: Partial<FeedSnapshot>) {
+    this.snapshot = { ...this.snapshot, ...change };
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function buildData(match: MatchInfo, balls: Ball[]): LiveData {
+  // A new loop may have started between the two requests.
+  const loop = balls[0]?.loop ?? match.loop;
+  const isSameLoop = loop === match.loop;
+  const empty: LiveData = {
+    loop,
+    lastSeq: balls[0] ? balls[0].seq - 1 : match.lastSeq,
+    state: startMatch(isSameLoop ? match.fixture : fixtureFor(loop)),
+    balls: [],
+    previousResult: isSameLoop ? match.previousResult : null,
+  };
+  return balls.reduce(addBall, empty);
+}
+
+function addBall(data: LiveData, ball: Ball): LiveData {
+  if (ball.seq <= data.lastSeq) return data;
+  if (ball.seq !== data.lastSeq + 1) throw new Error('A ball is missing.');
+  const current: LiveData =
+    ball.loop === data.loop
+      ? data
+      : { ...data, loop: ball.loop, state: startMatch(fixtureFor(ball.loop)), balls: [], previousResult: data.state.result };
+  return {
+    ...current,
+    lastSeq: ball.seq,
+    state: applyDelivery(current.state, ball),
+    balls: [...current.balls, ball],
+  };
+}

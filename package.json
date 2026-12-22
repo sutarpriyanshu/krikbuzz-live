@@ -10,7 +10,7 @@
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
-    "test": "npm run test -w server",
+    "test": "npm run test -w web && npm run test -w server",
     "test:contract": "npm run test:contract -w server",
     "check:realtime": "npm run check:realtime -w server --"
   }

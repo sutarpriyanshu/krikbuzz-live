@@ -1,0 +1,105 @@
+import { currentInnings, formatOvers } from '@cricket/scoring';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { plural } from '../feed/describe';
+import { MatchFeed } from '../feed/MatchFeed';
+import type { CatchUp, FeedSnapshot } from '../feed/types';
+import { Announcer } from './Announcer';
+import { BallFeed } from './BallFeed';
+import { Scoreboard } from './Scoreboard';
+import { Scorecard } from './Scorecard';
+import { Tabs } from './Tabs';
+
+export function MatchScreen({ matchId }: { matchId: string }) {
+  const [feed] = useState(() => new MatchFeed(matchId));
+  const { status, error, connection, data, catchUp } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+
+  useEffect(() => {
+    if (!data) return;
+    const inn = currentInnings(data.state);
+    document.title = `${inn.runs}/${inn.wickets} (${formatOvers(inn.balls)}) ${inn.battingTeam} | Krikbuzz Live`;
+  }, [data]);
+
+  if (status === 'error') {
+    return (
+      <div role="alert" className="px-4 py-16 text-center">
+        <h2 className="text-lg font-semibold">The match didn't load</h2>
+        <p className="mt-1 text-muted">{error}</p>
+        <button onClick={feed.retry} className="mt-4 rounded-lg bg-board px-5 py-2.5 font-medium text-board-ink">
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (!data) return <Skeleton />;
+
+  return (
+    <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-4">
+      <div className="md:sticky md:top-4">
+        <ConnectionNote connection={connection} />
+        <Scoreboard data={data} />
+        {catchUp && <CatchUpCard catchUp={catchUp} onDismiss={feed.dismissCatchUp} />}
+      </div>
+      <div className="bg-surface md:rounded-xl">
+        <Tabs
+          label="Match details"
+          tabs={[
+            { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} /> },
+            { name: 'Scorecard', content: <Scorecard state={data.state} /> },
+          ]}
+        />
+      </div>
+      <Announcer latest={data.balls.at(-1)} />
+    </div>
+  );
+}
+
+function ConnectionNote({ connection }: { connection: FeedSnapshot['connection'] }) {
+  // A quick reconnect isn't worth mentioning, so wait a moment before showing anything.
+  const [visible, setVisible] = useState(false);
+  const isLive = connection === 'live';
+  useEffect(() => {
+    if (isLive) return setVisible(false);
+    const timer = setTimeout(() => setVisible(true), 1500);
+    return () => clearTimeout(timer);
+  }, [isLive]);
+
+  return (
+    <div role="status">
+      {visible && !isLive && (
+        <p className="border-b border-line bg-surface px-4 py-2 text-sm font-medium md:mb-2 md:rounded-xl md:border">
+          {connection === 'offline'
+            ? "You're offline. The score will catch up when you're back."
+            : 'Reconnecting. The score may be a few balls behind.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CatchUpCard({ catchUp, onDismiss }: { catchUp: CatchUp; onDismiss: () => void }) {
+  return (
+    <div role="status" className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 text-sm md:mt-2 md:rounded-xl md:border">
+      <p>
+        <span className="font-semibold">You missed {plural(catchUp.balls, 'ball')}:</span> {plural(catchUp.runs, 'run')},{' '}
+        {plural(catchUp.wickets, 'wicket')}. You're up to date now.
+      </p>
+      <button onClick={onDismiss} className="-mr-2 shrink-0 rounded-lg px-2 py-2 font-medium underline underline-offset-4">
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div role="status" className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-4">
+      <span className="sr-only">Loading the match</span>
+      <div className="h-80 animate-pulse bg-board/80 md:rounded-xl" />
+      <div className="space-y-3 bg-surface p-4 md:rounded-xl">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="h-9 animate-pulse rounded-lg bg-page" />
+        ))}
+      </div>
+    </div>
+  );
+}

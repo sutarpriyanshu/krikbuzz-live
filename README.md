@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, and a WebSocket feed that replays missed balls.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, and the match screen.
 
 ## Run it
 
@@ -99,6 +99,13 @@ Without `since`, a client gets live balls only.
 - **Lost messages are recovered.** A gap in `seq`, or 4 seconds of silence, makes the hub read the missing balls from Postgres.
 - **Servers are linked by Redis.** The server that bowls sends each ball to its own fans directly and to the others through Redis. If Redis is down, other servers fall back to reading Postgres.
 - **Slow or vanished clients are dropped.** They reconnect with their last `seq` and lose nothing.
+
+## How the match screen works
+
+- **The browser and the server share the scoring code.** The screen loads the match once, then works out the score and scorecard from each ball with `server/src/cricket/scoring.ts`, so they can't disagree.
+- **It recovers by itself.** After a drop, or 10 seconds of silence, it reconnects with its last `seq`, waits for the replay to finish, and says what the fan missed. Retries wait longer each time, with a random part so that fans don't all return at once.
+- **A gap is never hidden.** If a ball is missing, the screen reloads the match instead of guessing.
+- **It works from 360 px wide, by keyboard, and in light and dark mode.** Screen readers hear every wicket and the score after each over.
 
 ## Security choices
 

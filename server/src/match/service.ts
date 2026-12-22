@@ -32,6 +32,8 @@ interface Snapshot {
 
 export interface LiveMatch extends Match {
   state: MatchState;
+  /** How the loop before this one ended. */
+  previousResult: string | null;
 }
 
 /**
@@ -68,7 +70,12 @@ export class MatchService {
       async (tx) => {
         const [match] = await tx.select().from(matches).where(eq(matches.id, matchId));
         if (!match) throw matchNotFound();
-        return { ...match, state: (await this.sync(tx, match)).state };
+        const [previous] = await tx
+          .select({ result: sql<string | null>`${matchLoops.finalState} ->> 'result'` })
+          .from(matchLoops)
+          .where(and(eq(matchLoops.matchId, matchId), eq(matchLoops.loop, match.loop - 1)));
+        const { state } = await this.sync(tx, match);
+        return { ...match, state, previousResult: previous?.result ?? null };
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
@@ -204,6 +211,8 @@ export function toMatchSummary({ id, title, loop, lastSeq, state }: LiveMatch) {
 
 export const toMatchDetail = (match: LiveMatch) => ({
   ...toMatchSummary(match),
+  previousResult: match.previousResult,
+  fixture: match.state.fixture,
   scorecard: match.state.innings.map((inn) => {
     const { bowlerRunsThisOver, lastBowler, ...card } = inn;
     return { ...card, ...scoreOf(inn) };

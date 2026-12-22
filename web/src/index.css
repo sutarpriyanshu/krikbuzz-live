@@ -1,5 +1,79 @@
 @import 'tailwindcss';
 
-body {
-  @apply bg-slate-950 text-slate-100 antialiased;
+:root {
+  color-scheme: light dark;
+  --page: #eef2ef;
+  --surface: #ffffff;
+  --ink: #13201a;
+  --muted: #52625a;
+  --line: #d5ded9;
+  --board: #0e3527;
+  --leather: #b01e2b;
+  --four: #1b5fad;
+  --six: #6d2fa0;
+  --on-tone: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0c1411;
+    --surface: #14201a;
+    --ink: #e6eeea;
+    --muted: #9db0a6;
+    --line: #2a3a32;
+    --board: #103c2c;
+    --leather: #f0737d;
+    --four: #6ba8ee;
+    --six: #c194ec;
+    --on-tone: #0c1411;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-board: var(--board);
+  --color-board-ink: #f3f8f5;
+  --color-board-muted: #b3ccc0;
+  --color-leather: var(--leather);
+  --color-four: var(--four);
+  --color-six: var(--six);
+  --color-on-tone: var(--on-tone);
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-score: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --animate-arrive: arrive 260ms ease-out;
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(-6px);
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+
+  button {
+    @apply cursor-pointer disabled:cursor-default;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-four;
+  }
+
+  .on-board :focus-visible {
+    @apply outline-board-ink;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
 }

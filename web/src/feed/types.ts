@@ -1,0 +1,44 @@
+import type { Score } from '@cricket/scoring';
+import type { Delivery, Fixture, MatchState } from '@cricket/types';
+
+export interface Ball extends Delivery {
+  type: 'ball';
+  matchId: string;
+  seq: number;
+  loop: number;
+  runs: number;
+  score: Score;
+  bowledAt: string;
+}
+
+export interface MatchInfo {
+  id: string;
+  loop: number;
+  lastSeq: number;
+  fixture: Fixture;
+  previousResult: string | null;
+}
+
+export interface CatchUp {
+  balls: number;
+  runs: number;
+  wickets: number;
+}
+
+export interface LiveData {
+  loop: number;
+  lastSeq: number;
+  state: MatchState;
+  /** Balls of the current loop, oldest first. */
+  balls: Ball[];
+  previousResult: string | null;
+}
+
+export interface FeedSnapshot {
+  status: 'loading' | 'ready' | 'error';
+  error: string;
+  connection: 'connecting' | 'live' | 'offline';
+  data: LiveData | null;
+  /** What the fan missed while disconnected, until dismissed. */
+  catchUp: CatchUp | null;
+}

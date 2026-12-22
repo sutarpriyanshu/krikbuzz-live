@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import compress from '@fastify/compress';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
@@ -55,6 +56,7 @@ export async function buildApp({ config, db, matches, status }: AppOptions) {
   });
 
   await app.register(helmet);
+  await app.register(compress);
   await app.register(rateLimit, {
     global: false,
     // Behind a proxy every request shares one address, so read the header that the proxy overwrites.
@@ -74,7 +76,16 @@ export async function buildApp({ config, db, matches, status }: AppOptions) {
   matchRoutes(app, { guards, matches });
 
   const hasWeb = existsSync(WEB_ROOT);
-  if (hasWeb) await app.register(fastifyStatic, { root: WEB_ROOT });
+  if (hasWeb) {
+    await app.register(fastifyStatic, {
+      root: WEB_ROOT,
+      cacheControl: false,
+      setHeaders(reply, path) {
+        // Files in assets/ have a content hash in their name, so they never change.
+        reply.header('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+  }
 
   app.setNotFoundHandler((request, reply) => {
     const isPage = request.method === 'GET' && !request.url.startsWith('/api') && !request.url.startsWith('/ws');

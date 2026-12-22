@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { outcomeOf, plural, toneOf } from '../feed/describe';
+import type { Ball } from '../feed/types';
+import { BallChip } from './BallChip';
+
+const PAGE = 30;
+
+export function BallFeed({ balls }: { balls: Ball[] }) {
+  const [shown, setShown] = useState(PAGE);
+  if (balls.length === 0) return <p className="px-4 py-8 text-center text-muted">The first ball is on its way.</p>;
+
+  const visible = balls.slice(-shown).reverse();
+  return (
+    <>
+      <ol className="divide-y divide-line">
+        {visible.map((ball, i) => {
+          // The feed runs newest first, so the ball above is the one bowled next.
+          const next = i === 0 ? undefined : visible[i - 1];
+          const endsOver = next && (next.over !== ball.over || next.innings !== ball.innings);
+          return (
+            <li key={ball.seq} className={i === 0 ? 'animate-arrive' : undefined}>
+              {endsOver && <OverEnd ball={ball} balls={balls} inningsOver={next.innings !== ball.innings} />}
+              <BallRow ball={ball} />
+            </li>
+          );
+        })}
+      </ol>
+      {shown < balls.length && (
+        <div className="p-4">
+          <button onClick={() => setShown(shown + PAGE)} className="w-full rounded-lg border border-line py-2.5 font-medium">
+            Show earlier balls
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function BallRow({ ball }: { ball: Ball }) {
+  const tone = toneOf(ball);
+  const isBig = tone === 'four' || tone === 'six' || tone === 'wicket';
+  const outcome = outcomeOf(ball);
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <span className="w-9 shrink-0 text-right font-score text-lg text-muted tabular-nums">
+        {ball.over}.{ball.ball}
+      </span>
+      <BallChip ball={ball} />
+      <p className="min-w-0 text-sm">
+        <span className={isBig ? 'font-semibold' : undefined}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
+        {ball.freeHit && <span className="text-muted"> (free hit)</span>}
+        <span className="block text-muted">
+          {ball.bowler} to {ball.striker}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function OverEnd({ ball, balls, inningsOver }: { ball: Ball; balls: Ball[]; inningsOver: boolean }) {
+  const runs = balls
+    .filter((b) => b.innings === ball.innings && b.over === ball.over)
+    .reduce((total, b) => total + b.runs, 0);
+  const { battingTeam, wickets, runs: total } = ball.score;
+  return (
+    <p className="flex justify-between gap-3 border-b border-line bg-page px-4 py-2 text-sm font-medium">
+      <span>{inningsOver ? 'End of the innings' : `End of over ${ball.over + 1}: ${plural(runs, 'run')}`}</span>
+      <span className="tabular-nums">
+        {battingTeam} {total}/{wickets}
+      </span>
+    </p>
+  );
+}
