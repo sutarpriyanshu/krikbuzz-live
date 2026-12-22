@@ -15,7 +15,11 @@ import { CommentaryLibrary } from './library.js';
 /** Between requests. A line reaches fans a few seconds after its ball, and a day stays well inside the free limit. */
 const GAP_MS = 6000;
 const TIMEOUT_MS = 8000;
-const MAX_GROUP = 6;
+const MAX_GROUP = 8;
+/** About a minute of balls. A line that comes later than that is old news. */
+const MAX_WAITING = 24;
+/** A free model that is overloaded often answers a few seconds later. */
+const MAX_TRIES = 4;
 const MAX_LENGTH = 160;
 /** How much of the quick models' small free limit commentary may use while its own models are down. */
 const SPARE_GAP_MS = 20_000;
@@ -44,6 +48,7 @@ export interface CommentaryMessage {
 interface Waiting {
   ball: BallMessage;
   facts: object;
+  tries: number;
 }
 
 /** Everything the AI is told about a ball. Fields with nothing to say are left out. */
@@ -65,7 +70,7 @@ function factsFor(ball: BallMessage, before: MatchState, after: MatchState): obj
 /**
  * Writes commentary after each ball has gone out, so the feed never waits for it. Balls that arrive
  * during a request, or too soon after one, share the next. Nothing is written while nobody watches.
- * A ball that gets no usable line takes one from the library, or stays with the plain description.
+ * A ball that gets no usable line takes one from the library, or waits for another try.
  */
 export class CommentaryService {
   private waiting: Waiting[] = [];
@@ -98,7 +103,7 @@ export class CommentaryService {
 
   add(ball: BallMessage, before: MatchState, after: MatchState) {
     // The newest balls are kept even with nobody watching, ready for the first fan to arrive.
-    this.waiting = [...this.waiting, { ball, facts: factsFor(ball, before, after) }].slice(-MAX_GROUP);
+    this.waiting = [...this.waiting, { ball, facts: factsFor(ball, before, after), tries: 0 }].slice(-MAX_WAITING);
     this.schedule();
   }
 
@@ -114,7 +119,8 @@ export class CommentaryService {
   }
 
   private async write() {
-    const group = this.waiting.splice(0);
+    // Newest first, because those are the balls that fans are looking at.
+    const group = this.waiting.splice(-MAX_GROUP);
     this.busy = true;
     this.lastRequestAt = Date.now();
     try {
@@ -165,7 +171,8 @@ export class CommentaryService {
 
   private async save(group: Waiting[], texts: (string | null)[]) {
     const lines: CommentaryMessage['lines'] = [];
-    for (const [i, { ball, facts }] of group.entries()) {
+    const again: Waiting[] = [];
+    for (const [i, { ball, facts, tries }] of group.entries()) {
       const fresh = texts[i];
       if (fresh) {
         this.written += 1;
@@ -173,10 +180,14 @@ export class CommentaryService {
         if (!('moments' in facts)) await this.library.keep(ball, fresh);
       }
       const text = fresh ?? (await this.library.find(ball));
-      if (!text) continue;
+      if (!text) {
+        if (tries + 1 < MAX_TRIES) again.push({ ball, facts, tries: tries + 1 });
+        continue;
+      }
       if (!fresh) this.reused += 1;
       lines.push({ seq: ball.seq, text });
     }
+    this.waiting = [...again, ...this.waiting].sort((a, b) => a.ball.seq - b.ball.seq).slice(-MAX_WAITING);
     if (lines.length === 0) return;
 
     const { matchId } = group[0]!.ball;

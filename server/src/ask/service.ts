@@ -4,6 +4,7 @@ import { isGrounded } from '../ai/grounding.js';
 import { breaksRules } from '../chat/rules.js';
 import { currentInnings, formatOvers } from '../cricket/scoring.js';
 import { ALL_NAMES } from '../cricket/teams.js';
+import type { Innings } from '../cricket/types.js';
 import type { MatchService } from '../match/service.js';
 import { matchFacts, type Fact } from './facts.js';
 
@@ -101,14 +102,23 @@ export class AskService {
     } catch (error) {
       if (error instanceof AiRefused) return refuse();
       this.counts.withoutAi += 1;
-      return withoutAi(question, facts, asOf);
+      return withoutAi(question, facts, asOf, inn);
     }
   }
 }
 
-function withoutAi(question: string, facts: Fact[], asOf: string): Answer {
+/** The one team a question is about, if it names a team or means the side that is batting. */
+function teamAskedAbout(question: string, { battingTeam, bowlingTeam }: Innings): string | undefined {
+  const text = question.toLowerCase();
+  const named = [battingTeam, bowlingTeam].filter((team) => text.includes(team.toLowerCase()));
+  if (named.length > 0) return named.length === 1 ? named[0] : undefined;
+  return /\bbatting (now|team|side)\b|\b(this|current) innings\b/.test(text) ? battingTeam : undefined;
+}
+
+export function withoutAi(question: string, facts: Fact[], asOf: string, inn: Innings): Answer {
   const topic = COMMON.find(([pattern]) => pattern.test(question))?.[1];
-  const latest = facts.findLast((fact) => fact.topic === topic && topic !== undefined);
+  const team = topic === 'topScorer' ? teamAskedAbout(question, inn) : undefined;
+  const latest = facts.findLast((fact) => topic && fact.topic === topic && (!team || fact.text.includes(`for ${team} `)));
   if (latest) return { answer: latest.text, answered: true, basedOn: [latest.text], asOf };
   const score = facts.findLast((fact) => fact.topic === 'score')!.text;
   return { answer: `${UNREACHABLE} ${score}`, answered: false, basedOn: [score], asOf };

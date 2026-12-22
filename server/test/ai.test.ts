@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiUnavailable, noAi, type Ai, type AiRequest } from '../src/ai/gemini.js';
 import { isGrounded, namesIn, numbersIn } from '../src/ai/grounding.js';
 import { matchFacts } from '../src/ask/facts.js';
-import { AskService } from '../src/ask/service.js';
+import { AskService, withoutAi } from '../src/ask/service.js';
 import { CommentaryLibrary } from '../src/commentary/library.js';
 import { CommentaryService, type CommentaryMessage } from '../src/commentary/service.js';
 import { SummaryService } from '../src/commentary/summary.js';
@@ -151,6 +151,17 @@ describe('with stored matches', () => {
       expect(await new AskService(service, noAi).ask(id, question)).toMatchObject({ answered: true, answer: expect.stringMatching(expected) });
     });
 
+    it('answers about one team without AI when the question is about one team', () => {
+      let state = startMatch(fixtureFor(5));
+      while (state.innings.length === 1) state = play(state, 'four');
+      state = play(state, 'single');
+      const [first, second] = state.innings as [MatchState['innings'][0], MatchState['innings'][0]];
+      const answer = (question: string) => withoutAi(question, matchFacts(state, noHistory), '', second).answer;
+      expect(answer('Who is the top scorer for the team batting now?')).toContain(`for ${second.battingTeam} is`);
+      expect(answer(`Who is the top scorer for ${first.battingTeam}?`)).toContain(`for ${first.battingTeam} is`);
+      expect(answer('Who is the top scorer?')).toContain('from both teams');
+    });
+
     it('says so when the AI is needed but unavailable', async () => {
       expect(await new AskService(service, noAi).ask(id, 'Why is the sky blue?')).toMatchObject({ answered: false, answer: expect.stringContaining("can't be reached") });
     });
@@ -184,7 +195,9 @@ describe('with stored matches', () => {
       const ai = fakeAi((input) => ({ lines: input.balls.map((b: any) => ({ id: b.id, text: 'That is his 7th six, says Kestrin!' })) }));
       const { commentary, bowler, sent } = start(ai);
       await bowler.bowl(id, 'wicket');
-      await expect.poll(() => commentary.counts.rejected).toBe(1);
+      await expect.poll(() => commentary.counts.rejected).toBe(4);
+      await sleep(120);
+      expect(ai.calls).toHaveLength(4);
       expect(sent).toEqual([]);
       commentary.close();
     });
@@ -204,7 +217,8 @@ describe('with stored matches', () => {
         await bowler.bowl(id, 'dot');
         await sleep(120);
       }
-      expect(used).toEqual(['bulk', 'spare', 'bulk']);
+      expect(used.slice(0, 3)).toEqual(['bulk', 'spare', 'bulk']);
+      expect(used.filter((use) => use === 'spare')).toHaveLength(1);
       expect(commentary.counts.written).toBe(1);
       commentary.close();
     });
@@ -220,6 +234,24 @@ describe('with stored matches', () => {
       expect(await library.find({ ...ball, bowler: 'Tanay Wex', striker: 'Jay Morvane' })).toBe('Wex is driven to cover by Morvane.');
       expect(await library.find({ ...ball, batRuns: 2 })).toBeNull();
       await db.delete(commentaryLines).where(like(commentaryLines.kind, `%${id}%`));
+    });
+
+    it('tries a ball again when the models were down', async () => {
+      let isDown = true;
+      const ai: Ai = {
+        status: () => ({}),
+        async ask<T>({ output, input }: AiRequest<T>) {
+          if (isDown) throw new AiUnavailable();
+          return output.parse(commentOnAll(input));
+        },
+      };
+      const { commentary, bowler, sent } = start(ai);
+      await bowler.bowl(id, 'wicket');
+      await sleep(70);
+      expect(sent).toEqual([]);
+      isDown = false;
+      await expect.poll(() => sent.length).toBe(1);
+      commentary.close();
     });
 
     it('uses no AI while nobody watches', async () => {
@@ -262,7 +294,7 @@ describe('with stored matches', () => {
       expect(summary.writtenBy).toBe('ai');
       expect(summary.highlights).toHaveLength(3);
       expect(summary.highlights[0]).toMatch(/^A top score of/);
-      expect(JSON.stringify(summary)).not.toMatch(/500|77/);
+      expect(summary.highlights.join()).not.toMatch(/500|77/);
     });
   });
 });

@@ -136,7 +136,7 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **Commentary never holds up a ball.** A ball goes to fans first. The AI's line follows a few seconds later in its own message, and until then the feed shows what the simulator recorded: the length, the shot and where it went. The same check applies to each line, using only that ball's facts.
 - **Recaps** are written when an innings ends. A highlight that fails the check is replaced with a plain fact, so there are always 3.
 - **It fits the free limits.** Commentary for several balls shares one request, and there is none while nobody is watching. Commentary and recaps use Gemma, which has a much larger free limit, and that leaves Gemini for questions and chat.
-- **Commentary survives an overloaded model.** It turns to Gemini for a capped number of requests, then to lines the AI wrote for earlier balls of exactly the same kind, with this ball's players. If there is none, the plain description stays.
+- **Commentary survives an overloaded model.** A ball without a line is tried up to 4 times. It turns to Gemini for a capped number of requests, then to lines the AI wrote for earlier balls of exactly the same kind, with this ball's players. If there is none, the plain description stays.
 - **Without AI,** common questions such as the top scorer are still answered from the same facts.
 
 ## How the match screen works

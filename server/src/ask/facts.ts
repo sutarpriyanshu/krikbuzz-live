@@ -44,7 +44,7 @@ function inningsFacts(inn: Innings, label: string): Fact[] {
     const mostSixes = leaders(batted, (b) => b.sixes);
     const sixes = batted.reduce((sum, b) => sum + b.sixes, 0);
     const fours = batted.reduce((sum, b) => sum + b.fours, 0);
-    add(`${team} have hit ${plural(fours, 'four')} and ${sixes} ${sixes === 1 ? 'six' : 'sixes'}, ${fours + sixes} boundaries in total.`, 'sixes');
+    add(`${team} have hit ${plural(fours, 'four')} and ${sixes} ${sixes === 1 ? 'six' : 'sixes'}, ${fours + sixes} ${fours + sixes === 1 ? 'boundary' : 'boundaries'} in total.`, 'sixes');
     if (sixes > 0) add(`The most sixes for ${team}: ${names(mostSixes)}, ${mostSixes[0]!.sixes}${mostSixes.length > 1 ? ' each' : ''}.`);
     const mostFours = leaders(batted, (b) => b.fours);
     if (fours > 0) add(`The most fours for ${team}: ${names(mostFours)}, ${mostFours[0]!.fours}${mostFours.length > 1 ? ' each' : ''}.`);
