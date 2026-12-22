@@ -25,6 +25,9 @@ it.skipIf(!REDIS_URL)('sends every ball to fans on both servers, and survives lo
   // Well under the silence check, so these arrived through Redis and not by polling Postgres.
   for (const seq of shared) expect(Math.abs(a!.get(seq)! - b!.get(seq)!)).toBeLessThan(500);
 
+  // Only the server that bowls works out the leaderboard, so the second fan's copy came through Redis.
+  await expect.poll(() => Math.min(...fans.map((f) => f.leaderboards.length)), { timeout: 5000 }).toBeGreaterThan(0);
+
   // The first server started first, so it holds the lock and is the one bowling.
   await first.close();
   await expect.poll(() => fans[0].closed).toBe(true);

@@ -10,7 +10,7 @@ export function App() {
         <AccountMenu {...account} />
       </header>
       <main>
-        <MatchScreen matchId="demo" />
+        <MatchScreen matchId="demo" account={account} />
       </main>
     </div>
   );

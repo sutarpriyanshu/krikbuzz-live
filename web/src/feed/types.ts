@@ -34,6 +34,19 @@ export interface LiveData {
   previousResult: string | null;
 }
 
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  points: number;
+  exact: number;
+}
+
+export interface Leaderboard {
+  loop: number;
+  leaderboard: LeaderboardEntry[];
+}
+
 export interface FeedSnapshot {
   status: 'loading' | 'ready' | 'error';
   error: string;
@@ -41,4 +54,6 @@ export interface FeedSnapshot {
   data: LiveData | null;
   /** What the fan missed while disconnected, until dismissed. */
   catchUp: CatchUp | null;
+  /** This match's leaderboard, sent by the server after every over. */
+  leaderboard: Leaderboard | null;
 }

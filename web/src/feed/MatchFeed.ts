@@ -1,7 +1,7 @@
 import { applyDelivery, startMatch } from '@cricket/scoring';
 import { fixtureFor } from '@cricket/teams';
 import { request } from '../api';
-import type { Ball, FeedSnapshot, LiveData, MatchInfo } from './types';
+import type { Ball, FeedSnapshot, Leaderboard, LiveData, MatchInfo } from './types';
 
 /** A ball is due every 2.5 seconds, so a quiet socket has died without telling us. */
 const SILENCE_MS = 10_000;
@@ -9,7 +9,14 @@ const MAX_RETRY_MS = 10_000;
 
 /** Follows one match: loads it, keeps the socket open, and recovers every ball after a drop. */
 export class MatchFeed {
-  private snapshot: FeedSnapshot = { status: 'loading', error: '', connection: 'connecting', data: null, catchUp: null };
+  private snapshot: FeedSnapshot = {
+    status: 'loading',
+    error: '',
+    connection: 'connecting',
+    data: null,
+    catchUp: null,
+    leaderboard: null,
+  };
   private listeners = new Set<() => void>();
   private socket: WebSocket | null = null;
   private retries = 0;
@@ -87,6 +94,7 @@ export class MatchFeed {
       this.watchForSilence();
       const message = JSON.parse(raw as string);
       if (message.type === 'ball') this.receive(message as Ball);
+      if (message.type === 'leaderboard') this.update({ leaderboard: message as Leaderboard });
       if (message.type === 'synced') this.finishReplay();
     };
     socket.onclose = () => {

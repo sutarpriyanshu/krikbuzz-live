@@ -98,6 +98,14 @@ describe('hub', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it('sends a leaderboard after the ball that ended the over', async () => {
+    const { messages } = await join(3);
+    hub.receive(ball(4));
+    hub.receive({ type: 'leaderboard', matchId: 'demo', loop: 1, leaderboard: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.map((m) => m.type)).toEqual(['synced', 'ball', 'leaderboard']);
+  });
+
   it('cuts off a client that has stopped reading', async () => {
     const { client, seqs } = await join();
     client.bufferedAmount = 2_000_000;

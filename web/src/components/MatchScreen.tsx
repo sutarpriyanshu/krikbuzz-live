@@ -3,15 +3,18 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { plural } from '../feed/describe';
 import { MatchFeed } from '../feed/MatchFeed';
 import type { CatchUp, FeedSnapshot } from '../feed/types';
+import type { Account } from './Account';
 import { Announcer } from './Announcer';
 import { BallFeed } from './BallFeed';
+import { LeaderboardPanel } from './LeaderboardPanel';
+import { PredictionCard } from './PredictionCard';
 import { Scoreboard } from './Scoreboard';
 import { Scorecard } from './Scorecard';
 import { Tabs } from './Tabs';
 
-export function MatchScreen({ matchId }: { matchId: string }) {
+export function MatchScreen({ matchId, account }: { matchId: string; account: Account }) {
   const [feed] = useState(() => new MatchFeed(matchId));
-  const { status, error, connection, data, catchUp } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+  const { status, error, connection, data, catchUp, leaderboard } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
 
   useEffect(() => {
     if (!data) return;
@@ -38,6 +41,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
         <ConnectionNote connection={connection} />
         <Scoreboard data={data} />
         {catchUp && <CatchUpCard catchUp={catchUp} onDismiss={feed.dismissCatchUp} />}
+        <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} />
       </div>
       <div className="bg-surface md:rounded-xl">
         <Tabs
@@ -45,6 +49,10 @@ export function MatchScreen({ matchId }: { matchId: string }) {
           tabs={[
             { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} /> },
             { name: 'Scorecard', content: <Scorecard state={data.state} /> },
+            {
+              name: 'Leaderboard',
+              content: <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />,
+            },
           ]}
         />
       </div>

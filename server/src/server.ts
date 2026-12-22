@@ -5,6 +5,7 @@ import type { Config } from './config.js';
 import { connect, runMigrations } from './db/client.js';
 import { startDemo } from './match/runner.js';
 import { MatchService } from './match/service.js';
+import { PredictionService } from './predictions/service.js';
 import { Bus } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { serveSockets } from './realtime/socket.js';
@@ -15,7 +16,16 @@ export async function startServer(config: Config) {
   await runMigrations(pool);
   if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) await ensureAdmin(db, config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
 
-  const matches = new MatchService(db, { onBall: (ball) => bus.publish(ball) });
+  const matches = new MatchService(db, {
+    onBall: (ball) => bus.publish(ball),
+    onOverEnd: (matchId) => {
+      predictions
+        .leaderboard(matchId, 'match')
+        .then((board) => bus.publish({ type: 'leaderboard', ...board }))
+        .catch((error) => app.log.error(error, 'The leaderboard was not sent'));
+    },
+  });
+  const predictions = new PredictionService(db, matches);
   await matches.ensureDemo();
   const hub = new Hub(
     (matchId, since) => matches.ballsSince(matchId, since),
@@ -25,6 +35,7 @@ export async function startServer(config: Config) {
     config,
     db,
     matches,
+    predictions,
     status: () => ({ instance: bus.instance, realtime: bus.mode, viewers: hub.viewers, storeMs: matches.storeTime, time: Date.now() }),
   });
   const bus = new Bus(config.REDIS_URL, app.log);

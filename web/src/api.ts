@@ -16,6 +16,7 @@ export const session = {
 export class RequestError extends Error {
   constructor(
     readonly status: number,
+    readonly code: string,
     message: string,
   ) {
     super(message);
@@ -35,9 +36,12 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
-    throw new RequestError(0, "Can't reach Krikbuzz. Check your connection and try again.");
+    throw new RequestError(0, 'offline', "Can't reach Krikbuzz. Check your connection and try again.");
   }
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new RequestError(response.status, data?.error?.message ?? 'Something went wrong. Try again.');
+  if (!response.ok) {
+    const { code = 'unknown', message = 'Something went wrong. Try again.' } = data?.error ?? {};
+    throw new RequestError(response.status, code, message);
+  }
   return data as T;
 }

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, runMigrations } from '../src/db/client.js';
-import { balls, matches, matchLoops } from '../src/db/schema.js';
+import { balls, matches, matchLoops, overResults } from '../src/db/schema.js';
 import { startDemo } from '../src/match/runner.js';
 import { DEMO_MATCH_ID, MatchService } from '../src/match/service.js';
 
@@ -13,6 +13,7 @@ beforeAll(async () => {
   await db.insert(matches).values({ id, title: 'Test match' });
 });
 afterAll(async () => {
+  await db.delete(overResults).where(eq(overResults.matchId, id));
   await db.delete(balls).where(eq(balls.matchId, id));
   await db.delete(matchLoops).where(eq(matchLoops.matchId, id));
   await db.delete(matches).where(eq(matches.id, id));

@@ -1,5 +1,6 @@
 import { currentInnings, formatOvers, runRate } from '@cricket/scoring';
 import { BALLS_PER_OVER, OVERS, type BatterLine, type Innings } from '@cricket/types';
+import { useEffect, useRef } from 'react';
 import { plural } from '../feed/describe';
 import type { LiveData } from '../feed/types';
 import { BallChip } from './BallChip';
@@ -10,6 +11,11 @@ export function Scoreboard({ data }: { data: LiveData }) {
   const first = inn.number === 2 ? state.innings[0]! : null;
   const latest = balls.at(-1);
   const thisOver = latest ? balls.filter((b) => b.innings === latest.innings && b.over === latest.over) : [];
+  // Extras can make an over too long for a phone, so keep the newest ball in view.
+  const overRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    overRow.current?.scrollTo({ left: overRow.current.scrollWidth });
+  }, [thisOver.length]);
 
   return (
     <section aria-label="Scoreboard" className="on-board bg-board px-4 pb-4 pt-3 text-board-ink md:rounded-xl">
@@ -33,11 +39,13 @@ export function Scoreboard({ data }: { data: LiveData }) {
       </div>
       <p className="mt-1 min-h-6 font-medium">{state.result ?? chaseText(inn) ?? `Innings 1 of 2, against ${inn.bowlingTeam}`}</p>
 
-      <div className="mt-3 flex min-h-9 items-center gap-1.5 overflow-x-auto" tabIndex={thisOver.length > 7 ? 0 : undefined}>
-        <span className="mr-1 shrink-0 text-sm text-board-muted">This over</span>
-        {thisOver.map((ball) => (
-          <BallChip key={ball.seq} ball={ball} />
-        ))}
+      <div className="mt-3 flex min-h-9 items-center gap-2.5">
+        <span className="shrink-0 text-sm text-board-muted">This over</span>
+        <div ref={overRow} tabIndex={thisOver.length > 6 ? 0 : undefined} className="flex gap-1.5 overflow-x-auto">
+          {thisOver.map((ball) => (
+            <BallChip key={ball.seq} ball={ball} />
+          ))}
+        </div>
       </div>
 
       {!inn.closed && <AtTheCrease inn={inn} />}
@@ -52,7 +60,7 @@ function chaseText(inn: Innings): string | null {
   if (inn.target === null) return null;
   const ballsLeft = OVERS * BALLS_PER_OVER - inn.balls;
   const needed = inn.target - inn.runs;
-  return `Need ${plural(needed, 'run')} from ${plural(ballsLeft, 'ball')}, at ${runRate(needed, ballsLeft).toFixed(2)} an over`;
+  return `Need ${needed} from ${plural(ballsLeft, 'ball')}, at ${runRate(needed, ballsLeft).toFixed(2)} an over`;
 }
 
 function AtTheCrease({ inn }: { inn: Innings }) {

@@ -151,6 +151,14 @@ it('ignores repeats, and reloads if balls are missing', async () => {
   expect(shownScore()).toEqual(history[39]!.score);
 });
 
+it('keeps the latest leaderboard the server sends', async () => {
+  await start();
+  FakeSocket.last.sync();
+  const board = { type: 'leaderboard', matchId: 'demo', loop: 1, leaderboard: [] };
+  FakeSocket.last.onmessage!({ data: JSON.stringify(board) });
+  expect(feed.getSnapshot().leaderboard).toEqual(board);
+});
+
 it('reports a failed first load and recovers on retry', async () => {
   online = false;
   await start();

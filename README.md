@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, and the match screen.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, and over predictions with a leaderboard.
 
 ## Run it
 
@@ -67,6 +67,9 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id` | Anyone | `match` with the full scorecard |
 | `GET /api/matches/:id/balls?since=<seq>` | Anyone | `balls` after `seq`, in order, and `firstSeq` |
 | `POST /api/matches/:id/simulate` | Admin | Bowls one ball now. Optional `{ "event": "six" }`: `dot`, `single`, `four`, `six`, `wicket`, `wide` or `noBall` |
+| `POST /api/matches/:id/predictions` | Logged in | Body `{ "innings": 1, "over": 7, "bucket": "6-10" }`. 201 with `prediction`; 409 `prediction_locked` or `already_predicted` |
+| `GET /api/matches/:id/predictions` | Logged in | Your `predictions` for the current loop |
+| `GET /api/matches/:id/leaderboard?scope=<match or all>` | Anyone | `leaderboard`, the top 100, plus you if you are logged in and further down. `match` counts the current loop, `all` (the default) counts every loop |
 | `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`) |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
@@ -95,10 +98,21 @@ A client connects to `/ws?matchId=demo&since=<last seq it saw>` and receives JSO
 
 Without `since`, a client gets live balls only.
 
+A `"type": "leaderboard"` message with the current loop's top 100 follows the last ball of every over.
+
 - **Replay can't race with live balls.** Each server keeps the current and previous loop in memory. It sends the missed balls and adds the client to the live feed in one step, so no ball can fall between the two.
 - **Lost messages are recovered.** A gap in `seq`, or 4 seconds of silence, makes the hub read the missing balls from Postgres.
 - **Servers are linked by Redis.** The server that bowls sends each ball to its own fans directly and to the others through Redis. If Redis is down, other servers fall back to reading Postgres.
 - **Slow or vanished clients are dropped.** They reconnect with their last `seq` and lose nothing.
+
+## How predictions work
+
+- **Fans pick 0-5, 6-10 or 11+ runs for an over.** The right range earns 10 points and a range next to it 3. Extras count as runs. `over` counts from 0, as it does on a ball.
+- **An over locks at its first delivery, even a wide.** The app offers the next over, and the API accepts any over that hasn't started. A prediction and a ball both lock the match row, so neither can slip in while the other is being stored.
+- **One prediction per fan per over** is a primary key in Postgres, so repeated or parallel requests can't add a second. Predictions can't be changed.
+- **Points can't be awarded twice.** The last ball of an over is stored in the same transaction as the over's runs and what each range earned. The leaderboard adds up points from those rows, so there is no separate scoring job to fail or repeat.
+- **An over cut short by the end of an innings still counts.** An over that is never bowled earns nothing.
+- **Between matches**, predictions are for the match about to start. The app sends `loop` with each prediction, so one made for a finished match is refused.
 
 ## How the match screen works
 

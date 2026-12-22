@@ -1,10 +1,11 @@
 import { and, asc, eq, gt, gte, lt, max, sql } from 'drizzle-orm';
+import { BUCKETS, finishedOverRuns, pointsFor, type Bucket } from '../cricket/predictions.js';
 import { applyDelivery, currentInnings, scoreOf, startMatch, totalRuns } from '../cricket/scoring.js';
 import { nextDelivery, type ForcedEvent, type Random } from '../cricket/simulator.js';
 import { fixtureFor } from '../cricket/teams.js';
 import type { MatchState } from '../cricket/types.js';
 import type { Db, Transaction } from '../db/client.js';
-import { balls, matches, matchLoops, type Ball, type Match } from '../db/schema.js';
+import { balls, matches, matchLoops, overResults, type Ball, type Match } from '../db/schema.js';
 import { ApiError } from '../errors.js';
 
 export const DEMO_MATCH_ID = 'demo';
@@ -47,7 +48,11 @@ export class MatchService {
 
   constructor(
     private db: Db,
-    private options: { random?: Random; onBall?: (ball: BallMessage) => void } = {},
+    private options: {
+      random?: Random;
+      onBall?: (ball: BallMessage) => void;
+      onOverEnd?: (matchId: string) => void;
+    } = {},
   ) {}
 
   get storeTime() {
@@ -81,6 +86,14 @@ export class MatchService {
     );
   }
 
+  /** Reads the match and stops any ball from being bowled until the transaction ends. */
+  async hold(tx: Transaction, matchId: string): Promise<{ loop: number; state: MatchState }> {
+    const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('share');
+    if (!match) throw matchNotFound();
+    const { loop, state } = await this.sync(tx, match);
+    return { loop, state };
+  }
+
   /**
    * Every ball after `since`, in order. Without `since`, the current loop. A long absence is answered
    * from the start of the previous loop, and `firstSeq` tells the client where that is.
@@ -110,7 +123,7 @@ export class MatchService {
    */
   async bowl(matchId: string, force?: ForcedEvent): Promise<BallMessage> {
     const startedAt = performance.now();
-    const { ball, snapshot } = await this.db.transaction(async (tx) => {
+    const { ball, snapshot, overEnded } = await this.db.transaction(async (tx) => {
       // Waiting for the disk sometimes took over half a second on the shared host. If Postgres itself
       // crashes, the last ball may be lost and bowled again, but the stored match stays consistent.
       await tx.execute(sql`set local synchronous_commit = off`);
@@ -132,18 +145,25 @@ export class MatchService {
 
       const [ball] = await tx.insert(balls).values({ matchId, seq, loop, ...delivery, score }).returning();
       await tx.update(matches).set({ loop, lastSeq: seq }).where(eq(matches.id, matchId));
+      const { innings, over } = delivery;
+      const runs = finishedOverRuns(state, { innings, over });
+      if (runs !== null) {
+        const points = Object.fromEntries(BUCKETS.map((b) => [b, pointsFor(b, runs)])) as Record<Bucket, number>;
+        await tx.insert(overResults).values({ matchId, loop, innings, over, runs, points });
+      }
       if (state.result) {
         await tx
           .update(matchLoops)
           .set({ finalState: state })
           .where(and(eq(matchLoops.matchId, matchId), eq(matchLoops.loop, loop)));
       }
-      return { ball: ball!, snapshot: { loop, seq, state } };
+      return { ball: ball!, snapshot: { loop, seq, state }, overEnded: runs !== null };
     });
     this.remember(matchId, snapshot);
     this.storeTimes = [...this.storeTimes.slice(-99), Math.round(performance.now() - startedAt)];
     const message = toBallMessage(ball);
     this.options.onBall?.(message);
+    if (overEnded) this.options.onOverEnd?.(matchId);
     return message;
   }
 
@@ -191,7 +211,7 @@ export class MatchService {
   }
 }
 
-const matchNotFound = () => new ApiError(404, 'match_not_found', 'There is no match with this id.');
+export const matchNotFound = () => new ApiError(404, 'match_not_found', 'There is no match with this id.');
 
 /** The parts of a match that a scoreboard needs. */
 export function toMatchSummary({ id, title, loop, lastSeq, state }: LiveMatch) {

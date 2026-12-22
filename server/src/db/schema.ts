@@ -1,5 +1,6 @@
 import {
   boolean,
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -10,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
 
@@ -80,3 +82,41 @@ export const balls = pgTable(
 );
 
 export type Ball = typeof balls.$inferSelect;
+
+/** One row for each over that has ended, stored together with its last ball. */
+export const overResults = pgTable(
+  'over_results',
+  {
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id),
+    loop: integer('loop').notNull(),
+    innings: smallint('innings').$type<1 | 2>().notNull(),
+    over: smallint('over').notNull(),
+    runs: smallint('runs').notNull(),
+    /** What each prediction earns. A fan's points are read from here, so they can't be awarded twice. */
+    points: jsonb('points').$type<Record<Bucket, number>>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.loop, t.innings, t.over] })],
+);
+
+export const predictionBucket = pgEnum('prediction_bucket', BUCKETS);
+
+export const predictions = pgTable(
+  'predictions',
+  {
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id),
+    loop: integer('loop').notNull(),
+    innings: smallint('innings').$type<1 | 2>().notNull(),
+    over: smallint('over').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bucket: predictionBucket('bucket').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  // The key allows one prediction per fan per over, even when two requests arrive together.
+  (t) => [primaryKey({ columns: [t.matchId, t.loop, t.innings, t.over, t.userId] }), index().on(t.userId)],
+);

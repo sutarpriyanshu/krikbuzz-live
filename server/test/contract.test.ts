@@ -164,6 +164,68 @@ describe('live match', () => {
   });
 });
 
+describe('predictions', () => {
+  const path = '/api/matches/demo/predictions';
+  const signup = async () => (await call('POST', '/api/auth/signup', { body: newFan() })).body as { token: string; user: { id: string } };
+  const latestBall = async () => (await call('GET', '/api/matches/demo/balls')).body.balls.at(-1) as BallMessage;
+  /** An over of this innings that is at least one full over away, so it can't start during the test's requests. */
+  const upcomingOver = async () => {
+    let ball!: BallMessage;
+    await expect
+      .poll(async () => (ball = await latestBall()) && ball.over <= 16 && ball.score.wickets <= 6, { timeout: 100_000, interval: 500 })
+      .toBe(true);
+    return { innings: ball.innings, over: ball.over + 2, current: ball };
+  };
+
+  it('takes one prediction for a coming over, scores it when the over ends and shows it on the leaderboard', async () => {
+    const [{ token, user }, { innings, over }] = [await signup(), await upcomingOver()];
+    const body = { innings, over, bucket: '6-10' };
+    const first = await call('POST', path, { token, body });
+    expect(first).toMatchObject({ status: 201, body: { prediction: body } });
+    const again = await call('POST', path, { token, body: { ...body, bucket: '11+' } });
+    expect(again).toMatchObject({ status: 409, body: { error: { code: 'already_predicted' } } });
+    expect((await call('GET', path, { token })).body.predictions).toMatchObject([body]);
+
+    const { loop } = first.body.prediction;
+    const overBalls = async () =>
+      ((await call('GET', '/api/matches/demo/balls?since=0')).body.balls as BallMessage[]).filter((b) => b.loop === loop);
+    let all: BallMessage[] = [];
+    await expect
+      .poll(async () => (all = await overBalls()).some((b) => b.innings === innings && b.over > over) || all.some((b) => b.innings > innings), {
+        timeout: 90_000,
+        interval: 300,
+      })
+      .toBe(true);
+    const runs = all.filter((b) => b.innings === innings && b.over === over).reduce((sum, b) => sum + b.runs, 0);
+    const { body: board } = await call('GET', '/api/matches/demo/leaderboard?scope=match', { token });
+    if (board.loop !== loop) return;
+    expect(board.leaderboard).toContainEqual({
+      rank: expect.any(Number),
+      userId: user.id,
+      name: 'Test Fan',
+      points: runs >= 6 && runs <= 10 ? 10 : 3,
+      exact: runs >= 6 && runs <= 10 ? 1 : 0,
+    });
+  }, 200_000);
+
+  it('refuses an over that has started', async () => {
+    const [{ token }, { innings, current }] = [await signup(), await upcomingOver()];
+    const result = await call('POST', path, { token, body: { innings, over: current.over, bucket: '0-5' } });
+    expect(result).toMatchObject({ status: 409, body: { error: { code: 'prediction_locked' } } });
+  }, 120_000);
+
+  it('needs a login, a real match and a valid prediction', async () => {
+    const { token } = await signup();
+    const body = { innings: 1, over: 19, bucket: '0-5' };
+    expect((await call('POST', path, { body })).status).toBe(401);
+    expect((await call('POST', '/api/matches/nope/predictions', { token, body })).status).toBe(404);
+    expect((await call('GET', '/api/matches/nope/leaderboard')).status).toBe(404);
+    for (const bad of [{ bucket: '4-7' }, { over: 20 }, { over: -1 }, { over: 1.5 }, { innings: 3 }]) {
+      expect((await call('POST', path, { token, body: { ...body, ...bad } })).status).toBe(400);
+    }
+  });
+});
+
 it('answers unknown API paths with JSON', async () => {
   const result = await call('GET', '/api/nothing-here');
   expect(result.status).toBe(404);

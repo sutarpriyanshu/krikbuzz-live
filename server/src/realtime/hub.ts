@@ -57,8 +57,10 @@ class Room {
     this.clients.add(client);
   }
 
-  receive(ball: BallMessage) {
+  receive(event: MatchEvent) {
     this.enqueue(async () => {
+      if (event.type !== 'ball') return this.broadcast(JSON.stringify(event));
+      const ball = event;
       if (ball.seq <= this.lastSeq) return;
       if (ball.seq === this.lastSeq + 1) this.deliver(ball);
       else await this.fill();
@@ -88,6 +90,10 @@ class Room {
     this.balls.push({ seq: ball.seq, loop: ball.loop, json });
     this.lastSeq = ball.seq;
     this.lastBallAt = Date.now();
+    this.broadcast(json);
+  }
+
+  private broadcast(json: string) {
     for (const client of this.clients) {
       if (client.bufferedAmount > MAX_BUFFERED_BYTES) client.terminate();
       else client.send(json);
