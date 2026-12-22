@@ -33,6 +33,21 @@ CONTRACT_URL=https://your-app.example npm run test:contract
 
 Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as well to include the admin check. Each live run creates a few test accounts.
 
+## Deploy on Railway
+
+One service runs everything, built from the `Dockerfile`. Railway may offer separate `server` and `web` services when it imports the repo: keep `server` and delete `web`.
+
+| Setting on the `server` service | Value |
+| --- | --- |
+| Root directory | Empty |
+| Custom start command | `node server/dist/index.js` |
+| Watch paths | None |
+| Healthcheck path | `/api/health` |
+
+Add a Postgres database, then set the variables from `.env.example`. `DATABASE_URL` is a reference to the Postgres service.
+
+These live in the dashboard because Railway retires `railway.json` on 1 January 2027.
+
 ## API
 
 | Request | Access | Result |
