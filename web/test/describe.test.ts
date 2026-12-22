@@ -4,7 +4,7 @@ import { codeOf, outcomeOf, toneOf } from '../src/feed/describe';
 
 const ball = (change: Partial<Delivery>): Delivery => ({
   innings: 1, over: 0, ball: 1, striker: 'A One', nonStriker: 'B Two', bowler: 'C Three',
-  batRuns: 0, extra: null, wicket: null, freeHit: false, ...change,
+  batRuns: 0, extra: null, wicket: null, freeHit: false, detail: null, ...change,
 });
 
 it.each([

@@ -169,12 +169,12 @@ it('removes abuse that a restart left unchecked, or that newer rules forbid', as
 }, 30_000);
 
 describe('Gemini client', () => {
-  const request = { instructions: 'Judge.', input: { a: 1 }, output: z.object({ ok: z.boolean() }), maxTokens: 20, timeoutMs: 500 };
+  const request = { instructions: 'Judge.', input: { a: 1 }, output: z.object({ ok: z.boolean() }), maxTokens: 20, timeoutMs: 500, use: 'quick' as const };
   const answer = (text: string) => Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] });
   const client = (respond: (model: string) => Response | Promise<Response>) => {
     const calls: string[] = [];
     const bodies: any[] = [];
-    const gemini = new Gemini('secret-key', ['first', 'second'], (async (url: string, init: RequestInit) => {
+    const gemini = new Gemini('secret-key', { quick: ['first', 'second'], bulk: [] }, (async (url: string, init: RequestInit) => {
       const model = /models\/(.+):/.exec(url)![1]!;
       calls.push(model);
       bodies.push(JSON.parse(init.body as string));

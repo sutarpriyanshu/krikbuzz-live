@@ -106,6 +106,14 @@ describe('hub', () => {
     expect(messages.map((m) => m.type)).toEqual(['synced', 'ball', 'leaderboard']);
   });
 
+  it('adds commentary to the balls it replays', async () => {
+    const { messages } = await join();
+    hub.receive({ type: 'commentary', matchId: 'demo', lines: [{ seq: 2, text: 'Lovely.' }] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.at(-1)).toMatchObject({ type: 'commentary' });
+    expect((await join(1)).messages[0]).toMatchObject({ seq: 2, commentary: 'Lovely.' });
+  });
+
   it('cuts off a client that has stopped reading', async () => {
     const { client, seqs } = await join();
     client.bufferedAmount = 2_000_000;

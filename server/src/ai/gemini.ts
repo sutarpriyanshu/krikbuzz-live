@@ -7,7 +7,8 @@ const FAILURE_PAUSE_MS = 5_000;
 /** A new key can't use every model, and that won't change while the server runs. */
 const NOT_FOUND_PAUSE_MS = 3_600_000;
 /** When to stop waiting for one model alone. Most answers take about 700 ms. */
-const SLOW_MS = 900;
+const SLOW_MS = { quick: 900, bulk: 6000 };
+const DAILY_LIMIT_PAUSE_MS = 1_800_000;
 const PAUSES: Record<number, number> = { 404: NOT_FOUND_PAUSE_MS, 429: LIMIT_PAUSE_MS };
 
 export interface AiRequest<T> {
@@ -18,6 +19,11 @@ export interface AiRequest<T> {
   maxTokens: number;
   /** For the whole call, whichever models it takes. */
   timeoutMs: number;
+  /**
+   * `quick` models answer fans who are waiting, but have a small daily limit. `bulk` models are slower
+   * with a far larger one, for work nobody waits for.
+   */
+  use: 'quick' | 'bulk';
 }
 
 export interface Ai {
@@ -37,7 +43,9 @@ const responseBody = z.object({
     .array(
       z.object({
         finishReason: z.string().optional(),
-        content: z.object({ parts: z.array(z.object({ text: z.string().optional() })).optional() }).optional(),
+        content: z
+          .object({ parts: z.array(z.object({ text: z.string().optional(), thought: z.boolean().optional() })).optional() })
+          .optional(),
       }),
     )
     .optional(),
@@ -59,16 +67,17 @@ class Model {
 
 /** Calls Gemini over REST, across several models. Every model has its own free limit. */
 export class Gemini implements Ai {
-  private models: Model[];
+  private models: Record<AiRequest<unknown>['use'], Model[]>;
   private times: number[] = [];
   private timedOut = 0;
 
   constructor(
     private key: string,
-    modelIds: string[],
+    modelIds: Record<AiRequest<unknown>['use'], string[]>,
     private fetcher: typeof fetch = fetch,
   ) {
-    this.models = modelIds.map((id) => new Model(id));
+    const create = (ids: string[]) => ids.map((id) => new Model(id));
+    this.models = { quick: create(modelIds.quick), bulk: create(modelIds.bulk) };
   }
 
   /**
@@ -77,7 +86,7 @@ export class Gemini implements Ai {
    */
   ask<T>(request: AiRequest<T>): Promise<T> {
     const { promise, resolve, reject } = Promise.withResolvers<T>();
-    const queue = this.models.filter((model) => model.pausedUntil <= Date.now());
+    const queue = this.models[request.use].filter((model) => model.pausedUntil <= Date.now());
     const stop = new AbortController();
     let settled = false;
     let running = 0;
@@ -98,13 +107,13 @@ export class Gemini implements Ai {
       if (settled) return;
       if (!model) return running === 0 ? giveUp() : undefined;
       running += 1;
-      hedge = setTimeout(startNext, SLOW_MS);
+      hedge = setTimeout(startNext, SLOW_MS[request.use]);
       const startedAt = performance.now();
       this.call(model, request, stop.signal).then(
         (answer) => {
           if (settled) return;
           model.answered += 1;
-          this.times = [...this.times.slice(-49), Math.round(performance.now() - startedAt)];
+          if (request.use === 'quick') this.times = [...this.times.slice(-49), Math.round(performance.now() - startedAt)];
           finish(() => resolve(answer));
         },
         (error: Error) => {
@@ -127,7 +136,7 @@ export class Gemini implements Ai {
   status() {
     const sorted = this.times.toSorted((a, b) => a - b);
     return {
-      models: this.models.map(({ id, answered, failed, lastError, pausedUntil }) => ({
+      models: [...this.models.quick, ...this.models.bulk].map(({ id, answered, failed, lastError, pausedUntil }) => ({
         id,
         answered,
         failed,
@@ -154,13 +163,17 @@ export class Gemini implements Ai {
           maxOutputTokens: maxTokens,
           responseMimeType: 'application/json',
           responseJsonSchema,
+          thinkingConfig: { thinkingLevel: 'minimal' },
         },
       }),
     });
     if (!response.ok) {
-      await response.body?.cancel();
-      model.pausedUntil = Date.now() + (PAUSES[response.status] ?? FAILURE_PAUSE_MS);
-      throw new Error(`HTTP ${response.status}`);
+      const problem = await response.text();
+      // Google names the limit that was hit, such as GenerateRequestsPerDayPerProjectPerModel-FreeTier.
+      const isDaily = response.status === 429 && problem.includes('PerDay');
+      const limit = /"quotaValue":\s*"(\d+)"/.exec(problem)?.[1];
+      model.pausedUntil = Date.now() + (isDaily ? DAILY_LIMIT_PAUSE_MS : (PAUSES[response.status] ?? FAILURE_PAUSE_MS));
+      throw new Error(`HTTP ${response.status}${isDaily ? ', daily limit' : ''}${limit ? ` of ${limit}` : ''}`);
     }
 
     const { promptFeedback, candidates } = responseBody.parse(await response.json());
@@ -168,9 +181,10 @@ export class Gemini implements Ai {
     if (promptFeedback?.blockReason || SAFETY_REASONS.includes(candidate?.finishReason ?? '')) {
       throw new AiRefused('The safety filter refused this input.');
     }
-    const text = candidate?.content?.parts?.map((part) => part.text ?? '').join('') ?? '';
+    const text = candidate?.content?.parts?.map((part) => (part.thought ? '' : (part.text ?? ''))).join('') ?? '';
     try {
-      return output.parse(JSON.parse(text));
+      // Some models wrap JSON in a code block, even when told not to.
+      return output.parse(JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')));
     } catch {
       throw new Error(`Unusable answer (${candidate?.finishReason ?? 'empty'})`);
     }

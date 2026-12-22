@@ -28,3 +28,6 @@ export function fixtureFor(loop: number): Fixture {
   // 5 shares no factor with the 12 pairings, so each is used once before any repeats.
   return pairings[(loop * 5) % pairings.length]!;
 }
+
+/** Every player and team, for spotting names in text. */
+export const ALL_NAMES = TEAMS.flatMap(({ name, players }) => [name, ...players]);

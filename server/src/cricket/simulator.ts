@@ -1,3 +1,4 @@
+import { detailFor } from './detail.js';
 import { currentInnings } from './scoring.js';
 import {
   BALLS_PER_OVER,
@@ -139,7 +140,7 @@ export function nextDelivery(state: MatchState, random: Random, force?: ForcedEv
       break;
   }
 
-  return {
+  const delivery = {
     innings: inn.number,
     over: Math.floor(inn.balls / BALLS_PER_OVER),
     ball: (inn.balls % BALLS_PER_OVER) + 1,
@@ -151,4 +152,5 @@ export function nextDelivery(state: MatchState, random: Random, force?: ForcedEv
     wicket,
     freeHit: inn.freeHit,
   };
+  return { ...delivery, detail: detailFor(delivery, random) };
 }

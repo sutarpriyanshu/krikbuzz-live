@@ -1,17 +1,31 @@
 import { useState } from 'react';
-import { outcomeOf, plural, toneOf } from '../feed/describe';
-import type { Ball } from '../feed/types';
+import { detailOf, outcomeOf, plural, toneOf } from '../feed/describe';
+import type { Ball, InningsSummary } from '../feed/types';
 import { BallChip } from './BallChip';
+import { SummaryCard } from './SummaryCard';
+
+/** How long a recap stays open, counted in overs of the next innings. */
+const NEWS_FOR_OVERS = 3;
 
 const PAGE = 30;
 
-export function BallFeed({ balls }: { balls: Ball[] }) {
+export function BallFeed({ balls, summary }: { balls: Ball[]; summary: InningsSummary | null }) {
   const [shown, setShown] = useState(PAGE);
-  if (balls.length === 0) return <p className="px-4 py-8 text-center text-muted">The first ball is on its way.</p>;
-
   const visible = balls.slice(-shown).reverse();
+  const recap = summary && (
+    <SummaryCard key={`${summary.loop}-${summary.innings}`} summary={summary} isNews={(balls.at(-1)?.over ?? 0) < NEWS_FOR_OVERS} />
+  );
+  if (balls.length === 0) {
+    return (
+      <>
+        {recap}
+        <p className="px-4 py-8 text-center text-muted">The first ball is on its way.</p>
+      </>
+    );
+  }
   return (
     <>
+      {recap}
       <ol className="divide-y divide-line">
         {visible.map((ball, i) => {
           // The feed runs newest first, so the ball above is the one bowled next.
@@ -49,12 +63,16 @@ function BallRow({ ball }: { ball: Ball }) {
       <p className="min-w-0 text-sm">
         <span className={isBig ? 'font-semibold' : undefined}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
         {ball.freeHit && <span className="text-muted"> (free hit)</span>}
-        <span className="block text-muted">
-          {ball.bowler} to {ball.striker}
-        </span>
+        <span className="block text-muted">{ball.commentary ?? plainLine(ball)}</span>
       </p>
     </div>
   );
+}
+
+/** Shown until the AI's line arrives, and for good if it never does. */
+function plainLine(ball: Ball) {
+  const detail = detailOf(ball);
+  return `${ball.bowler} to ${ball.striker}${detail ? `: ${detail}` : ''}`;
 }
 
 function OverEnd({ ball, balls, inningsOver }: { ball: Ball; balls: Ball[]; inningsOver: boolean }) {

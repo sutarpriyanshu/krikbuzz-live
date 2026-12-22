@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, and a fan chat moderated by AI.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps and "Ask the match".
 
 ## Run it
 
@@ -72,6 +72,8 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id/leaderboard?scope=<match or all>` | Anyone | `leaderboard`, the top 100, plus you if you are logged in and further down. `match` counts the current loop, `all` (the default) counts every loop |
 | `POST /api/matches/:id/chat` | Logged in | Body `{ "text": "..." }`, up to 300 characters. 201 with `message`; 422 `message_blocked`; 429 `too_many_messages` |
 | `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
+| `POST /api/matches/:id/ask` | Anyone, 20 a minute | Body `{ "question": "..." }`. `answer`, `answered` (false for a refusal), `basedOn` (the stored facts used) and `asOf` (the score at that moment) |
+| `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
 | `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`), and how the AI models are doing |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
@@ -100,7 +102,7 @@ A client connects to `/ws?matchId=demo&since=<last seq it saw>` and receives JSO
 
 Without `since`, a client gets live balls only.
 
-A `"type": "leaderboard"` message with the current loop's top 100 follows the last ball of every over. Chat messages arrive as `"type": "chat"`. Neither is replayed after a drop, so read them again over HTTP.
+A `"type": "leaderboard"` message with the current loop's top 100 follows the last ball of every over. Chat messages arrive as `"type": "chat"`. Neither is replayed after a drop, so read them again over HTTP. `"type": "commentary"` carries `lines`, each with the `seq` of its ball, and `"type": "summary"` carries an innings recap.
 
 - **Replay can't race with live balls.** Each server keeps the current and previous loop in memory. It sends the missed balls and adds the client to the live feed in one step, so no ball can fall between the two.
 - **Lost messages are recovered.** A gap in `seq`, or 4 seconds of silence, makes the hub read the missing balls from Postgres.
@@ -124,6 +126,17 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **Those messages get a second look.** The AI is asked again after 3, 30 and 120 seconds, and once more if the server restarts. A restart also removes the last day's messages that break the current plain rules. If it finds abuse, the message is deleted and a `"type": "chat_removed"` message takes it off every screen.
 - **The free limit is stretched.** Messages that arrive during a request share the next one, repeated texts are asked about once, and each model has its own limit.
 - **The rate limit is one Postgres update.** It locks the fan's row, so 5 messages in 10 seconds holds for parallel requests and across servers.
+
+## How the AI is kept honest
+
+- **The AI never works out a number.** `server/src/ask/facts.ts` turns stored balls into plain sentences, such as totals, strike rates and the biggest over. The tests compare them with a separate recount.
+- **Ask the match** gives the AI those numbered facts and the question. The AI must name the facts it used, or say that they don't hold the answer.
+- **Every answer is checked before a fan sees it.** `server/src/ai/grounding.ts` looks for any number, player or team that isn't in the facts the AI named. If it finds one, the fan gets the facts themselves. Fans can open the facts behind every answer.
+- **Limits of the check:** it covers numbers and names, not every word, so a wrong description could still slip through.
+- **Commentary never holds up a ball.** A ball goes to fans first. The AI's line follows a few seconds later in its own message, and until then the feed shows what the simulator recorded: the length, the shot and where it went. The same check applies to each line, using only that ball's facts.
+- **Recaps** are written when an innings ends. A highlight that fails the check is replaced with a plain fact, so there are always 3.
+- **It fits the free limits.** Commentary for several balls shares one request, and there is none while nobody is watching. Commentary and recaps use Gemma, which has a much larger free limit, and that leaves Gemini for questions and chat.
+- **Without AI,** common questions such as the top scorer are still answered from the same facts.
 
 ## How the match screen works
 

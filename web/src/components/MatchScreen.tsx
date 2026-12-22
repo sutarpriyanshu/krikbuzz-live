@@ -5,6 +5,7 @@ import { MatchFeed } from '../feed/MatchFeed';
 import type { CatchUp, FeedSnapshot } from '../feed/types';
 import type { Account } from './Account';
 import { Announcer } from './Announcer';
+import { AskPanel, useAsk } from './AskPanel';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
@@ -15,7 +16,9 @@ import { Tabs } from './Tabs';
 
 export function MatchScreen({ matchId, account }: { matchId: string; account: Account }) {
   const [feed] = useState(() => new MatchFeed(matchId));
-  const { status, error, connection, data, catchUp, leaderboard, chat } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+  const { status, error, connection, data, catchUp, leaderboard, chat, summary } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+
+  const asking = useAsk(matchId);
 
   useEffect(() => {
     if (!data) return;
@@ -48,12 +51,13 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
         <Tabs
           label="Match details"
           tabs={[
-            { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} /> },
+            { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} summary={summary} /> },
             { name: 'Scorecard', content: <Scorecard state={data.state} /> },
             {
               name: 'Leaderboard',
               content: <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />,
             },
+            { name: 'Ask', content: <AskPanel {...asking} /> },
             {
               name: 'Chat',
               content: (

@@ -31,6 +31,15 @@ export interface Wicket {
   fielder: string | null;
 }
 
+/** How a ball was bowled and played. Colour for the commentary, never used for scoring. */
+export interface BallDetail {
+  length: string;
+  /** Null if the batter offered no shot. */
+  shot: string | null;
+  /** Where it was hit, as a fielding position. */
+  area: string | null;
+}
+
 /** Everything that happened on one delivery. Every score is computed from these. */
 export interface Delivery {
   innings: 1 | 2;
@@ -45,6 +54,8 @@ export interface Delivery {
   extra: Extra | null;
   wicket: Wicket | null;
   freeHit: boolean;
+  /** Null for balls stored before details were added. */
+  detail: BallDetail | null;
 }
 
 export interface BatterLine {

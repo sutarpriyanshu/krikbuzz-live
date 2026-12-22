@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, lt, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, lt, lte, max, sql } from 'drizzle-orm';
 import { BUCKETS, finishedOverRuns, pointsFor, type Bucket } from '../cricket/predictions.js';
 import { applyDelivery, currentInnings, scoreOf, startMatch, totalRuns } from '../cricket/scoring.js';
 import { nextDelivery, type ForcedEvent, type Random } from '../cricket/simulator.js';
@@ -50,7 +50,8 @@ export class MatchService {
     private db: Db,
     private options: {
       random?: Random;
-      onBall?: (ball: BallMessage) => void;
+      /** Given the match just before and just after the ball. */
+      onBall?: (ball: BallMessage, before: MatchState, after: MatchState) => void;
       onOverEnd?: (matchId: string) => void;
     } = {},
   ) {}
@@ -84,6 +85,29 @@ export class MatchService {
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
+  }
+
+  async requireMatch(matchId: string) {
+    const [match] = await this.db.select({ id: matches.id }).from(matches).where(eq(matches.id, matchId));
+    if (!match) throw matchNotFound();
+  }
+
+  /** The match now, with the one before it and recent results. */
+  async getWithHistory(matchId: string) {
+    const match = await this.get(matchId);
+    const finished = await this.db
+      .select({ loop: matchLoops.loop, finalState: matchLoops.finalState })
+      .from(matchLoops)
+      .where(and(eq(matchLoops.matchId, matchId), lt(matchLoops.loop, match.loop), isNotNull(matchLoops.finalState)))
+      .orderBy(desc(matchLoops.loop))
+      .limit(5);
+    const recent = await this.db
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, matchId), eq(balls.loop, match.loop), lte(balls.seq, match.lastSeq)))
+      .orderBy(desc(balls.seq))
+      .limit(6);
+    return { match, finished: finished.map(({ finalState }) => finalState!), recentBalls: recent.reverse().map(toBallMessage) };
   }
 
   /** Reads the match and stops any ball from being bowled until the transaction ends. */
@@ -123,7 +147,7 @@ export class MatchService {
    */
   async bowl(matchId: string, force?: ForcedEvent): Promise<BallMessage> {
     const startedAt = performance.now();
-    const { ball, snapshot, overEnded } = await this.db.transaction(async (tx) => {
+    const { ball, before, snapshot, overEnded } = await this.db.transaction(async (tx) => {
       // Waiting for the disk sometimes took over half a second on the shared host. If Postgres itself
       // crashes, the last ball may be lost and bowled again, but the stored match stays consistent.
       await tx.execute(sql`set local synchronous_commit = off`);
@@ -139,6 +163,7 @@ export class MatchService {
 
       const seq = match.lastSeq + 1;
       const delivery = nextDelivery(state, this.options.random ?? Math.random, force);
+      const before = state;
       const inningsIndex = state.innings.length - 1;
       state = applyDelivery(state, delivery);
       const score = scoreOf(state.innings[inningsIndex]!);
@@ -157,12 +182,12 @@ export class MatchService {
           .set({ finalState: state })
           .where(and(eq(matchLoops.matchId, matchId), eq(matchLoops.loop, loop)));
       }
-      return { ball: ball!, snapshot: { loop, seq, state }, overEnded: runs !== null };
+      return { ball: ball!, before, snapshot: { loop, seq, state }, overEnded: runs !== null };
     });
     this.remember(matchId, snapshot);
     this.storeTimes = [...this.storeTimes.slice(-99), Math.round(performance.now() - startedAt)];
     const message = toBallMessage(ball);
-    this.options.onBall?.(message);
+    this.options.onBall?.(message, before, snapshot.state);
     if (overEnded) this.options.onOverEnd?.(matchId);
     return message;
   }

@@ -9,6 +9,8 @@ export interface Ball extends Delivery {
   runs: number;
   score: Score;
   bowledAt: string;
+  /** Written by the AI, and sent a few seconds after the ball. */
+  commentary: string | null;
 }
 
 export interface MatchInfo {
@@ -47,6 +49,15 @@ export interface Leaderboard {
   leaderboard: LeaderboardEntry[];
 }
 
+export interface InningsSummary {
+  loop: number;
+  innings: 1 | 2;
+  team: string;
+  score: string;
+  headline: string;
+  highlights: string[];
+}
+
 export interface ChatMessage {
   id: number;
   userId: string;
@@ -66,4 +77,6 @@ export interface FeedSnapshot {
   leaderboard: Leaderboard | null;
   /** Oldest first. Holds what has arrived since the page opened, plus any history that was loaded. */
   chat: ChatMessage[];
+  /** The recap of the innings that ended last. */
+  summary: InningsSummary | null;
 }

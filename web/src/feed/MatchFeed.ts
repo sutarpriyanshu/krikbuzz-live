@@ -1,7 +1,7 @@
 import { applyDelivery, startMatch } from '@cricket/scoring';
 import { fixtureFor } from '@cricket/teams';
 import { request } from '../api';
-import type { Ball, ChatMessage, FeedSnapshot, Leaderboard, LiveData, MatchInfo } from './types';
+import type { Ball, ChatMessage, FeedSnapshot, InningsSummary, Leaderboard, LiveData, MatchInfo } from './types';
 
 /** A ball is due every 2.5 seconds, so a quiet socket has died without telling us. */
 const SILENCE_MS = 10_000;
@@ -18,6 +18,7 @@ export class MatchFeed {
     catchUp: null,
     leaderboard: null,
     chat: [],
+    summary: null,
   };
   private listeners = new Set<() => void>();
   private socket: WebSocket | null = null;
@@ -113,6 +114,8 @@ export class MatchFeed {
       this.watchForSilence();
       const message = JSON.parse(raw as string);
       if (message.type === 'ball') this.receive(message as Ball);
+      if (message.type === 'commentary') this.addCommentary(message.lines as { seq: number; text: string }[]);
+      if (message.type === 'summary') this.update({ summary: message.summary as InningsSummary });
       if (message.type === 'leaderboard') this.update({ leaderboard: message as Leaderboard });
       if (message.type === 'chat') this.addChat([message as ChatMessage]);
       if (message.type === 'chat_removed') this.update({ chat: this.snapshot.chat.filter((m) => m.id !== message.id) });
@@ -144,6 +147,26 @@ export class MatchFeed {
         : this.snapshot.catchUp;
     this.wasLive = true;
     this.update({ connection: 'live', catchUp });
+    void this.loadSummary();
+  }
+
+  private addCommentary(lines: { seq: number; text: string }[]) {
+    const bySeq = new Map(lines.map(({ seq, text }) => [seq, text]));
+    const annotate = (ball: Ball) => (bySeq.has(ball.seq) ? { ...ball, commentary: bySeq.get(ball.seq)! } : ball);
+    // During a replay the balls may not have been added yet.
+    if (this.replay) this.replay = this.replay.map(annotate);
+    const { data } = this.snapshot;
+    if (data) this.update({ data: { ...data, balls: data.balls.map(annotate) } });
+  }
+
+  /** A recap sent while this page was away isn't replayed, so ask for the latest one. */
+  private async loadSummary() {
+    try {
+      const { summary } = await request<{ summary: InningsSummary | null }>(`/api/matches/${this.matchId}/summary`);
+      if (summary) this.update({ summary });
+    } catch {
+      // The recap is an extra. The match goes on without it.
+    }
   }
 
   /** Adds balls in order. Returns false if they don't follow on, in which case the match is reloaded. */

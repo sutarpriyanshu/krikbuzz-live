@@ -59,6 +59,7 @@ class Room {
 
   receive(event: MatchEvent) {
     this.enqueue(async () => {
+      if (event.type === 'commentary') this.annotate(event.lines);
       if (event.type !== 'ball') return this.broadcast(JSON.stringify(event));
       const ball = event;
       if (ball.seq <= this.lastSeq) return;
@@ -91,6 +92,14 @@ class Room {
     this.lastSeq = ball.seq;
     this.lastBallAt = Date.now();
     this.broadcast(json);
+  }
+
+  /** Adds commentary to the balls kept for replay, so a returning fan gets it with them. */
+  private annotate(lines: { seq: number; text: string }[]) {
+    for (const { seq, text } of lines) {
+      const stored = this.balls.find((ball) => ball.seq === seq);
+      if (stored) stored.json = JSON.stringify({ ...JSON.parse(stored.json), commentary: text });
+    }
   }
 
   private broadcast(json: string) {
@@ -136,7 +145,7 @@ export class Hub {
   }
 
   receive(event: MatchEvent) {
-    this.rooms.get(event.matchId)?.receive(event);
+    this.rooms.get(event.type === 'summary' ? event.summary.matchId : event.matchId)?.receive(event);
   }
 
   close() {

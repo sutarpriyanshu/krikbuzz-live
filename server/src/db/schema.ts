@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
-import type { Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
+import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
 
@@ -76,6 +76,9 @@ export const balls = pgTable(
     extra: jsonb('extra').$type<Extra>(),
     wicket: jsonb('wicket').$type<Wicket>(),
     freeHit: boolean('free_hit').notNull(),
+    detail: jsonb('detail').$type<BallDetail>(),
+    /** Written by the AI shortly after the ball. Null until then, and if the AI was unavailable. */
+    commentary: text('commentary'),
     /** The innings score after this ball. */
     score: jsonb('score').$type<Score>().notNull(),
     bowledAt: timestamp('bowled_at', { withTimezone: true }).notNull().defaultNow(),
@@ -148,3 +151,22 @@ export const chatLimits = pgTable('chat_limits', {
     .references(() => users.id, { onDelete: 'cascade' }),
   sentAt: timestamp('sent_at', { withTimezone: true }).array().notNull().default(sql`'{}'`),
 });
+
+export const inningsSummaries = pgTable(
+  'innings_summaries',
+  {
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id),
+    loop: integer('loop').notNull(),
+    innings: smallint('innings').$type<1 | 2>().notNull(),
+    team: text('team').notNull(),
+    /** The final score, such as "140/7 in 20.0 overs". */
+    score: text('score').notNull(),
+    headline: text('headline').notNull(),
+    highlights: text('highlights').array().notNull(),
+    writtenBy: text('written_by', { enum: ['ai', 'rules'] }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.loop, t.innings] })],
+);

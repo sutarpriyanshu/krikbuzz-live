@@ -104,6 +104,7 @@ export class Moderator {
         output: verdicts,
         maxTokens: 60 + 30 * texts.length,
         timeoutMs,
+        use: 'quick',
       });
       return texts.map((text, id) => {
         const answer = answers.find((a) => a.id === id);

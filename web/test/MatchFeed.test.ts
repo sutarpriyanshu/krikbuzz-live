@@ -15,7 +15,7 @@ function simulate(count: number): Ball[] {
     const delivery = nextDelivery(state, Math.random);
     state = applyDelivery(state, delivery);
     const score = scoreOf(currentInnings(state));
-    balls.push({ type: 'ball', matchId: 'demo', seq: balls.length + 1, loop, ...delivery, runs: totalRuns(delivery), score, bowledAt: '' });
+    balls.push({ type: 'ball', matchId: 'demo', seq: balls.length + 1, loop, ...delivery, runs: totalRuns(delivery), score, bowledAt: '', commentary: null });
   }
   return balls;
 }
@@ -65,6 +65,7 @@ beforeEach(() => {
   vi.stubGlobal('navigator', { get onLine() { return online; } });
   vi.stubGlobal('fetch', async (path: string) => {
     if (!online) throw new TypeError('Failed to fetch');
+    if (path.endsWith('/summary')) return Response.json({ summary: null });
     const { loop } = history[bowled - 1]!;
     const body = path.endsWith('/balls')
       ? { balls: upTo(bowled).filter((b) => b.loop === loop) }
@@ -157,6 +158,17 @@ it('keeps the latest leaderboard the server sends', async () => {
   const board = { type: 'leaderboard', matchId: 'demo', loop: 1, leaderboard: [] };
   FakeSocket.last.onmessage!({ data: JSON.stringify(board) });
   expect(feed.getSnapshot().leaderboard).toEqual(board);
+});
+
+it('adds commentary to balls it already shows and to balls being replayed', async () => {
+  await start();
+  const say = (...seqs: number[]) =>
+    FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'commentary', lines: seqs.map((seq) => ({ seq, text: `Line ${seq}` })) }) });
+  FakeSocket.last.send(history[20]!);
+  say(20, 21);
+  FakeSocket.last.sync();
+  expect(data().balls.slice(-2).map((b) => b.commentary)).toEqual(['Line 20', 'Line 21']);
+  expect(shownScore()).toEqual(history[20]!.score);
 });
 
 it('merges chat from the socket and the history without repeats', async () => {

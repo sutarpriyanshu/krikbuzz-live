@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+const modelList = (ids: string) =>
+  z
+    .string()
+    .default(ids)
+    .transform((list) => list.split(',').map((id) => id.trim()));
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -13,13 +19,12 @@ const schema = z
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     /** Header holding the real client IP. Set it only behind a proxy that overwrites it. */
     CLIENT_IP_HEADER: z.string().toLowerCase().optional(),
-    /** Without it, the chat is moderated by plain rules only. */
+    /** Without it, the chat is moderated by plain rules only and there is no commentary. */
     GEMINI_API_KEY: z.string().trim().min(1).optional(),
     /** Tried in order. Each model has its own free limit. */
-    GEMINI_MODELS: z
-      .string()
-      .default('gemini-3.5-flash-lite,gemini-3.1-flash-lite')
-      .transform((list) => list.split(',').map((id) => id.trim())),
+    GEMINI_MODELS: modelList('gemini-3.5-flash-lite,gemini-3.1-flash-lite'),
+    /** For commentary and summaries, which need far more requests than the models above allow. */
+    GEMINI_BULK_MODELS: modelList('gemma-4-26b-a4b-it,gemma-4-31b-it'),
     ADMIN_EMAIL: z.email().optional(),
     ADMIN_PASSWORD: z.string().min(12, 'must be at least 12 characters').optional(),
   })

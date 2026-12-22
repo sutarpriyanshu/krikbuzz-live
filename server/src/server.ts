@@ -1,27 +1,39 @@
 import type { AddressInfo } from 'node:net';
 import { Gemini, noAi, type Ai } from './ai/gemini.js';
+import { AskService } from './ask/service.js';
 import { buildApp } from './app.js';
 import { ensureAdmin } from './auth/service.js';
 import { Moderator } from './chat/moderation.js';
 import { ChatService } from './chat/service.js';
+import { CommentaryService } from './commentary/service.js';
+import { SummaryService } from './commentary/summary.js';
 import type { Config } from './config.js';
 import { connect, runMigrations } from './db/client.js';
 import { startDemo } from './match/runner.js';
 import { MatchService } from './match/service.js';
 import { PredictionService } from './predictions/service.js';
-import { Bus } from './realtime/bus.js';
+import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { serveSockets } from './realtime/socket.js';
 
 /** Starts one complete server: API, WebSocket hub and the ball simulator. */
 export async function startServer(config: Config, options: { ai?: Ai } = {}) {
-  const ai = options.ai ?? (config.GEMINI_API_KEY ? new Gemini(config.GEMINI_API_KEY, config.GEMINI_MODELS) : noAi);
+  const ai = options.ai ?? (config.GEMINI_API_KEY ? new Gemini(config.GEMINI_API_KEY, { quick: config.GEMINI_MODELS, bulk: config.GEMINI_BULK_MODELS }) : noAi);
   const { pool, db } = connect(config.DATABASE_URL);
   await runMigrations(pool);
   if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) await ensureAdmin(db, config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
 
   const matches = new MatchService(db, {
-    onBall: (ball) => bus.publish(ball),
+    onBall: (ball, before, after) => {
+      bus.publish(ball);
+      // Everything from here on happens after fans have the ball.
+      commentary.add(ball, before, after);
+      if (after.innings[ball.innings - 1]!.closed) {
+        summaries
+          .write(ball.matchId, ball.loop, ball.innings, after)
+          .catch((error) => app.log.error(error, 'The innings summary was not written'));
+      }
+    },
     onOverEnd: (matchId) => {
       predictions
         .leaderboard(matchId, 'match')
@@ -30,6 +42,13 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     },
   });
   const predictions = new PredictionService(db, matches);
+  const spectators = {
+    isWatched: () => hub.viewers > 0 || bus.isWatchedElsewhere,
+    publish: (event: MatchEvent) => bus.publish(event),
+  };
+  const commentary = new CommentaryService(db, ai, spectators);
+  const summaries = new SummaryService(db, ai, spectators);
+  const ask = new AskService(matches, ai);
   const chat = new ChatService(db, new Moderator(ai), (event) => bus.publish(event));
   await matches.ensureDemo();
   const hub = new Hub(
@@ -42,17 +61,20 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     matches,
     predictions,
     chat,
+    ask,
+    summaries,
     status: () => ({
       instance: bus.instance,
       realtime: bus.mode,
       viewers: hub.viewers,
       storeMs: matches.storeTime,
-      ai: ai.status(),
+      ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status() },
       time: Date.now(),
     }),
   });
   const bus = new Bus(config.REDIS_URL, app.log);
   bus.onEvent((event) => hub.receive(event));
+  const viewerReports = setInterval(() => bus.reportViewers(hub.viewers), 5000);
   const sockets = serveSockets(app.server, hub, (error) => app.log.error(error, 'WebSocket error'));
 
   await app.listen({ host: config.HOST, port: config.PORT });
@@ -63,6 +85,8 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     port: (app.server.address() as AddressInfo).port,
     async close() {
       await demo.stop();
+      clearInterval(viewerReports);
+      commentary.close();
       sockets.close();
       hub.close();
       await app.close();
