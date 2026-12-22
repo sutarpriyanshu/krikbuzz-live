@@ -295,6 +295,8 @@ describe('with stored matches', () => {
       expect(summary.highlights).toHaveLength(3);
       expect(summary.highlights[0]).toMatch(/^A top score of/);
       expect(summary.highlights.join()).not.toMatch(/500|77/);
+      // The replacements don't say again what the first highlight says.
+      expect(summary.highlights.join()).not.toContain('The top scorer');
     });
   });
 });

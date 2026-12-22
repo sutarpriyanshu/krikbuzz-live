@@ -1,11 +1,11 @@
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Ai } from '../ai/gemini.js';
-import { isGrounded } from '../ai/grounding.js';
+import { isGrounded, namesIn } from '../ai/grounding.js';
 import { matchFacts, type Fact } from '../ask/facts.js';
 import { breaksRules } from '../chat/rules.js';
 import { formatOvers } from '../cricket/scoring.js';
-import { ALL_NAMES } from '../cricket/teams.js';
+import { ALL_NAMES, ALL_PLAYERS } from '../cricket/teams.js';
 import type { MatchState } from '../cricket/types.js';
 import type { Db } from '../db/client.js';
 import { inningsSummaries } from '../db/schema.js';
@@ -76,7 +76,7 @@ export class SummaryService {
       innings,
       team: inn.battingTeam,
       score: `${inn.runs}/${inn.wickets} in ${formatOvers(inn.balls)} overs`,
-      ...(words ?? plain),
+      ...(words ?? { headline: plain.headline, highlights: textOf(plain.facts) }),
       writtenBy: words ? 'ai' : 'rules',
     };
     await this.db.insert(inningsSummaries).values(summary).onConflictDoNothing();
@@ -85,7 +85,7 @@ export class SummaryService {
   }
 
   /** Any sentence that can't be backed by its facts is replaced with a plain one. */
-  private async askAi(facts: Fact[], plain: { headline: string; highlights: string[] }) {
+  private async askAi(facts: Fact[], plain: { headline: string; facts: Fact[] }) {
     const request = {
       instructions: INSTRUCTIONS,
       input: { facts: facts.map(({ text }, id) => ({ id, text })) },
@@ -100,26 +100,32 @@ export class SummaryService {
       const cited = factIds.flatMap((id) => facts[id]?.text ?? []).join(' ');
       return text.length > 0 && text.length <= MAX_LENGTH && isGrounded(text, cited, ALL_NAMES) && !breaksRules(text);
     };
-    const good = reply.highlights.filter(isUsable).map(({ text }) => text.trim());
-    if (good.length === 0) return null;
+    const usable = reply.highlights.filter(isUsable);
+    if (usable.length === 0) return null;
+    const good = usable.map(({ text }) => text.trim());
+    // Fill the gaps with facts about something else. A fact about the same player or topic comes last.
+    const covered = new Set<Fact['topic']>(usable.flatMap(({ factIds }) => factIds.flatMap((id) => facts[id]?.topic ?? [])));
+    const players = [...namesIn(good.join(' '), ALL_PLAYERS)];
+    const isRepeat = ({ topic, text }: Fact) => covered.has(topic) || players.some((name) => text.includes(name));
+    const spare = plain.facts.toSorted((a, b) => Number(isRepeat(a)) - Number(isRepeat(b)));
     return {
       headline: isUsable(reply.headline) ? reply.headline.text.trim() : plain.headline,
-      highlights: [...good, ...plain.highlights].slice(0, HIGHLIGHTS),
+      highlights: [...good, ...textOf(spare)].slice(0, HIGHLIGHTS),
     };
   }
 }
 
-/** Always available: the main facts of the innings, as they are. */
-function plainSummary(facts: Fact[], team: string) {
-  const latest = (topic: Fact['topic']) =>
-    facts
-      .filter((fact) => fact.topic === topic && !fact.text.includes('both teams'))
-      .at(-1)
-      ?.text.replace(/^This match: /, '');
+const textOf = (facts: Fact[]) => facts.slice(0, HIGHLIGHTS).map(({ text }) => text);
+
+/** Always available: the main facts of the innings as they are, most important first. */
+function plainSummary(facts: Fact[], team: string): { headline: string; facts: Fact[] } {
+  const latest = (topic: Fact['topic']): Fact[] => {
+    const fact = facts.findLast(({ topic: other, text }) => other === topic && !text.includes('both teams'));
+    return fact ? [{ topic, text: fact.text.replace(/^This match: /, '') }] : [];
+  };
   const result = facts.find((fact) => fact.topic === 'result')?.text.replace('This match is over: ', '');
-  const highlights = [latest('topScorer'), latest('bestBowler'), latest('bigOver'), latest('sixes'), latest('extras')];
   return {
-    headline: result ?? latest('score') ?? `${team} have finished their innings.`,
-    highlights: highlights.filter((text) => text !== undefined).slice(0, HIGHLIGHTS),
+    headline: result ?? latest('score')[0]?.text ?? `${team} have finished their innings.`,
+    facts: (['topScorer', 'bestBowler', 'bigOver', 'sixes', 'extras'] as const).flatMap(latest),
   };
 }

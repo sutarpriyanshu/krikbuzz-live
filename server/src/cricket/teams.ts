@@ -29,5 +29,7 @@ export function fixtureFor(loop: number): Fixture {
   return pairings[(loop * 5) % pairings.length]!;
 }
 
+export const ALL_PLAYERS = TEAMS.flatMap(({ players }) => players);
+
 /** Every player and team, for spotting names in text. */
 export const ALL_NAMES = TEAMS.flatMap(({ name, players }) => [name, ...players]);
