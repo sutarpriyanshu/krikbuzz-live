@@ -7,7 +7,7 @@ const FAILURE_PAUSE_MS = 5_000;
 /** A new key can't use every model, and that won't change while the server runs. */
 const NOT_FOUND_PAUSE_MS = 3_600_000;
 /** When to stop waiting for one model alone. Most answers take about 700 ms. */
-const SLOW_MS = { quick: 900, bulk: 6000 };
+const SLOW_MS = { quick: 900, bulk: 3000, spare: 3000 };
 const DAILY_LIMIT_PAUSE_MS = 1_800_000;
 const PAUSES: Record<number, number> = { 404: NOT_FOUND_PAUSE_MS, 429: LIMIT_PAUSE_MS };
 
@@ -21,9 +21,10 @@ export interface AiRequest<T> {
   timeoutMs: number;
   /**
    * `quick` models answer fans who are waiting, but have a small daily limit. `bulk` models are slower
-   * with a far larger one, for work nobody waits for.
+   * with a far larger one, for work nobody waits for. `spare` is the quick models in reverse, for bulk
+   * work when its own models are down: it uses up the model that waiting fans need least.
    */
-  use: 'quick' | 'bulk';
+  use: 'quick' | 'bulk' | 'spare';
 }
 
 export interface Ai {
@@ -73,11 +74,12 @@ export class Gemini implements Ai {
 
   constructor(
     private key: string,
-    modelIds: Record<AiRequest<unknown>['use'], string[]>,
+    modelIds: Record<'quick' | 'bulk', string[]>,
     private fetcher: typeof fetch = fetch,
   ) {
     const create = (ids: string[]) => ids.map((id) => new Model(id));
-    this.models = { quick: create(modelIds.quick), bulk: create(modelIds.bulk) };
+    const quick = create(modelIds.quick);
+    this.models = { quick, bulk: create(modelIds.bulk), spare: quick.toReversed() };
   }
 
   /**

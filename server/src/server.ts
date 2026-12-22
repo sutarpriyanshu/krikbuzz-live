@@ -45,6 +45,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const spectators = {
     isWatched: () => hub.viewers > 0 || bus.isWatchedElsewhere,
     publish: (event: MatchEvent) => bus.publish(event),
+    onError: (error: unknown) => app.log.error(error, 'Commentary was not stored'),
   };
   const commentary = new CommentaryService(db, ai, spectators);
   const summaries = new SummaryService(db, ai, spectators);

@@ -10,13 +10,16 @@ import type { MatchState } from '../cricket/types.js';
 import type { Db } from '../db/client.js';
 import { balls } from '../db/schema.js';
 import type { BallMessage } from '../match/service.js';
+import { CommentaryLibrary } from './library.js';
 
 /** Between requests. A line reaches fans a few seconds after its ball, and a day stays well inside the free limit. */
 const GAP_MS = 6000;
-const TIMEOUT_MS = 12_000;
+const TIMEOUT_MS = 8000;
 const MAX_GROUP = 6;
 const MAX_LENGTH = 160;
-const MAX_TRIES = 2;
+/** How much of the quick models' small free limit commentary may use while its own models are down. */
+const SPARE_GAP_MS = 20_000;
+const SPARE_PER_DAY = 250;
 
 const INSTRUCTIONS = `You are a lively cricket commentator writing for a live text feed.
 The input lists balls that were just bowled, with everything that is known about each one, and your recent lines.
@@ -25,7 +28,7 @@ Write one line for every ball, using its id. Each line is one sentence of 6 to 1
 Use only what is given for that ball:
 - Never mention a number that isn't given for that ball.
 - Never mention a player who isn't given for that ball.
-- Don't invent speed, swing, spin, crowd noise, weather, fielding efforts, history or feelings.
+- Don't invent speed, power, timing, swing, spin, crowd noise, weather, fielding efforts, history or feelings.
 - If the ball has "moments", work the most important one into the line.
 Save the excitement for boundaries, wickets and big moments. Keep quiet balls short and dry.
 Vary how lines start, and don't repeat your recent lines. Usually use surnames alone. No emojis or hashtags.`;
@@ -39,10 +42,8 @@ export interface CommentaryMessage {
 }
 
 interface Waiting {
-  seq: number;
-  matchId: string;
+  ball: BallMessage;
   facts: object;
-  tries: number;
 }
 
 /** Everything the AI is told about a ball. Fields with nothing to say are left out. */
@@ -64,6 +65,7 @@ function factsFor(ball: BallMessage, before: MatchState, after: MatchState): obj
 /**
  * Writes commentary after each ball has gone out, so the feed never waits for it. Balls that arrive
  * during a request, or too soon after one, share the next. Nothing is written while nobody watches.
+ * A ball that gets no usable line takes one from the library, or stays with the plain description.
  */
 export class CommentaryService {
   private waiting: Waiting[] = [];
@@ -73,36 +75,35 @@ export class CommentaryService {
   private timer: NodeJS.Timeout | undefined;
   private written = 0;
   private rejected = 0;
+  private reused = 0;
+  private spareUses: number[] = [];
+  private library: CommentaryLibrary;
 
   constructor(
     private db: Db,
     private ai: Ai,
-    private options: { isWatched: () => boolean; publish: (message: CommentaryMessage) => void },
+    private options: {
+      isWatched: () => boolean;
+      publish: (message: CommentaryMessage) => void;
+      onError: (error: unknown) => void;
+    },
     private gapMs = GAP_MS,
-  ) {}
+  ) {
+    this.library = new CommentaryLibrary(db);
+  }
 
   get counts() {
-    return { written: this.written, rejected: this.rejected };
+    return { written: this.written, reused: this.reused, rejected: this.rejected };
   }
 
   add(ball: BallMessage, before: MatchState, after: MatchState) {
     // The newest balls are kept even with nobody watching, ready for the first fan to arrive.
-    this.queue([...this.waiting, { ...ball, facts: factsFor(ball, before, after), tries: 0 }]);
+    this.waiting = [...this.waiting, { ball, facts: factsFor(ball, before, after) }].slice(-MAX_GROUP);
     this.schedule();
   }
 
   close() {
     clearTimeout(this.timer);
-  }
-
-  private queue(waiting: Waiting[]) {
-    this.waiting = waiting.slice(-MAX_GROUP);
-  }
-
-  /** Gives balls that got no usable line one more chance, ahead of newer ones. */
-  private retry(group: Waiting[]) {
-    const again = group.filter(({ tries }) => tries < MAX_TRIES - 1).map((ball) => ({ ...ball, tries: ball.tries + 1 }));
-    this.queue([...again, ...this.waiting]);
   }
 
   private schedule() {
@@ -117,50 +118,74 @@ export class CommentaryService {
     this.busy = true;
     this.lastRequestAt = Date.now();
     try {
-      const { lines } = await this.ai.ask({
-        instructions: INSTRUCTIONS,
-        input: { balls: group.map(({ facts }, id) => ({ id, ...facts })), recentLines: this.recentLines },
-        output,
-        maxTokens: 100 + 60 * group.length,
-        timeoutMs: TIMEOUT_MS,
-        use: 'bulk',
-      });
-      await this.save(group, lines);
-    } catch {
-      // The feed still shows what happened on every ball, only without the AI's words.
-      this.retry(group);
+      await this.save(group, await this.askAi(group));
+    } catch (error) {
+      this.options.onError(error);
     } finally {
       this.busy = false;
       this.schedule();
     }
   }
 
-  private async save(group: Waiting[], lines: z.infer<typeof output>['lines']) {
-    const written: CommentaryMessage['lines'] = [];
-    const missing: Waiting[] = [];
-    group.forEach((ball, id) => {
-      const text = (lines.find((line) => line.id === id)?.text ?? '').replace(/\s+/g, ' ').trim();
-      const isUsable =
-        text.length > 0 &&
-        text.length <= MAX_LENGTH &&
-        !breaksRules(text) &&
-        isGrounded(text, JSON.stringify(ball.facts), ALL_NAMES);
-      if (isUsable) written.push({ seq: ball.seq, text });
-      else missing.push(ball);
-    });
-    this.rejected += missing.length;
-    this.retry(missing);
-    if (written.length === 0) return;
+  /** One line for each ball, or nothing where the AI gave none that can be used. */
+  private async askAi(group: Waiting[]): Promise<(string | null)[]> {
+    const ask = (use: 'bulk' | 'spare') =>
+      this.ai.ask({
+        instructions: INSTRUCTIONS,
+        input: { balls: group.map(({ facts }, id) => ({ id, ...facts })), recentLines: this.recentLines },
+        output,
+        maxTokens: 100 + 60 * group.length,
+        timeoutMs: TIMEOUT_MS,
+        use,
+      });
+    try {
+      const { lines } = await ask('bulk').catch((error) => {
+        if (!this.maySpare()) throw error;
+        return ask('spare');
+      });
+      return group.map(({ facts }, id) => {
+        const text = (lines.find((line) => line.id === id)?.text ?? '').replace(/\s+/g, ' ').trim();
+        const isUsable =
+          text.length > 0 && text.length <= MAX_LENGTH && !breaksRules(text) && isGrounded(text, JSON.stringify(facts), ALL_NAMES);
+        if (!isUsable) this.rejected += 1;
+        return isUsable ? text : null;
+      });
+    } catch {
+      return group.map(() => null);
+    }
+  }
 
-    const { matchId } = group[0]!;
-    const rows = sql.join(written.map(({ seq, text }) => sql`(${seq}::int, ${text}::text)`), sql`, `);
+  private maySpare(): boolean {
+    const now = Date.now();
+    this.spareUses = this.spareUses.filter((at) => now - at < 86_400_000);
+    if (this.spareUses.length >= SPARE_PER_DAY || now - (this.spareUses.at(-1) ?? 0) < SPARE_GAP_MS) return false;
+    this.spareUses.push(now);
+    return true;
+  }
+
+  private async save(group: Waiting[], texts: (string | null)[]) {
+    const lines: CommentaryMessage['lines'] = [];
+    for (const [i, { ball, facts }] of group.entries()) {
+      const fresh = texts[i];
+      if (fresh) {
+        this.written += 1;
+        this.recentLines = [...this.recentLines, fresh].slice(-6);
+        if (!('moments' in facts)) await this.library.keep(ball, fresh);
+      }
+      const text = fresh ?? (await this.library.find(ball));
+      if (!text) continue;
+      if (!fresh) this.reused += 1;
+      lines.push({ seq: ball.seq, text });
+    }
+    if (lines.length === 0) return;
+
+    const { matchId } = group[0]!.ball;
+    const rows = sql.join(lines.map(({ seq, text }) => sql`(${seq}::int, ${text}::text)`), sql`, `);
     await this.db
       .update(balls)
       .set({ commentary: sql`line.text` })
       .from(sql`(values ${rows}) as line(seq, text)`)
       .where(and(eq(balls.matchId, matchId), sql`${balls.seq} = line.seq`));
-    this.written += written.length;
-    this.recentLines = [...this.recentLines, ...written.map(({ text }) => text)].slice(-6);
-    this.options.publish({ type: 'commentary', matchId, lines: written });
+    this.options.publish({ type: 'commentary', matchId, lines });
   }
 }

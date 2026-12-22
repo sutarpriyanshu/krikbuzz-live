@@ -86,14 +86,16 @@ export class SummaryService {
 
   /** Any sentence that can't be backed by its facts is replaced with a plain one. */
   private async askAi(facts: Fact[], plain: { headline: string; highlights: string[] }) {
-    const reply = await this.ai.ask({
+    const request = {
       instructions: INSTRUCTIONS,
       input: { facts: facts.map(({ text }, id) => ({ id, text })) },
       output,
       maxTokens: 600,
       timeoutMs: TIMEOUT_MS,
-      use: 'bulk',
-    });
+    };
+    const reply = await this.ai
+      .ask({ ...request, use: 'bulk' })
+      .catch(() => this.ai.ask({ ...request, use: 'spare' }));
     const isUsable = ({ text, factIds }: z.infer<typeof sentence>) => {
       const cited = factIds.flatMap((id) => facts[id]?.text ?? []).join(' ');
       return text.length > 0 && text.length <= MAX_LENGTH && isGrounded(text, cited, ALL_NAMES) && !breaksRules(text);

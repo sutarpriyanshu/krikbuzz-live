@@ -133,6 +133,22 @@ export function matchFacts(state: MatchState, { previous, results, recentBalls }
     const bowlers = state.innings.flatMap((i) => i.bowling);
     const best = leaders(bowlers, (b) => b.wickets * 1000 - b.runs);
     if (best[0]!.wickets > 0) facts.push({ topic: 'bestBowler', text: `This match: the best bowling from both teams is ${names(best)} with ${plural(best[0]!.wickets, 'wicket')} for ${plural(best[0]!.runs, 'run')}.` });
+    const both = (text: string) => facts.push({ text: `This match, both teams: ${text}` });
+    const regular = bowlers.filter((b) => b.balls >= 2 * BALLS_PER_OVER);
+    if (regular.length > 0) {
+      const tightest = leaders(regular, (b) => -economy(b));
+      both(`the lowest economy rate, among bowlers with at least 2 overs, is ${names(tightest)}, ${economy(tightest[0]!).toFixed(2)} runs an over.`);
+    }
+    const settled = everyone.filter((b) => b.balls >= 10);
+    if (settled.length > 0) {
+      const fastest = leaders(settled, strikeRate);
+      both(`the highest strike rate, among batters who faced at least 10 balls, is ${names(fastest)}, ${strikeRate(fastest[0]!).toFixed(1)}.`);
+    }
+    const total = (value: (b: BatterLine) => number) => everyone.reduce((sum, b) => sum + value(b), 0);
+    const sixHitters = leaders(everyone, (b) => b.sixes);
+    both(`${plural(total((b) => b.fours), 'four')} and ${total((b) => b.sixes)} sixes have been hit.`);
+    if (sixHitters[0]!.sixes > 0) both(`the most sixes by one batter: ${names(sixHitters)}, ${sixHitters[0]!.sixes}.`);
+    both(`${state.innings[0]!.runs + state.innings[1]!.runs} runs have been scored and ${state.innings[0]!.wickets + state.innings[1]!.wickets} wickets have fallen.`);
   }
 
   if (previous?.result) {

@@ -170,3 +170,14 @@ export const inningsSummaries = pgTable(
   },
   (t) => [primaryKey({ columns: [t.matchId, t.loop, t.innings] })],
 );
+
+/** Lines the AI wrote, with {bowler} and {batter} in place of names, to reuse when no AI is available. */
+export const commentaryLines = pgTable(
+  'commentary_lines',
+  {
+    /** The result, length, shot and area, which are all that a line may mention. */
+    kind: text('kind').notNull(),
+    template: text('template').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.template] })],
+);
