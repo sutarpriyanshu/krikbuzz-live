@@ -1,0 +1,70 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import Fastify, { type FastifyError } from 'fastify';
+import { ZodError } from 'zod';
+import { createGuards } from './auth/guards.js';
+import { createTokens } from './auth/tokens.js';
+import type { Config } from './config.js';
+import type { Db } from './db/client.js';
+import { ApiError } from './errors.js';
+import { authRoutes } from './routes/auth.js';
+import { matchRoutes } from './routes/matches.js';
+
+const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+export async function buildApp({ config, db }: { config: Config; db: Db }) {
+  const app = Fastify({
+    logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
+    bodyLimit: 16 * 1024,
+  });
+
+  app.setErrorHandler((error: FastifyError | ApiError | ZodError, request, reply) => {
+    if (error instanceof ApiError) {
+      return reply.code(error.statusCode).send({ error: { code: error.code, message: error.message } });
+    }
+    if (error instanceof ZodError) {
+      const issue = error.issues[0];
+      const field = issue?.path.join('.') || 'body';
+      return reply.code(400).send({ error: { code: 'invalid_input', message: `${field}: ${issue?.message}` } });
+    }
+    const status = error.statusCode ?? 500;
+    if (status >= 500) {
+      request.log.error(error);
+      return reply.code(500).send({ error: { code: 'internal', message: 'Something went wrong. Try again.' } });
+    }
+    const code = status === 429 ? 'rate_limited' : 'bad_request';
+    return reply.code(status).send({ error: { code, message: error.message } });
+  });
+
+  await app.register(helmet);
+  await app.register(rateLimit, {
+    global: false,
+    // Behind a proxy every request shares one address, so read the header that the proxy overwrites.
+    keyGenerator(request) {
+      const forwarded = config.CLIENT_IP_HEADER && request.headers[config.CLIENT_IP_HEADER];
+      return typeof forwarded === 'string' ? forwarded : request.ip;
+    },
+  });
+  app.decorateRequest('user', null);
+
+  const tokens = createTokens(config.JWT_SECRET);
+  const guards = createGuards(db, tokens);
+
+  app.get('/api/health', async () => ({ status: 'ok' }));
+  authRoutes(app, { db, tokens, guards });
+  matchRoutes(app, { guards });
+
+  const hasWeb = existsSync(WEB_ROOT);
+  if (hasWeb) await app.register(fastifyStatic, { root: WEB_ROOT });
+
+  app.setNotFoundHandler((request, reply) => {
+    const isPage = request.method === 'GET' && !request.url.startsWith('/api') && !request.url.startsWith('/ws');
+    if (hasWeb && isPage) return reply.sendFile('index.html');
+    return reply.code(404).send({ error: { code: 'not_found', message: 'Not found.' } });
+  });
+
+  return app;
+}
