@@ -69,16 +69,16 @@ export class Moderator {
   }
 
   /**
-   * Takes a second look at a message that was shown on the rules alone. Returns false if the AI finds
-   * it abusive, and true if it is fine or the AI stays out of reach.
+   * Takes a second look at a message that was shown on the rules alone. The verdict is still from the
+   * rules if the AI stays out of reach.
    */
-  async recheck(text: string): Promise<boolean> {
+  async recheck(text: string): Promise<Verdict> {
     for (const delay of RECHECK_AFTER_MS) {
       await sleep(delay, undefined, { ref: false });
       const [verdict] = await this.ask([text], RECHECK_TIMEOUT_MS);
-      if (verdict!.checkedBy === 'ai') return verdict!.allowed;
+      if (verdict!.checkedBy === 'ai') return verdict!;
     }
-    return true;
+    return { allowed: true, checkedBy: 'rules' };
   }
 
   /** Asks about one group at a time. Messages that arrive meanwhile share the next request. */

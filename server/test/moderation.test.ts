@@ -1,8 +1,12 @@
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AiRefused, AiUnavailable, Gemini, type Ai, type AiRequest } from '../src/ai/gemini.js';
 import { Moderator } from '../src/chat/moderation.js';
+import { ChatService } from '../src/chat/service.js';
 import { breaksRules } from '../src/chat/rules.js';
+import { connect, runMigrations } from '../src/db/client.js';
+import { chatMessages, matches, users } from '../src/db/schema.js';
 
 describe('plain rules', () => {
   it.each([
@@ -122,10 +126,36 @@ describe('second look', () => {
     };
     const moderator = new Moderator(ai);
     expect((await moderator.check('hello')).checkedBy).toBe('rules');
-    expect(await moderator.recheck('hello')).toBe(allowed);
+    expect(await moderator.recheck('hello')).toEqual({ allowed, checkedBy: 'ai' });
     expect(calls).toBe(2);
   });
 });
+
+it('removes abuse that a restart left unchecked', async () => {
+  const { pool, db } = connect(process.env.TEST_DATABASE_URL!);
+  await runMigrations(pool);
+  const matchId = `chat-${Date.now()}`;
+  await db.insert(matches).values({ id: matchId, title: 'Chat match' });
+  const [author] = await db.insert(users).values({ name: 'Asha', email: `${matchId}@example.com`, passwordHash: 'none' }).returning();
+  const add = (text: string) => db.insert(chatMessages).values({ matchId, userId: author!.id, text, checkedBy: 'rules' });
+  await add('nice');
+  await add('rude');
+
+  const ai: Ai = {
+    status: () => ({}),
+    ask: async ({ input, output }) =>
+      output.parse({ verdicts: (input as { id: number; text: string }[]).map(({ id, text }) => ({ id, allowed: text !== 'rude' })) }),
+  };
+  const events: object[] = [];
+  const chat = new ChatService(db, new Moderator(ai), (event) => events.push(event));
+  await chat.recheckPending();
+  expect((await chat.history(matchId)).map((m) => m.text)).toEqual(['nice']);
+  expect(events).toContainEqual({ type: 'chat_removed', matchId, id: expect.any(Number) });
+
+  await db.delete(users).where(eq(users.id, author!.id));
+  await db.delete(matches).where(eq(matches.id, matchId));
+  await pool.end();
+}, 30_000);
 
 describe('Gemini client', () => {
   const request = { instructions: 'Judge.', input: { a: 1 }, output: z.object({ ok: z.boolean() }), maxTokens: 20, timeoutMs: 500 };

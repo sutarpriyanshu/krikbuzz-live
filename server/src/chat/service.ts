@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { chatLimits, chatMessages, matches, users } from '../db/schema.js';
 import { ApiError } from '../errors.js';
@@ -54,9 +54,24 @@ export class ChatService {
     return message;
   }
 
-  /** If the server stops first, the message stays marked `rules`. */
-  private async recheck({ matchId, id, text }: ChatMessage) {
-    if (await this.moderator.recheck(text)) return;
+  /** Picks up second looks that a restart cut short. */
+  async recheckPending() {
+    const pending = await this.db
+      .select({ matchId: chatMessages.matchId, id: chatMessages.id, text: chatMessages.text })
+      .from(chatMessages)
+      .where(and(eq(chatMessages.checkedBy, 'rules'), gt(chatMessages.sentAt, sql`now() - interval '1 day'`)))
+      .orderBy(desc(chatMessages.id))
+      .limit(PAGE);
+    for (const message of pending) await this.recheck(message);
+  }
+
+  private async recheck({ matchId, id, text }: Pick<ChatMessage, 'matchId' | 'id' | 'text'>) {
+    const { allowed, checkedBy } = await this.moderator.recheck(text);
+    if (checkedBy === 'rules') return;
+    if (allowed) {
+      await this.db.update(chatMessages).set({ checkedBy }).where(eq(chatMessages.id, id));
+      return;
+    }
     await this.db.delete(chatMessages).where(eq(chatMessages.id, id));
     this.publish({ type: 'chat_removed', matchId, id });
   }
