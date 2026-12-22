@@ -25,7 +25,7 @@ export async function startServer(config: Config) {
     config,
     db,
     matches,
-    status: () => ({ instance: bus.instance, realtime: bus.mode, viewers: hub.viewers, time: Date.now() }),
+    status: () => ({ instance: bus.instance, realtime: bus.mode, viewers: hub.viewers, storeMs: matches.storeTime, time: Date.now() }),
   });
   const bus = new Bus(config.REDIS_URL, app.log);
   bus.onEvent((event) => hub.receive(event));

@@ -40,11 +40,18 @@ export interface LiveMatch extends Match {
  */
 export class MatchService {
   private snapshots = new Map<string, Snapshot>();
+  /** How long recent balls took to store, in milliseconds. */
+  private storeTimes: number[] = [];
 
   constructor(
     private db: Db,
     private options: { random?: Random; onBall?: (ball: BallMessage) => void } = {},
   ) {}
+
+  get storeTime() {
+    const sorted = this.storeTimes.toSorted((a, b) => a - b);
+    return { median: sorted[Math.floor(sorted.length / 2)] ?? null, slowest: sorted.at(-1) ?? null };
+  }
 
   async ensureDemo() {
     await this.db.insert(matches).values({ id: DEMO_MATCH_ID, title: 'Krikbuzz T20 Demo' }).onConflictDoNothing();
@@ -95,6 +102,7 @@ export class MatchService {
    * calls, even from different servers, get consecutive sequence numbers.
    */
   async bowl(matchId: string, force?: ForcedEvent): Promise<BallMessage> {
+    const startedAt = performance.now();
     const { ball, snapshot } = await this.db.transaction(async (tx) => {
       const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update');
       if (!match) throw matchNotFound();
@@ -123,6 +131,7 @@ export class MatchService {
       return { ball: ball!, snapshot: { loop, seq, state } };
     });
     this.remember(matchId, snapshot);
+    this.storeTimes = [...this.storeTimes.slice(-99), Math.round(performance.now() - startedAt)];
     const message = toBallMessage(ball);
     this.options.onBall?.(message);
     return message;

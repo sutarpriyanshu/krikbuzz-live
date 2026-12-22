@@ -67,7 +67,7 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id` | Anyone | `match` with the full scorecard |
 | `GET /api/matches/:id/balls?since=<seq>` | Anyone | `balls` after `seq`, in order, and `firstSeq` |
 | `POST /api/matches/:id/simulate` | Admin | Bowls one ball now. Optional `{ "event": "six" }`: `dot`, `single`, `four`, `six`, `wicket`, `wide` or `noBall` |
-| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers` and `time` |
+| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`) |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
 Errors look like `{ "error": { "code": "...", "message": "..." } }`.
