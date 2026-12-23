@@ -1,0 +1,30 @@
+name: Live realtime check
+# Started by hand from the Actions tab. Checks from GitHub's network that 50 fans get every ball in time.
+on:
+  workflow_dispatch:
+    inputs:
+      fans:
+        default: '50'
+      seconds:
+        default: '45'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    env:
+      FANS: ${{ inputs.fans }}
+      SECONDS_EACH: ${{ inputs.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check:realtime -- https://krikbuzzserver-production-67df97ab.up.railway.app "$FANS" "$SECONDS_EACH"

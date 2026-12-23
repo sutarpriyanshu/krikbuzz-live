@@ -77,7 +77,7 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/alerts/key` | Anyone | `publicKey`, which a browser needs to subscribe to wicket alerts |
 | `POST /api/matches/:id/alerts` | Anyone, 20 a minute | Body is the browser's push subscription: `endpoint` and `keys`. 201 with `until`, an hour from now |
 | `POST /api/matches/:id/alerts/off` | Anyone, 20 a minute | Body `{ "endpoint": "..." }`. Stops the alerts |
-| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`), and how the AI models are doing |
+| `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, how long the last 100 balls took to store (`storeMs`), how many network packets were sent again (`packetResends`), and how the AI models and wicket alerts are doing |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
 Errors look like `{ "error": { "code": "...", "message": "..." } }`.

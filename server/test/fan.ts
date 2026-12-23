@@ -9,6 +9,8 @@ export interface Fan {
   commentary: { seq: number; text: string }[];
   synced: { firstSeq: number; lastSeq: number; replayed: number } | null;
   closed: boolean;
+  /** Why the connection closed, if the server or the network closed it. */
+  closeCode: number | null;
   close(): void;
 }
 
@@ -17,7 +19,7 @@ export function connectFan(url: string, query: { matchId?: string; since?: numbe
   const params = new URLSearchParams({ matchId: query.matchId ?? 'demo' });
   if (query.since !== undefined) params.set('since', String(query.since));
   const socket = new WebSocket(`${url.replace(/^http/, 'ws')}/ws?${params}`);
-  const fan: Fan = { balls: [], leaderboards: [], chat: [], commentary: [], synced: null, closed: false, close: () => socket.close() };
+  const fan: Fan = { balls: [], leaderboards: [], chat: [], commentary: [], synced: null, closed: false, closeCode: null, close: () => socket.close() };
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data as string);
     if (message.type === 'ball') fan.balls.push({ ...message, receivedAt: Date.now() });
@@ -28,8 +30,9 @@ export function connectFan(url: string, query: { matchId?: string; since?: numbe
   };
   return new Promise((resolve, reject) => {
     socket.onopen = () => resolve(fan);
-    socket.onclose = () => {
+    socket.onclose = ({ code }) => {
       fan.closed = true;
+      fan.closeCode = code;
       reject(new Error('The server refused the connection.'));
     };
   });

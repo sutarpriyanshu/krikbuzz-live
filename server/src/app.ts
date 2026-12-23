@@ -36,7 +36,7 @@ interface AppOptions {
   summaries: SummaryService;
   alerts: AlertService;
   /** Describes this server, for load tests and for showing two servers working together. */
-  status: () => object;
+  status: () => Promise<object>;
 }
 
 export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, status }: AppOptions) {

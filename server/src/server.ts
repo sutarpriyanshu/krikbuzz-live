@@ -15,6 +15,7 @@ import { MatchService } from './match/service.js';
 import { PredictionService } from './predictions/service.js';
 import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
+import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
 
 /** Starts one complete server: API, WebSocket hub and the ball simulator. */
@@ -68,11 +69,12 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     ask,
     summaries,
     alerts,
-    status: () => ({
+    status: async () => ({
       instance: bus.instance,
       realtime: bus.mode,
       viewers: hub.viewers,
       storeMs: matches.storeTime,
+      packetResends: await packetResends(),
       ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status() },
       alerts: alerts.status(),
       time: Date.now(),

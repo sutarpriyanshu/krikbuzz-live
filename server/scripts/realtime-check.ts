@@ -38,16 +38,21 @@ async function dropAndReconnect() {
   return { replayed: after.synced!.replayed, unbroken: isUnbroken(seqs) };
 }
 
+const readResends = async () => ((await (await fetch(`${url}/api/status`)).json()) as { packetResends?: number | null }).packetResends ?? null;
+
 const { offset, roundTrip } = await clockOffset();
+const resendsBefore = await readResends();
 const fans = await Promise.all(Array.from({ length: Number(fanCount) }, () => connectFan(url)));
 const [reconnect] = await Promise.all([dropAndReconnect(), sleep(duration)]);
+const dropped = fans.filter((fan) => fan.closed);
+const resendsAfter = await readResends();
 fans.forEach((fan) => fan.close());
 
 // Judge balls that every fan was connected for, leaving out the last, which may still be in flight.
 const from = Math.max(...fans.map((fan) => fan.balls[0]?.seq ?? Infinity));
 const to = Math.max(...fans.map((fan) => fan.balls.at(-1)?.seq ?? 0)) - 1;
 const delays: number[] = [];
-const slow: { fan: number; seq: number }[] = [];
+const slow: { fan: number; seq: number; delay: number }[] = [];
 let missing = 0;
 for (const [i, fan] of fans.entries()) {
   const bySeq = new Map(fan.balls.map((ball) => [ball.seq, ball]));
@@ -59,7 +64,7 @@ for (const [i, fan] of fans.entries()) {
     }
     const delay = ball.receivedAt + offset - Date.parse(ball.bowledAt);
     delays.push(delay);
-    if (delay > SLOW_MS) slow.push({ fan: i, seq });
+    if (delay > SLOW_MS) slow.push({ fan: i, seq, delay });
   }
 }
 delays.sort((a, b) => a - b);
@@ -70,6 +75,11 @@ console.log(`Fans: ${fans.length}, balls checked: ${to - from + 1}, deliveries: 
 console.log(`Delay from ball to fan: median ${at(0.5)} ms, 95% within ${at(0.95)} ms, slowest ${at(1)} ms`);
 const distinct = (key: 'fan' | 'seq') => new Set(slow.map((s) => s[key])).size;
 console.log(`Over ${SLOW_MS} ms: ${slow.length} deliveries, on ${distinct('fan')} fans and ${distinct('seq')} balls`);
+if (dropped.length > 0) console.log(`Connections lost: ${dropped.length}, with close codes ${dropped.map((fan) => fan.closeCode).join(', ')}`);
+if (slow.length > 0) {
+  console.log(`Slow ones: ${slow.slice(0, 20).map((s) => `ball ${s.seq} fan ${s.fan} ${Math.round(s.delay)} ms`).join('; ')}`);
+}
+if (resendsBefore !== null && resendsAfter !== null) console.log(`Packets the server had to send again: ${resendsAfter - resendsBefore}`);
 console.log(`Clock error is at most ${Math.ceil(roundTrip / 2)} ms`);
 console.log(`Reconnect: ${reconnect.replayed} missed balls replayed, in order with none lost: ${reconnect.unbroken}`);
 
