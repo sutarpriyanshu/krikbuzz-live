@@ -113,6 +113,15 @@ describe('roles', () => {
     expect((await call('POST', path, { token: body.token })).status).toBe(403);
   });
 
+  it('keeps the admin tools from fans', async () => {
+    const { body } = await call('POST', '/api/auth/signup', { body: newFan() });
+    for (const [method, tool] of [['GET', ''], ['POST', '/delete']] as const) {
+      expect((await call(method, `/api/admin/test-accounts${tool}`)).status).toBe(401);
+      expect((await call(method, `/api/admin/test-accounts${tool}`, { token: body.token })).status).toBe(403);
+    }
+    expect((await call('GET', '/api/auth/me', { token: body.token })).status).toBe(200);
+  });
+
   it('lets an admin past the role check', async ({ skip }) => {
     if (!target.admin) return skip('no admin login given for the live site');
     const { body } = await call('POST', '/api/auth/login', { body: target.admin });

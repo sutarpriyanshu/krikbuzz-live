@@ -17,6 +17,7 @@ import type { Db } from './db/client.js';
 import { ApiError } from './errors.js';
 import type { MatchService } from './match/service.js';
 import type { PredictionService } from './predictions/service.js';
+import { adminRoutes } from './routes/admin.js';
 import { alertRoutes } from './routes/alerts.js';
 import { askRoutes } from './routes/ask.js';
 import { authRoutes } from './routes/auth.js';
@@ -90,6 +91,7 @@ export async function buildApp({ config, db, matches, predictions, chat, ask, su
   matchRoutes(app, { guards, matches });
   predictionRoutes(app, { guards, predictions });
   chatRoutes(app, { guards, chat });
+  adminRoutes(app, { db, guards });
   alertRoutes(app, { alerts });
   askRoutes(app, { ask, matches, summaries });
 

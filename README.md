@@ -74,6 +74,8 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
 | `POST /api/matches/:id/ask` | Anyone, 20 a minute | Body `{ "question": "..." }`. `answer`, `answered` (false for a refusal), `basedOn` (the stored facts used) and `asOf` (the score at that moment) |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
+| `GET /api/admin/test-accounts` | Admin | `count` of the accounts that live contract runs left behind |
+| `POST /api/admin/test-accounts/delete` | Admin | Deletes those accounts, with their predictions and messages. `deleted` is how many |
 | `GET /api/alerts/key` | Anyone | `publicKey`, which a browser needs to subscribe to wicket alerts |
 | `POST /api/matches/:id/alerts` | Anyone, 20 a minute | Body is the browser's push subscription: `endpoint` and `keys`. 201 with `until`, an hour from now |
 | `POST /api/matches/:id/alerts/off` | Anyone, 20 a minute | Body `{ "endpoint": "..." }`. Stops the alerts |

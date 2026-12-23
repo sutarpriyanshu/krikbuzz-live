@@ -4,6 +4,7 @@ import { plural } from '../feed/describe';
 import { MatchFeed } from '../feed/MatchFeed';
 import type { CatchUp, FeedSnapshot } from '../feed/types';
 import type { Account } from './Account';
+import { AdminPanel } from './AdminPanel';
 import { Announcer } from './Announcer';
 import { AppExtras } from './AppExtras';
 import { AskPanel, useAsk } from './AskPanel';
@@ -73,6 +74,7 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
                 />
               ),
             },
+            ...(account.user?.role === 'admin' ? [{ name: 'Admin', content: <AdminPanel matchId={matchId} /> }] : []),
           ]}
         />
       </div>

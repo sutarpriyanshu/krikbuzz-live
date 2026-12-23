@@ -7,7 +7,9 @@ interface Tab {
 
 /** Tabs with the usual keyboard control: arrow keys move, Tab goes into the panel. */
 export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
-  const [active, setActive] = useState(0);
+  const [chosen, setActive] = useState(0);
+  // A tab can disappear, such as the admin's after logging out.
+  const active = chosen < tabs.length ? chosen : 0;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
 
@@ -27,7 +29,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
 
   return (
     <div>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex border-b border-line bg-surface md:rounded-t-xl">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto border-b border-line bg-surface md:rounded-t-xl">
         {tabs.map(({ name }, i) => (
           <button
             key={name}
@@ -38,7 +40,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             aria-controls={`${id}-panel`}
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className="flex-auto border-b-2 border-transparent px-1 py-3 text-sm font-medium text-muted md:text-base -outline-offset-2! aria-selected:border-board aria-selected:text-ink dark:aria-selected:border-ink"
+            className="flex-auto whitespace-nowrap border-b-2 border-transparent px-1 py-3 text-sm font-medium text-muted md:text-base -outline-offset-2! aria-selected:border-board aria-selected:text-ink dark:aria-selected:border-ink"
           >
             {name}
           </button>

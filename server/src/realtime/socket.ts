@@ -8,7 +8,6 @@ import type { Hub } from './hub.js';
 const query = z.object({
   matchId: z.string().min(1).max(64),
   since: z.coerce.number().int().min(0).optional(),
-  nudge: z.literal('1').optional(),
 });
 
 const HEARTBEAT_MS = 25_000;
@@ -29,7 +28,7 @@ export function serveSockets(server: Server, hub: Hub, onError: (error: unknown)
       const parsed = query.safeParse(Object.fromEntries(url.searchParams));
       if (!parsed.success) return refuse(socket, 400);
       if (wss.clients.size >= MAX_CLIENTS) return refuse(socket, 503);
-      const { matchId, since, nudge } = parsed.data;
+      const { matchId, since } = parsed.data;
       const room = await hub.open(matchId);
       if (socket.destroyed) return;
 
@@ -38,7 +37,7 @@ export function serveSockets(server: Server, hub: Hub, onError: (error: unknown)
         client.on('pong', () => alive.add(client));
         client.on('error', () => client.terminate());
         client.on('close', () => hub.leave(matchId, client));
-        room.join(client, since, nudge === '1');
+        room.join(client, since);
       });
     } catch (error) {
       if (error instanceof ApiError) return refuse(socket, error.statusCode);
