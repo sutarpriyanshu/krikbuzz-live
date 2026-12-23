@@ -32,6 +32,20 @@ describe('health', () => {
   });
 });
 
+describe('wicket alerts', () => {
+  it('gives browsers the key they need to subscribe', async () => {
+    const { status, body } = await call('GET', '/api/alerts/key');
+    expect(status).toBe(200);
+    expect(Buffer.from(body.publicKey, 'base64url')).toHaveLength(65);
+  });
+
+  it('refuses to call anything but a push service', async () => {
+    const keys = { p256dh: Buffer.alloc(65, 4).toString('base64url'), auth: Buffer.alloc(16).toString('base64url') };
+    const { status } = await call('POST', '/api/matches/demo/alerts', { body: { endpoint: 'https://localhost/x', keys } });
+    expect(status).toBe(400);
+  });
+});
+
 describe('signup and login', () => {
   it('signs up, logs in and identifies the fan', async () => {
     const fan = newFan();

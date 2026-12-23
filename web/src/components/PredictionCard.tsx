@@ -11,9 +11,10 @@ interface Props {
   loop: number;
   state: MatchState;
   account: Account;
+  isOffline: boolean;
 }
 
-export function PredictionCard({ matchId, loop, state, account }: Props) {
+export function PredictionCard({ matchId, loop, state, account, isOffline }: Props) {
   const { predictions, find, predict, sending, error } = usePredictions(matchId, loop, account);
   const heading = useId();
   const over = nextOver(state);
@@ -35,7 +36,7 @@ export function PredictionCard({ matchId, loop, state, account }: Props) {
             <button
               key={bucket}
               aria-pressed={chosen === bucket}
-              disabled={Boolean(chosen) || sending !== null}
+              disabled={Boolean(chosen) || sending !== null || isOffline}
               onClick={() => predict(over, bucket)}
               className="rounded-lg border border-line py-2 font-score text-2xl font-medium tabular-nums enabled:hover:border-ink disabled:text-muted aria-pressed:border-board aria-pressed:bg-board aria-pressed:text-board-ink"
             >
@@ -50,7 +51,9 @@ export function PredictionCard({ matchId, loop, state, account }: Props) {
 
       {/* Results are read out, but not the running total, which changes with every ball. */}
       <p aria-live={inProgress && !error ? 'off' : 'polite'} className="mt-2 min-h-10 text-sm text-muted">
-        {error ? (
+        {isOffline ? (
+          'Predictions need a connection.'
+        ) : error ? (
           <span className="text-leather">{error}</span>
         ) : (
           (news ?? `${POINTS_EXACT} points for the right range, ${POINTS_NEIGHBOUR} for the one next to it. It locks when the over starts.`)

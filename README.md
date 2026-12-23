@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps and "Ask the match".
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps, "Ask the match" by text or voice, wicket alerts, and a scorecard that opens offline.
 
 ## Run it
 
@@ -74,6 +74,9 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
 | `POST /api/matches/:id/ask` | Anyone, 20 a minute | Body `{ "question": "..." }`. `answer`, `answered` (false for a refusal), `basedOn` (the stored facts used) and `asOf` (the score at that moment) |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
+| `GET /api/alerts/key` | Anyone | `publicKey`, which a browser needs to subscribe to wicket alerts |
+| `POST /api/matches/:id/alerts` | Anyone, 20 a minute | Body is the browser's push subscription: `endpoint` and `keys`. 201 with `until`, an hour from now |
+| `POST /api/matches/:id/alerts/off` | Anyone, 20 a minute | Body `{ "endpoint": "..." }`. Stops the alerts |
 | `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time`, and how long the last 100 balls took to store (`storeMs`), and how the AI models are doing |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
@@ -145,6 +148,25 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **It recovers by itself.** After a drop, or 10 seconds of silence, it reconnects with its last `seq`, waits for the replay to finish, and says what the fan missed. Retries wait longer each time, with a random part so that fans don't all return at once.
 - **A gap is never hidden.** If a ball is missing, the screen reloads the match instead of guessing.
 - **It works from 360 px wide, by keyboard, and in light and dark mode.** Screen readers hear every wicket and the score after each over.
+
+## How the offline app works
+
+- **The service worker stores the app itself.** `web/src/sw/sw.ts` is built to `/sw.js` with the list of files in that build. A new build has a new version, which replaces the old files once all the new ones are stored.
+- **The scorecard is saved on the phone** every 10 seconds, when the app is hidden and when the connection drops. Opened without a connection, the app shows it with the time of its last ball. It then catches up like any other reconnect.
+- **Live data is never answered from the service worker's cache,** so a fan can't mistake an old score for a live one.
+
+## How wicket alerts work
+
+- **They use Web Push,** so they arrive with the app closed. They work in Chrome, Edge, Firefox, and on iPhones once the app is on the Home Screen.
+- **The first alert confirms that it works.** It is sent while the fan is subscribing, and a browser whose push service refuses it isn't stored.
+- **Alerts last an hour,** because the demo match never ends. Each one replaces the last, and one that can't be delivered within a minute is dropped.
+- **Nobody is alerted twice.** Only the server that bowled the ball sends them, after the ball has gone out to live fans.
+- **The server only calls known push services.** Anyone can subscribe, so any other address is refused.
+- **There are no keys to set up.** The first server to need the signing keys makes them and stores them in Postgres. Whoever can read the database could send alerts in the app's name.
+
+## How voice works
+
+The microphone button on the Ask tab uses the browser's own speech recognition, and the answer is read aloud. It is free, but the browser may send the audio to its maker, such as Google or Apple. The button is hidden in browsers without it, such as Firefox. The question then takes the same path as a typed one, with the same checks.
 
 ## Security choices
 

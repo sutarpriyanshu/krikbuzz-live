@@ -23,11 +23,15 @@ export class RequestError extends Error {
   }
 }
 
+/** Without a limit, a request on a dying connection can hang for minutes. */
+const TIMEOUT_MS = 15_000;
+
 export async function request<T>(path: string, body?: unknown): Promise<T> {
   const token = session.get();
   let response: Response;
   try {
     response = await fetch(path, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         ...(body !== undefined && { 'content-type': 'application/json' }),

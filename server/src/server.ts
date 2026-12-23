@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import { AlertService } from './alerts/service.js';
 import { Gemini, noAi, type Ai } from './ai/gemini.js';
 import { AskService } from './ask/service.js';
 import { buildApp } from './app.js';
@@ -28,6 +29,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       bus.publish(ball);
       // Everything from here on happens after fans have the ball.
       commentary.add(ball, before, after);
+      if (ball.wicket) alerts.onWicket(ball, after).catch((error) => app.log.error(error, 'Wicket alerts were not sent'));
       if (after.innings[ball.innings - 1]!.closed) {
         summaries
           .write(ball.matchId, ball.loop, ball.innings, after)
@@ -42,6 +44,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     },
   });
   const predictions = new PredictionService(db, matches);
+  const alerts = new AlertService(db, matches, config.SITE_URL);
   const spectators = {
     isWatched: () => hub.viewers > 0 || bus.isWatchedElsewhere,
     publish: (event: MatchEvent) => bus.publish(event),
@@ -64,12 +67,14 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     chat,
     ask,
     summaries,
+    alerts,
     status: () => ({
       instance: bus.instance,
       realtime: bus.mode,
       viewers: hub.viewers,
       storeMs: matches.storeTime,
       ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status() },
+      alerts: alerts.status(),
       time: Date.now(),
     }),
   });

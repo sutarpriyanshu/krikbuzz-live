@@ -19,6 +19,8 @@ const schema = z
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     /** Header holding the real client IP. Set it only behind a proxy that overwrites it. */
     CLIENT_IP_HEADER: z.string().toLowerCase().optional(),
+    /** Tells push services who sends the wicket alerts. Railway sets RAILWAY_PUBLIC_DOMAIN. */
+    SITE_URL: z.url({ protocol: /^https$/ }).default('https://krikbuzz.example'),
     /** Without it, the chat is moderated by plain rules only and there is no commentary. */
     GEMINI_API_KEY: z.string().trim().min(1).optional(),
     /** Tried in order. Each model has its own free limit. */
@@ -37,6 +39,7 @@ export type Config = z.infer<typeof schema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // An empty value in a .env file or hosting dashboard means "not set".
   const present = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
+  if (present.RAILWAY_PUBLIC_DOMAIN) present.SITE_URL ??= `https://${present.RAILWAY_PUBLIC_DOMAIN}`;
   const parsed = schema.safeParse(present);
   if (!parsed.success) throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
   return parsed.data;

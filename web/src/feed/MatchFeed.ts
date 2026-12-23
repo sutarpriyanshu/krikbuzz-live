@@ -1,12 +1,18 @@
 import { applyDelivery, startMatch } from '@cricket/scoring';
 import { fixtureFor } from '@cricket/teams';
 import { request } from '../api';
+import { saved } from './saved';
 import type { Ball, ChatMessage, FeedSnapshot, InningsSummary, Leaderboard, LiveData, MatchInfo } from './types';
 
 /** A ball is due every 2.5 seconds, so a quiet socket has died without telling us. */
 const SILENCE_MS = 10_000;
 const MAX_RETRY_MS = 10_000;
+/** Browsers often claim to be online when nothing gets through. After this many tries, don't believe it. */
+const TRIES_BEFORE_OFFLINE = 3;
 const MAX_CHAT = 200;
+const SAVE_EVERY_MS = 10_000;
+/** After this long without an answer, the saved scorecard is shown while the match loads. */
+const SHOW_SAVED_AFTER_MS = 3000;
 
 /** Follows one match: loads it, keeps the socket open, and recovers every ball after a drop. */
 export class MatchFeed {
@@ -29,6 +35,7 @@ export class MatchFeed {
   /** Balls received since the socket opened, until the server says the replay is complete. */
   private replay: Ball[] | null = null;
   private wasLive = false;
+  private savedAt = 0;
 
   constructor(private matchId: string) {}
 
@@ -68,7 +75,7 @@ export class MatchFeed {
     this.running = true;
     addEventListener('online', this.wake);
     addEventListener('offline', this.onOffline);
-    document.addEventListener('visibilitychange', this.wake);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     void this.load();
   }
 
@@ -76,13 +83,15 @@ export class MatchFeed {
     this.running = false;
     removeEventListener('online', this.wake);
     removeEventListener('offline', this.onOffline);
-    document.removeEventListener('visibilitychange', this.wake);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.save();
     this.disconnect();
   }
 
   private async load() {
     this.disconnect();
     if (!this.snapshot.data) this.update({ status: 'loading', connection: 'connecting' });
+    const slow = window.setTimeout(this.showSaved, SHOW_SAVED_AFTER_MS);
     try {
       const path = `/api/matches/${this.matchId}`;
       // Balls are read second, so they always reach at least as far as the match details.
@@ -93,9 +102,26 @@ export class MatchFeed {
       this.connect();
     } catch (error) {
       if (!this.running) return;
+      this.showSaved();
       if (this.snapshot.data) this.scheduleReconnect(() => this.load());
       else this.update({ status: 'error', error: (error as Error).message });
+    } finally {
+      clearTimeout(slow);
     }
+  }
+
+  /** Without a connection, a fan still gets the last scorecard this phone saw. */
+  private showSaved = () => {
+    if (!this.running || this.snapshot.data) return;
+    const match = saved.read(this.matchId);
+    if (match) this.update({ status: 'ready', ...match });
+  };
+
+  private save() {
+    const { data, summary } = this.snapshot;
+    if (!data) return;
+    this.savedAt = Date.now();
+    saved.write(this.matchId, { data, summary });
   }
 
   private connect = () => {
@@ -107,7 +133,7 @@ export class MatchFeed {
     const socket = new WebSocket(url);
     this.socket = socket;
     this.replay = [];
-    this.update({ connection: 'connecting' });
+    this.showConnecting();
     this.watchForSilence();
 
     socket.onmessage = ({ data: raw }) => {
@@ -174,6 +200,7 @@ export class MatchFeed {
     try {
       const data = balls.reduce(addBall, this.snapshot.data!);
       if (data !== this.snapshot.data) this.update({ data });
+      if (Date.now() - this.savedAt > SAVE_EVERY_MS) this.save();
       return true;
     } catch {
       void this.load();
@@ -181,22 +208,35 @@ export class MatchFeed {
     }
   }
 
+  private showConnecting() {
+    const isOffline = !navigator.onLine || this.retries >= TRIES_BEFORE_OFFLINE;
+    this.update({ connection: isOffline ? 'offline' : 'connecting' });
+  }
+
   private scheduleReconnect(action: () => void) {
     if (!this.running) return;
     this.disconnect();
-    this.update({ connection: navigator.onLine ? 'connecting' : 'offline' });
+    this.showConnecting();
     // The random part stops every fan from reconnecting at the same moment after an outage.
     const delay = Math.min(500 * 2 ** this.retries++, MAX_RETRY_MS) * (0.5 + Math.random() / 2);
     this.retryTimer = window.setTimeout(action, delay);
   }
 
   private wake = () => {
-    if (document.visibilityState !== 'visible' || !navigator.onLine || this.socket || !this.snapshot.data) return;
+    if (document.visibilityState !== 'visible' || !navigator.onLine || this.socket) return;
     this.retries = 0;
-    this.connect();
+    if (this.snapshot.data) this.connect();
+    else if (this.snapshot.status === 'error') void this.load();
+  };
+
+  private onVisibilityChange = () => {
+    // A phone may close a hidden app at any moment, without another chance to save.
+    if (document.visibilityState === 'hidden') this.save();
+    else this.wake();
   };
 
   private onOffline = () => {
+    this.save();
     if (this.snapshot.data) this.scheduleReconnect(this.connect);
   };
 

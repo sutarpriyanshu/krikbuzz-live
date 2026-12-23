@@ -43,6 +43,13 @@
       "when": 1797971782826,
       "tag": "0005_commentary_library",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797997624871,
+      "tag": "0006_alerts",
+      "breakpoints": true
     }
   ]
 }

@@ -119,7 +119,7 @@ export function withoutAi(question: string, facts: Fact[], asOf: string, inn: In
   const topic = COMMON.find(([pattern]) => pattern.test(question))?.[1];
   const team = topic === 'topScorer' ? teamAskedAbout(question, inn) : undefined;
   const latest = facts.findLast((fact) => topic && fact.topic === topic && (!team || fact.text.includes(`for ${team} `)));
-  if (latest) return { answer: latest.text, answered: true, basedOn: [latest.text], asOf };
+  if (latest) return { answer: latest.text.replace(/^This match: ./, (start) => start.at(-1)!.toUpperCase()), answered: true, basedOn: [latest.text], asOf };
   const score = facts.findLast((fact) => fact.topic === 'score')!.text;
   return { answer: `${UNREACHABLE} ${score}`, answered: false, basedOn: [score], asOf };
 }

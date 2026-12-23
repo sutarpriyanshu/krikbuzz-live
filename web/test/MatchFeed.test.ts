@@ -1,7 +1,7 @@
 import { applyDelivery, currentInnings, scoreOf, startMatch, totalRuns } from '@cricket/scoring';
 import { nextDelivery } from '@cricket/simulator';
 import { fixtureFor } from '@cricket/teams';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatchFeed } from '../src/feed/MatchFeed';
 import type { Ball } from '../src/feed/types';
 
@@ -61,7 +61,8 @@ beforeEach(() => {
   vi.stubGlobal('document', { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('removeEventListener', () => {});
-  vi.stubGlobal('localStorage', { getItem: () => null });
+  const stored = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
   vi.stubGlobal('navigator', { get onLine() { return online; } });
   vi.stubGlobal('fetch', async (path: string) => {
     if (!online) throw new TypeError('Failed to fetch');
@@ -202,4 +203,58 @@ it('reports a failed first load and recovers on retry', async () => {
   feed.retry();
   await vi.advanceTimersByTimeAsync(0);
   expect(feed.getSnapshot().status).toBe('ready');
+});
+
+describe('opening without a connection', () => {
+  const reopen = async () => {
+    unsubscribe();
+    feed = new MatchFeed('demo');
+    await start();
+  };
+
+  it('shows the last scorecard this phone saw, then catches up', async () => {
+    await start();
+    FakeSocket.last.sync();
+    FakeSocket.last.send(...between(20, 25));
+    online = false;
+    await reopen();
+    expect(feed.getSnapshot()).toMatchObject({ status: 'ready', connection: 'offline' });
+    expect(shownScore()).toEqual(history[24]!.score);
+
+    online = true;
+    bowled = 40;
+    await vi.advanceTimersByTimeAsync(10_000);
+    FakeSocket.last.sync();
+    expect(feed.getSnapshot().connection).toBe('live');
+    expect(shownScore()).toEqual(history[39]!.score);
+  });
+
+  it('says so if this phone has never seen the match', async () => {
+    online = false;
+    await start();
+    expect(feed.getSnapshot()).toMatchObject({ status: 'error', data: null });
+  });
+
+  it('shows the saved scorecard while a slow connection loads the match', async () => {
+    await start();
+    unsubscribe();
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    await reopen();
+    expect(data()).toBeNull();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(data().lastSeq).toBe(20);
+  });
+});
+
+it('stops claiming to reconnect when nothing gets through', async () => {
+  await start();
+  FakeSocket.last.sync();
+  for (let i = 0; i < 3; i++) {
+    expect(feed.getSnapshot().connection).not.toBe('offline');
+    FakeSocket.last.onclose!();
+    await vi.advanceTimersByTimeAsync(5000);
+  }
+  expect(feed.getSnapshot().connection).toBe('offline');
+  FakeSocket.last.sync();
+  expect(feed.getSnapshot().connection).toBe('live');
 });

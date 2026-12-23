@@ -181,3 +181,26 @@ export const commentaryLines = pgTable(
   },
   (t) => [primaryKey({ columns: [t.kind, t.template] })],
 );
+
+/** Browsers that asked for wicket alerts. */
+export const alertSubscriptions = pgTable(
+  'alert_subscriptions',
+  {
+    /** The address at the browser's push service. */
+    endpoint: text('endpoint').notNull(),
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.endpoint, t.matchId] })],
+);
+
+/** The key pair that signs alerts. It holds one row, shared by all servers. */
+export const alertKeys = pgTable('alert_keys', {
+  id: boolean('id').primaryKey().default(true),
+  publicKey: text('public_key').notNull(),
+  privateKey: text('private_key').notNull(),
+});

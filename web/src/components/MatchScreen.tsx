@@ -5,6 +5,7 @@ import { MatchFeed } from '../feed/MatchFeed';
 import type { CatchUp, FeedSnapshot } from '../feed/types';
 import type { Account } from './Account';
 import { Announcer } from './Announcer';
+import { AppExtras } from './AppExtras';
 import { AskPanel, useAsk } from './AskPanel';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
@@ -42,10 +43,11 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
   return (
     <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-4">
       <div className="md:sticky md:top-4">
-        <ConnectionNote connection={connection} />
+        <ConnectionNote connection={connection} lastBallAt={data.balls.at(-1)?.bowledAt} />
         <Scoreboard data={data} />
         {catchUp && <CatchUpCard catchUp={catchUp} onDismiss={feed.dismissCatchUp} />}
-        <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} />
+        <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} isOffline={connection === 'offline'} />
+        <AppExtras matchId={matchId} />
       </div>
       <div className="bg-surface md:rounded-xl">
         <Tabs
@@ -79,7 +81,7 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
   );
 }
 
-function ConnectionNote({ connection }: { connection: FeedSnapshot['connection'] }) {
+function ConnectionNote({ connection, lastBallAt }: { connection: FeedSnapshot['connection']; lastBallAt: string | undefined }) {
   // A quick reconnect isn't worth mentioning, so wait a moment before showing anything.
   const [visible, setVisible] = useState(false);
   const isLive = connection === 'live';
@@ -93,13 +95,19 @@ function ConnectionNote({ connection }: { connection: FeedSnapshot['connection']
     <div role="status">
       {visible && !isLive && (
         <p className="border-b border-line bg-surface px-4 py-2 text-sm font-medium md:mb-2 md:rounded-xl md:border">
-          {connection === 'offline'
-            ? "You're offline. The score will catch up when you're back."
-            : 'Reconnecting. The score may be a few balls behind.'}
+          {connection === 'offline' ? 'No connection. ' : 'Reconnecting. '}
+          {lastBallAt ? `This is the score at ${timeOf(lastBallAt)}.` : 'The score will catch up.'}
         </p>
       )}
     </div>
   );
+}
+
+/** Just the time for today, and the date as well for a scorecard saved on another day. */
+function timeOf(iso: string): string {
+  const date = new Date(iso);
+  const isToday = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString([], { hour: 'numeric', minute: '2-digit', ...(!isToday && { day: 'numeric', month: 'short' }) });
 }
 
 function CatchUpCard({ catchUp, onDismiss }: { catchUp: CatchUp; onDismiss: () => void }) {
