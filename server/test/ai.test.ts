@@ -15,7 +15,7 @@ import { ALL_NAMES, fixtureFor } from '../src/cricket/teams.js';
 import type { Delivery, MatchState } from '../src/cricket/types.js';
 import { connect, runMigrations } from '../src/db/client.js';
 import { balls, commentaryLines, inningsSummaries, matches, matchLoops, overResults } from '../src/db/schema.js';
-import { MatchService } from '../src/match/service.js';
+import { MatchService, type BallMessage } from '../src/match/service.js';
 import { recount } from './recount.js';
 
 const fakeAi = (answer: (input: any, call: number) => unknown): Ai & { calls: AiRequest<unknown>[] } => {
@@ -170,7 +170,7 @@ describe('with stored matches', () => {
   describe('commentary', () => {
     const start = (ai: Ai, isWatched = () => true) => {
       const sent: CommentaryMessage[] = [];
-      const commentary = new CommentaryService(db, ai, { isWatched, publish: (message) => sent.push(message), onError: (error) => { throw error; } }, 50);
+      const commentary = new CommentaryService(db, ai, { isWatched, publish: (message) => sent.push(message), onError: (error) => { throw error; } }, 50, 50);
       const bowler = new MatchService(db, { onBall: (ball, before, after) => commentary.add(ball, before, after) });
       return { commentary, bowler, sent, lines: () => sent.flatMap((message) => message.lines) };
     };
@@ -254,12 +254,36 @@ describe('with stored matches', () => {
       commentary.close();
     });
 
-    it('uses no AI while nobody watches', async () => {
-      const ai = fakeAi(commentOnAll);
+    it('reuses lines first while nobody watches, and never spends the small limits', async () => {
+      const used: string[] = [];
+      const ai: Ai = {
+        status: () => ({}),
+        async ask<T>({ use }: AiRequest<T>): Promise<T> {
+          used.push(use);
+          throw new AiUnavailable();
+        },
+      };
       const { commentary, bowler } = start(ai, () => false);
-      await bowler.bowl(id, 'dot');
-      await sleep(100);
+      await bowler.bowl(id, 'wicket');
+      await expect.poll(() => used.length).toBeGreaterThan(1);
+      expect(new Set(used)).toEqual(new Set(['bulk']));
+      commentary.close();
+    });
+
+    it('takes a line from the library without asking the AI while nobody watches', async () => {
+      const library = new CommentaryLibrary(db);
+      const state = startMatch(fixtureFor(1));
+      const detail = { length: `quiet ${id}`, shot: 'driven', area: 'cover' };
+      const delivery = { ...nextDelivery(state, Math.random, 'single'), detail };
+      await library.keep(delivery, `${delivery.bowler} is driven to cover by ${delivery.striker}.`);
+      const ai = fakeAi(commentOnAll);
+      const { commentary, sent } = start(ai, () => false);
+      const ball = { type: 'ball', matchId: id, seq: 1, loop: 1, runs: 1, ...delivery } as BallMessage;
+      commentary.add(ball, state, applyDelivery(state, delivery));
+      await expect.poll(() => sent.length).toBe(1);
       expect(ai.calls).toHaveLength(0);
+      expect(commentary.counts).toMatchObject({ reused: 1, written: 0 });
+      await db.delete(commentaryLines).where(like(commentaryLines.kind, `%${id}%`));
       commentary.close();
     });
   });

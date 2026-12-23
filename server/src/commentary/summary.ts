@@ -69,7 +69,7 @@ export class SummaryService {
       ({ topic }) => state.result !== null || (topic !== 'result' && topic !== 'chase' && topic !== 'atCrease'),
     );
     const plain = plainSummary(facts, inn.battingTeam);
-    const words = this.options.isWatched() ? await this.askAi(facts, plain).catch(() => null) : null;
+    const words = await this.askAi(facts, plain).catch(() => null);
     const summary: InningsSummary = {
       matchId,
       loop,
@@ -95,7 +95,11 @@ export class SummaryService {
     };
     const reply = await this.ai
       .ask({ ...request, use: 'bulk' })
-      .catch(() => this.ai.ask({ ...request, use: 'spare' }));
+      .catch((error) => {
+        // The other models have a small free limit, so keep it for matches that someone is watching.
+        if (!this.options.isWatched()) throw error;
+        return this.ai.ask({ ...request, use: 'spare' });
+      });
     const isUsable = ({ text, factIds }: z.infer<typeof sentence>) => {
       const cited = factIds.flatMap((id) => facts[id]?.text ?? []).join(' ');
       return text.length > 0 && text.length <= MAX_LENGTH && isGrounded(text, cited, ALL_NAMES) && !breaksRules(text);

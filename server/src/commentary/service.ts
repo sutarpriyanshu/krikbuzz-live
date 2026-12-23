@@ -14,6 +14,8 @@ import { CommentaryLibrary } from './library.js';
 
 /** Between requests. A line reaches fans a few seconds after its ball, and a day stays well inside the free limit. */
 const GAP_MS = 6000;
+/** With nobody watching there is no hurry, so more balls share a request. */
+const UNWATCHED_GAP_MS = 18_000;
 const TIMEOUT_MS = 8000;
 const MAX_GROUP = 8;
 /** About a minute of balls. A line that comes later than that is old news. */
@@ -69,7 +71,8 @@ function factsFor(ball: BallMessage, before: MatchState, after: MatchState): obj
 
 /**
  * Writes commentary after each ball has gone out, so the feed never waits for it. Balls that arrive
- * during a request, or too soon after one, share the next. Nothing is written while nobody watches.
+ * during a request, or too soon after one, share the next. With nobody watching, balls
+ * of a familiar kind take a line from the library at once, so only the others use up the free limit.
  * A ball that gets no usable line takes one from the library, or waits for another try.
  */
 export class CommentaryService {
@@ -93,6 +96,7 @@ export class CommentaryService {
       onError: (error: unknown) => void;
     },
     private gapMs = GAP_MS,
+    private unwatchedGapMs = UNWATCHED_GAP_MS,
   ) {
     this.library = new CommentaryLibrary(db);
   }
@@ -102,7 +106,6 @@ export class CommentaryService {
   }
 
   add(ball: BallMessage, before: MatchState, after: MatchState) {
-    // The newest balls are kept even with nobody watching, ready for the first fan to arrive.
     this.waiting = [...this.waiting, { ball, facts: factsFor(ball, before, after), tries: 0 }].slice(-MAX_WAITING);
     this.schedule();
   }
@@ -112,9 +115,9 @@ export class CommentaryService {
   }
 
   private schedule() {
-    if (this.busy || this.waiting.length === 0 || !this.options.isWatched()) return;
+    if (this.busy || this.waiting.length === 0) return;
     clearTimeout(this.timer);
-    const wait = Math.max(0, this.lastRequestAt + this.gapMs - Date.now());
+    const wait = Math.max(0, this.lastRequestAt + (this.options.isWatched() ? this.gapMs : this.unwatchedGapMs) - Date.now());
     this.timer = setTimeout(() => void this.write(), wait);
   }
 
@@ -124,13 +127,22 @@ export class CommentaryService {
     this.busy = true;
     this.lastRequestAt = Date.now();
     try {
-      await this.save(group, await this.askAi(group));
+      const familiar = this.options.isWatched() ? [] : await this.findFamiliar(group);
+      if (familiar.length > 0) await this.save(familiar, familiar.map(() => null));
+      const others = group.filter((ball) => !familiar.includes(ball));
+      if (others.length > 0) await this.save(others, await this.askAi(others));
     } catch (error) {
       this.options.onError(error);
     } finally {
       this.busy = false;
       this.schedule();
     }
+  }
+
+  /** Balls the library has a line for. A ball with a big moment deserves its own. */
+  private async findFamiliar(group: Waiting[]): Promise<Waiting[]> {
+    const hasLine = await Promise.all(group.map(async ({ ball, facts }) => !('moments' in facts) && (await this.library.find(ball)) !== null));
+    return group.filter((_, i) => hasLine[i]);
   }
 
   /** One line for each ball, or nothing where the AI gave none that can be used. */
@@ -146,7 +158,7 @@ export class CommentaryService {
       });
     try {
       const { lines } = await ask('bulk').catch((error) => {
-        if (!this.maySpare()) throw error;
+        if (!this.options.isWatched() || !this.maySpare()) throw error;
         return ask('spare');
       });
       return group.map(({ facts }, id) => {
