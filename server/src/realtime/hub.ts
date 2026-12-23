@@ -6,11 +6,14 @@ export interface Connection {
   readonly bufferedAmount: number;
   send(data: string): void;
   terminate(): void;
+  ping(): void;
 }
 
 /** Reads stored balls after `since`, reaching back no further than the previous loop. */
 export type LoadBalls = (matchId: string, since: number) => Promise<{ balls: BallMessage[] }>;
 
+/** A lost packet is noticed when a later one arrives, so follow each ball with tiny ones. */
+const NUDGES_MS = [60, 160];
 /** With a ball due every 2.5 seconds, silence this long means a message was lost. */
 const SILENCE_MS = 4000;
 /** About 2,500 unsent balls. Cutting a client off is safe, because it reconnects with its last seq. */
@@ -24,6 +27,8 @@ interface StoredBall {
 
 class Room {
   readonly clients = new Set<Connection>();
+  /** Temporary: fans in the experiment that measures whether a nudge helps. */
+  readonly nudged = new Set<Connection>();
   /** Every ball since the start of the previous loop, already serialised. */
   private balls: StoredBall[] = [];
   private lastSeq = 0;
@@ -42,7 +47,8 @@ class Room {
   }
 
   /** Sends what the client missed and adds it to the live feed in one uninterrupted step. */
-  join(client: Connection, since: number | undefined) {
+  join(client: Connection, since: number | undefined, isNudged = false) {
+    if (isNudged) this.nudged.add(client);
     const missed = since === undefined ? [] : this.balls.filter((ball) => ball.seq > since);
     for (const ball of missed) client.send(ball.json);
     client.send(
@@ -92,6 +98,11 @@ class Room {
     this.lastSeq = ball.seq;
     this.lastBallAt = Date.now();
     this.broadcast(json);
+    for (const delay of NUDGES_MS) setTimeout(() => this.nudge(), delay).unref();
+  }
+
+  private nudge() {
+    for (const client of this.nudged) client.ping();
   }
 
   /** Adds commentary to the balls kept for replay, so a returning fan gets it with them. */
@@ -142,6 +153,7 @@ export class Hub {
 
   leave(matchId: string, client: Connection) {
     this.rooms.get(matchId)?.clients.delete(client);
+    this.rooms.get(matchId)?.nudged.delete(client);
   }
 
   receive(event: MatchEvent) {

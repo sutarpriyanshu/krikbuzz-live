@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [1, 2, 3]
+        run: [1, 2, 3, 4]
     env:
       FANS: ${{ inputs.fans }}
       SECONDS_EACH: ${{ inputs.seconds }}
@@ -27,4 +27,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run check:realtime -- https://krikbuzzserver-production-67df97ab.up.railway.app "$FANS" "$SECONDS_EACH"
+      - if: inputs.fans == '0'
+        run: npx tsx server/scripts/nudge-experiment.ts https://krikbuzzserver-production-67df97ab.up.railway.app 200 240
+      - if: inputs.fans != '0'
+        run: npm run check:realtime -- https://krikbuzzserver-production-67df97ab.up.railway.app "$FANS" "$SECONDS_EACH"
