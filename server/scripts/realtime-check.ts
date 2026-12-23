@@ -13,7 +13,7 @@ const [url = 'http://localhost:3000', fanCount = '50', seconds = '40'] = process
 const SLOW_MS = 400;
 const duration = Number(seconds) * 1000;
 
-/** How far the server's clock is ahead of ours, from the quickest of several requests. */
+/** How far the clock that stamps balls is ahead of ours, from the quickest of several requests. */
 async function clockOffset() {
   const samples = [];
   for (let i = 0; i < 8; i++) {

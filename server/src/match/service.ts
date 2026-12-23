@@ -61,6 +61,12 @@ export class MatchService {
     return { median: sorted[Math.floor(sorted.length / 2)] ?? null, slowest: sorted.at(-1) ?? null };
   }
 
+  /** The clock that stamps `bowledAt`. Servers' own clocks can differ from it by half a second. */
+  async clock(): Promise<number> {
+    const { rows } = await this.db.execute<{ ms: number }>(sql`select (extract(epoch from clock_timestamp()) * 1000)::float8 as ms`);
+    return Math.round(rows[0]!.ms);
+  }
+
   async ensureDemo() {
     await this.db.insert(matches).values({ id: DEMO_MATCH_ID, title: 'Krikbuzz T20 Demo' }).onConflictDoNothing();
   }

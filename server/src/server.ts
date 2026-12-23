@@ -77,7 +77,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       packetResends: await packetResends(),
       ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status() },
       alerts: alerts.status(),
-      time: Date.now(),
+      time: await matches.clock(),
     }),
   });
   const bus = new Bus(config.REDIS_URL, app.log);
