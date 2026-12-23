@@ -1,6 +1,5 @@
 import type { RankingBoard, RankingKind, RankingRow, Rankings } from '@leagues/types';
 import { playerLink, rankingsLink, teamLink } from '../app/route';
-import { leagueColours, usePageColours } from '../app/teams';
 import { Crest } from '../components/Crest';
 import { dateOf } from './format';
 import { Choice, MoreLink, PageBody, PageHead, Panel, Waiting } from './parts';
@@ -15,7 +14,6 @@ export const roleOf = ({ kind, format }: Pick<RankingBoard, 'kind' | 'format'>) 
 
 /** The first five of every ICC ranking. */
 export function RankingsPage({ women, format }: { women: boolean; format: string | null }) {
-  usePageColours(leagueColours(undefined, 'Test'));
   const loaded = useLoad<Rankings>('/api/rankings');
   if (!loaded.data) return <Waiting of="The rankings" loaded={loaded} />;
   const { asOf, url, boards } = loaded.data;
@@ -66,15 +64,15 @@ function Ranked({ row: { rank, name, rating, player }, isWomens }: { row: Rankin
   const isFirst = rank === 1;
   const content = (
     <>
-      <span className={`w-7 shrink-0 text-center font-display ${isFirst ? 'text-4xl' : 'text-xl text-muted'}`}>{rank}</span>
-      {!player && <Crest team={name} className={isFirst ? 'h-16 w-15' : 'h-11 w-10'} />}
+      <span className={`w-7 shrink-0 text-center font-display ${isFirst ? 'text-3xl' : 'text-xl text-muted'}`}>{rank}</span>
+      {!player && <Crest team={name} className={isFirst ? 'size-14' : 'size-10'} />}
       {player && isFirst && <PlayerPhoto name={name} src={player.photo} className="size-20 rounded-xl" initialsSize="text-3xl" />}
       {player && !isFirst && <Avatar name={name} src={player.photo} />}
       <span className="min-w-0 flex-1">
-        <span className={`block ${isFirst ? 'font-display text-2xl leading-tight' : 'truncate font-semibold'}`}>{name}</span>
+        <span className={`block ${isFirst ? 'font-display text-xl leading-tight' : 'truncate font-semibold'}`}>{name}</span>
         {player && <span className="block text-sm text-muted">{player.country}</span>}
       </span>
-      <span className="shrink-0 font-display text-2xl tabular-nums">{rating}</span>
+      <span className="shrink-0 font-display text-xl tabular-nums">{rating}</span>
     </>
   );
   const look = 'flex items-center gap-3 px-4 py-2.5';
@@ -82,7 +80,7 @@ function Ranked({ row: { rank, name, rating, player }, isWomens }: { row: Rankin
   return (
     <li>
       {href ? (
-        <a href={href} className={`${look} -outline-offset-3! hover:bg-page`}>
+        <a href={href} className={`${look} -outline-offset-3! hover:bg-raised`}>
           {content}
         </a>
       ) : (
@@ -109,7 +107,7 @@ export function NumberOnes() {
           <li key={`${roleOf(board)} ${board.isWomens}`} className="w-36 shrink-0">
             <a
               href={player.id ? playerLink(player.id) : rankingsLink({ women: board.isWomens, format: board.format })}
-              className="block h-full overflow-hidden rounded-xl bg-page hover:outline-2 hover:outline-ink"
+              className="block h-full overflow-hidden rounded-lg bg-raised hover:brightness-115"
             >
               <PlayerPhoto name={row.name} src={player.photo} className="h-36 w-full" initialsSize="text-6xl" />
               <span className="block px-2.5 py-2">

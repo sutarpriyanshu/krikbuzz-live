@@ -2,9 +2,9 @@ import { toneOf } from '../feed/describe';
 import type { Ball } from '../feed/types';
 
 const WORDS = {
-  four: { word: 'Four', style: 'bg-white text-team-deep' },
+  four: { word: 'Four', style: 'bg-four text-white' },
   six: { word: 'Six', style: 'bg-six text-on-six' },
-  wicket: { word: 'Out', style: 'bg-wicket text-white' },
+  wicket: { word: 'Out', style: 'bg-accent text-on-accent' },
 };
 
 /** Sweeps across the scoreboard for a boundary or a wicket. The score beneath it is read out and shown as usual. */
@@ -17,7 +17,7 @@ export function Moment({ ball }: { ball: Ball | undefined }) {
   return (
     <div key={ball!.seq} aria-hidden="true" className="moment pointer-events-none absolute inset-0 z-20 overflow-hidden">
       <div className={`absolute inset-y-0 -inset-x-[15%] grid animate-moment place-items-center ${style}`}>
-        <span className="animate-moment-word font-display text-[clamp(8rem,34vw,22rem)] leading-none uppercase">{word}</span>
+        <span className="animate-moment-word font-display text-[clamp(5rem,20vw,13rem)] leading-none uppercase">{word}</span>
       </div>
     </div>
   );

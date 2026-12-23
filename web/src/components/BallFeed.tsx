@@ -57,27 +57,27 @@ export function BallFeed({ balls, summary, onWhatIf }: Props) {
   );
 }
 
-/** Sixes and wickets fill the row, so the story of an over can be read at a glance. */
-const ROWS: Partial<Record<Tone, string>> = {
-  six: 'bg-six text-on-six',
-  wicket: 'bg-wicket text-white',
+/** A bar at the edge, so the story of an over can be read at a glance. */
+const EDGES: Partial<Record<Tone, string>> = {
+  four: 'border-four',
+  six: 'border-six',
+  wicket: 'border-accent bg-accent/10',
 };
 
 function BallRow({ ball, onWhatIf }: { ball: Ball; onWhatIf: (ball: Ball) => void }) {
   const tone = toneOf(ball);
   const isBig = tone === 'four' || tone === 'six' || tone === 'wicket';
   const outcome = outcomeOf(ball);
-  const filled = ROWS[tone];
   return (
-    <div className={`flex items-center gap-3 px-4 md:px-6 ${isBig ? 'py-4' : 'py-2'} ${filled ?? ''}`}>
-      <span className={`w-9 shrink-0 text-right font-score text-xl font-semibold tabular-nums ${filled ? '' : 'text-muted'}`}>
+    <div className={`flex items-center gap-3 pr-4 pl-3 md:pr-6 ${isBig ? 'py-3' : 'py-2'} border-l-4 ${EDGES[tone] ?? 'border-transparent'}`}>
+      <span className={`w-9 shrink-0 text-right text-lg font-semibold tabular-nums text-muted`}>
         {ball.over}.{ball.ball}
       </span>
-      <BallChip ball={ball} isInverted />
+      <BallChip ball={ball} />
       <p className="min-w-0 flex-1">
-        <span className={isBig ? 'font-display text-2xl leading-tight' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
-        {ball.freeHit && <span className={filled ? '' : 'text-muted'}> (free hit)</span>}
-        <span className={`block text-[0.9375rem] ${filled ? '' : 'text-muted'}`}>{ball.commentary ?? plainLine(ball)}</span>
+        <span className={isBig ? 'text-lg leading-snug font-bold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
+        {ball.freeHit && <span className="text-muted"> (free hit)</span>}
+        <span className={`block text-[0.9375rem] text-muted`}>{ball.commentary ?? plainLine(ball)}</span>
       </p>
       <WhatIfButton ball={ball} onClick={onWhatIf} isQuiet={!isBig} />
     </div>
@@ -96,7 +96,7 @@ function OverEnd({ ball, balls, inningsOver }: { ball: Ball; balls: Ball[]; inni
     .reduce((total, b) => total + b.runs, 0);
   const { battingTeam, wickets, runs: total } = ball.score;
   return (
-    <p className="flex justify-between gap-3 bg-page px-4 py-3 font-score text-lg font-semibold md:px-6">
+    <p className="flex justify-between gap-3 bg-raised/50 px-4 py-2.5 text-sm font-semibold md:px-6">
       <span>{inningsOver ? 'End of the innings' : `End of over ${ball.over + 1}: ${plural(runs, 'run')}`}</span>
       <span className="tabular-nums">
         {battingTeam} {total}/{wickets}

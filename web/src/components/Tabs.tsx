@@ -42,7 +42,7 @@ export function Tabs({ label, tabs, startAt, onOpen }: Props) {
 
   return (
     <div>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto md:gap-1 border-b-2 border-ink bg-surface px-1 pt-2 md:px-4 md:pt-3">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto border-b border-line bg-surface px-2 md:gap-2 md:px-4">
         {tabs.map(({ name }, i) => (
           <button
             key={name}
@@ -53,7 +53,7 @@ export function Tabs({ label, tabs, startAt, onOpen }: Props) {
             aria-controls={`${id}-panel`}
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className="min-h-12 flex-auto rounded-t-lg px-1.5 font-score text-[1.0625rem] font-semibold whitespace-nowrap text-muted -outline-offset-3! hover:text-ink aria-selected:bg-ink aria-selected:text-page md:flex-none md:px-4 md:text-xl"
+            className="min-h-12 flex-auto border-b-3 border-transparent px-2 text-[0.9375rem] font-semibold whitespace-nowrap text-muted -outline-offset-3! hover:text-ink aria-selected:border-accent aria-selected:text-ink md:flex-none md:px-3 md:text-base"
           >
             {name}
           </button>

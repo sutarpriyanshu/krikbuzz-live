@@ -1,13 +1,11 @@
 import type { TeamGroup } from '@leagues/types';
 import { teamsLink } from '../app/route';
-import { usePageColours } from '../app/teams';
 import { Choice, MoreLink, PageBody, PageHead, Panel, Waiting } from './parts';
 import { TeamGrid } from './TeamParts';
 import { useLoad } from './useLoad';
 
 /** Every national team, and the teams of every league. */
 export function TeamsPage({ women }: { women: boolean }) {
-  usePageColours();
   const loaded = useLoad<{ groups: TeamGroup[] }>('/api/teams');
   if (!loaded.data) return <Waiting of="The list of teams" loaded={loaded} />;
   return (
@@ -45,7 +43,7 @@ export function MainTeams() {
     <Panel id="teams" title="Team stats">
       {shown.map(({ name, teams, isWomens }) => (
         <section key={name} aria-label={name}>
-          <h4 className="px-4 pt-2 pb-1 font-score text-lg font-semibold text-muted">{name}</h4>
+          <h4 className="px-4 pt-2 pb-1 text-base font-semibold text-muted">{name}</h4>
           <TeamGrid teams={teams} isWomens={isWomens} />
         </section>
       ))}

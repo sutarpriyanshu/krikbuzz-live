@@ -60,8 +60,8 @@ self.addEventListener('push', (event) => {
   const { title, body } = event.data!.json() as { title: string; body: string };
   const options = {
     body,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/badge.png',
+    icon: '/icons/logo-192.png',
+    badge: '/icons/logo-badge-96.png',
     // A new wicket takes the place of the last one, but still makes a sound.
     tag: 'wicket',
     renotify: true,

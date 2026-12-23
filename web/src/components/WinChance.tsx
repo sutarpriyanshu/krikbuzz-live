@@ -16,20 +16,19 @@ export function ChanceBar({ fixture, chance }: { fixture: Fixture; chance: numbe
   const share = percent(chance ?? 0.5);
   const text = chance === null ? 'Working out the win chance' : `Win chance: ${first.name} ${share}%, ${second.name} ${100 - share}%`;
   return (
-    <div role="img" aria-label={text} className="flex h-14 border-t-3 border-white md:h-16">
-      {[
-        { team: first, value: share, side: 'justify-start border-r-3 border-white' },
-        { team: second, value: 100 - share, side: 'justify-end' },
-      ].map(({ team, value, side }) => (
-        <div
-          key={team.name}
-          className={`flex min-w-28 shrink items-center gap-2 overflow-hidden px-3 whitespace-nowrap transition-[flex-grow] duration-700 ease-out md:px-8 ${side}`}
-          style={{ background: coloursOf(team.name).main, flex: `${value} 1 0` }}
-        >
-          <span className="font-display text-2xl tabular-nums md:text-3xl">{chance === null ? '' : `${value}%`}</span>
-          <span className="font-score text-lg font-semibold">{team.short}</span>
-        </div>
-      ))}
+    <div role="img" aria-label={text}>
+      <div className="flex justify-between gap-3 text-sm font-semibold tabular-nums">
+        <span>
+          {first.short} {chance !== null && `${share}%`}
+        </span>
+        <span>
+          {second.short} {chance !== null && `${100 - share}%`}
+        </span>
+      </div>
+      <div className="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full">
+        <span className="transition-[flex-grow] duration-700 ease-out" style={{ background: coloursOf(first.name).tint, flex: `${share} 1 0` }} />
+        <span className="transition-[flex-grow] duration-700 ease-out" style={{ background: coloursOf(second.name).tint, flex: `${100 - share} 1 0` }} />
+      </div>
     </div>
   );
 }
@@ -48,7 +47,7 @@ export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances
       <ul className="mt-2 flex justify-between gap-3 text-sm font-medium">
         {[first, second].map((team) => (
           <li key={team.name} className="flex items-center gap-1.5">
-            <span className="size-3.5 rounded-sm" style={{ background: coloursOf(team.name).main }} />
+            <span className="size-3.5 rounded-sm" style={{ background: coloursOf(team.name).tint }} />
             {team.name}
           </li>
         ))}
@@ -96,19 +95,19 @@ function Graph({ data, chances }: { data: LiveData; chances: Chances }) {
   const line = points.map(({ x, y }) => `${x},${y.toFixed(1)}`).join(' ');
   const label = `Win chance over the match. ${first.name} now have ${percent(chances.now)}%, ${second.name} ${100 - percent(chances.now)}%.`;
   return (
-    <div role="img" aria-label={label} className="relative mt-3 h-40 overflow-hidden rounded-lg bg-page">
+    <div role="img" aria-label={label} className="relative mt-3 h-36 overflow-hidden rounded-md bg-page">
       <svg viewBox={`0 0 ${BALLS_IN_MATCH} 100`} preserveAspectRatio="none" className="absolute inset-0 size-full">
-        <rect width={end.x} height="100" fill={coloursOf(second.name).main} />
-        <polygon points={`0,100 ${line} ${end.x},100`} fill={coloursOf(first.name).main} />
+        <rect width={end.x} height="100" fill={coloursOf(second.name).tint} opacity=".55" />
+        <polygon points={`0,100 ${line} ${end.x},100`} fill={coloursOf(first.name).tint} />
         <polyline points={line} fill="none" stroke="#fff" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-        <path d="M0 50H240" stroke="var(--muted)" strokeOpacity=".5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+        <path d="M0 50H240" stroke="var(--color-muted)" strokeOpacity=".5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
         {innings.length > 1 && <path d="M120 0V100" stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
       </svg>
       {data.balls.map((ball, i) =>
         toneOf(ball) === 'wicket' ? (
           <span
             key={ball.seq}
-            className="absolute size-2.5 -translate-1/2 rounded-full border-2 border-white bg-wicket"
+            className="absolute size-2.5 -translate-1/2 rounded-full border-2 border-surface bg-accent"
             style={{ left: `${(points[i + 1]!.x / BALLS_IN_MATCH) * 100}%`, top: `${points[i + 1]!.y}%` }}
           />
         ) : null,

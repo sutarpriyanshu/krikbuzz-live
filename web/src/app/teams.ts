@@ -1,19 +1,17 @@
-import { useEffect } from 'react';
-
 interface Colours {
-  /** The kit. Dark enough for white text. */
+  /** For a badge. Dark enough for white text. */
   main: string;
-  deep: string;
+  /** For lines and bars on the dark screen. */
+  tint: string;
 }
 
+// The tints of the live teams can be told apart with every kind of colour blindness.
 const COLOURS: Record<string, Colours> = {
-  'Coastal Comets': { main: '#0a4bd1', deep: '#06308c' },
-  'Desert Dynamos': { main: '#bf3f08', deep: '#7f2703' },
-  'Highland Hawks': { main: '#0a6b45', deep: '#04432b' },
-  'River Rhinos': { main: '#5c2bb5', deep: '#3a1680' },
+  'Coastal Comets': { main: '#0a4bd1', tint: '#4a9eff' },
+  'Desert Dynamos': { main: '#b03c0c', tint: '#cc4818' },
+  'Highland Hawks': { main: '#0a6b5e', tint: '#12a594' },
+  'River Rhinos': { main: '#756600', tint: '#b09b00' },
 };
-/** An outfield, for pages that belong to no team. */
-const NEUTRAL: Colours = { main: '#0f5c3a', deep: '#083c25' };
 
 /** Close to what real teams wear, and dark enough for white text. */
 export const KITS: Record<string, string> = {
@@ -69,13 +67,14 @@ export const KITS: Record<string, string> = {
 /** For the hundreds of other teams, always the same one for each. */
 const SPARE = ['#1748b0', '#8f1d3f', '#0b6a5d', '#5a2a9c', '#96400a', '#2d6b1f', '#7a2468', '#1f4f7a', '#6b4a12'];
 
-const darker = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.62).toString(16).padStart(2, '0')).join('')}`;
+/** Halfway to white, so that a navy or black kit still shows. */
+const lighter = (hex: string) => `#${[1, 3, 5].map((i) => Math.round((parseInt(hex.slice(i, i + 2), 16) + 255) / 2).toString(16).padStart(2, '0')).join('')}`;
 
 export function coloursOf(team: string): Colours {
   const known = COLOURS[team];
   if (known) return known;
   const main = KITS[team] ?? SPARE[[...team].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 0) % SPARE.length]!;
-  return { main, deep: darker(main) };
+  return { main, tint: lighter(main) };
 }
 
 const CODES: Record<string, string> = { 'Sunrisers Hyderabad': 'SRH', 'Punjab Kings': 'PBKS', 'MI Cape Town': 'MICT', 'MI New York': 'MINY', 'MI Emirates': 'MIE', 'MI London': 'MIL', 'United Arab Emirates': 'UAE', 'United States of America': 'USA', 'Papua New Guinea': 'PNG' };
@@ -84,37 +83,4 @@ const CODES: Record<string, string> = { 'Sunrisers Hyderabad': 'SRH', 'Punjab Ki
 export function codeOfTeam(team: string): string {
   const words = team.split(/[\s-]+/).filter((word) => /^[A-Z]/.test(word));
   return CODES[team] ?? (words.length > 1 ? words.map((word) => word[0]).join('').slice(0, 4) : team.slice(0, 3).toUpperCase());
-}
-
-const LEAGUES: Record<string, Colours> = {
-  bbl: { main: '#00704c', deep: '#004a32' },
-  sa20: { main: '#1748b0', deep: '#0d2f78' },
-  wpl: { main: '#6d2391', deep: '#471360' },
-  ipl: { main: '#1f3a93', deep: '#122461' },
-  ilt20: { main: '#8f4300', deep: '#602d00' },
-  wbbl: { main: '#a8125f', deep: '#740a40' },
-  psl: { main: '#1d6b34', deep: '#114521' },
-  cpl: { main: '#5a2a9c', deep: '#3a1968' },
-  bpl: { main: '#0b6a5d', deep: '#06453c' },
-  lpl: { main: '#1c4a8f', deep: '#102f5e' },
-  mlc: { main: '#9c1f33', deep: '#681220' },
-  hundred: { main: '#106b3c', deep: '#094526' },
-  'hundred-women': { main: '#a01a6b', deep: '#6b0f47' },
-};
-
-/** For everything played between countries. */
-const INTERNATIONAL: Colours = { main: '#123f8c', deep: '#0a285c' };
-const FORMATS = ['Test', 'ODI', 'T20I'];
-
-export const leagueColours = (id: string | undefined, format?: string) =>
-  (id && LEAGUES[id]) || (format && FORMATS.includes(format) ? INTERNATIONAL : NEUTRAL);
-
-/** Dresses the whole page in a team's or a league's colours. */
-export function usePageColours({ main, deep }: Colours = NEUTRAL) {
-  useEffect(() => {
-    const { style } = document.documentElement;
-    style.setProperty('--team', main);
-    style.setProperty('--team-deep', deep);
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', main);
-  }, [main, deep]);
 }

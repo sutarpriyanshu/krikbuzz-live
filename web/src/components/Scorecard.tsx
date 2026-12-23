@@ -21,7 +21,7 @@ function InningsCard({ inn }: { inn: Innings }) {
     <section aria-label={`${inn.battingTeam} innings`} className="pb-4">
       <h3 className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
         <span className="title">{inn.battingTeam}</span>
-        <span className="shrink-0 font-display text-3xl tabular-nums">
+        <span className="shrink-0 font-display text-2xl tabular-nums">
           {inn.runs}/{inn.wickets} <span className="text-lg text-muted">({formatOvers(inn.balls)})</span>
         </span>
       </h3>

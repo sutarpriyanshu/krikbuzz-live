@@ -41,7 +41,7 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <h2 className="font-display text-3xl">{isSignup ? 'Create your account' : 'Log in'}</h2>
+      <h2 className="font-display text-2xl">{isSignup ? 'Create your account' : 'Log in'}</h2>
       {isSignup && <Field label="Name" name="name" autoComplete="name" maxLength={60} />}
       <Field label="Email" name="email" type="email" autoComplete="email" />
       <Field

@@ -1,7 +1,6 @@
 import type { LeagueSummary, SearchResults, Section, SeriesSummary } from '@leagues/types';
 import { useEffect, useState, type ReactNode } from 'react';
 import { leagueLink, playerLink, seriesLink, teamLink } from '../app/route';
-import { usePageColours } from '../app/teams';
 import { Crest } from '../components/Crest';
 import { plural } from '../feed/describe';
 import { fixtureDay, matchCount, timeOf } from './format';
@@ -17,7 +16,6 @@ const TYPING_PAUSE_MS = 250;
 let lastSearch = '';
 
 export function LeaguesPage() {
-  usePageColours();
   const [text, setText] = useState(lastSearch);
   const [query, setQuery] = useState(lastSearch);
   useEffect(() => {
@@ -42,7 +40,7 @@ export function LeaguesPage() {
             autoComplete="off"
             enterKeyHint="search"
             placeholder="Try Kohli, or India v Australia"
-            className="mt-2 block min-h-14 w-full rounded-lg bg-white px-4 text-lg text-[#141518] placeholder:text-[#55585f]"
+            className="field mt-2 block min-h-14 w-full bg-surface px-4 text-lg"
           />
         </form>
       </PageHead>
@@ -116,10 +114,10 @@ function LeagueRow({ league: { id, name, section, season, phase, next, matches }
   const isOngoing = phase === 'ongoing' && section !== 'formats';
   return (
     <li>
-      <a href={leagueLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-page">
+      <a href={leagueLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
         <span className="flex flex-wrap items-center gap-x-2">
-          <span className="font-display text-2xl leading-tight">{name}</span>
-          {isOngoing && <span className="rounded bg-six px-1.5 py-0.5 text-sm font-semibold text-on-six">Ongoing</span>}
+          <span className="font-display text-xl leading-tight">{name}</span>
+          {isOngoing && <span className="rounded border border-accent px-1.5 text-sm font-semibold text-danger">Ongoing</span>}
         </span>
         {next && (
           <span className="block text-sm">
@@ -172,7 +170,7 @@ function Results({ query }: { query: string }) {
               <SearchRow key={league.id} href={leagueLink(league.id)} title={league.name} note="All seasons" />
             ))}
             {teams.map((team) => (
-              <SearchRow key={`${team.name} ${team.isWomens}`} href={teamLink(team.name, { women: team.isWomens })} title={team.name} picture={<Crest team={team.name} className="h-11 w-10" />} note={team.contests} />
+              <SearchRow key={`${team.name} ${team.isWomens}`} href={teamLink(team.name, { women: team.isWomens })} title={team.name} picture={<Crest team={team.name} className="size-10" />} note={team.contests} />
             ))}
           </ul>
         </Panel>
@@ -202,7 +200,7 @@ function Results({ query }: { query: string }) {
 function SearchRow({ href, title, note, picture }: { href: string; title: string; note: string; picture?: ReactNode }) {
   return (
     <li>
-      <a href={href} className="flex items-center gap-3 px-4 py-3 -outline-offset-3! hover:bg-page">
+      <a href={href} className="flex items-center gap-3 px-4 py-3 -outline-offset-3! hover:bg-raised">
         {picture}
         <span className="min-w-0">
           <span className="block font-semibold">{title}</span>

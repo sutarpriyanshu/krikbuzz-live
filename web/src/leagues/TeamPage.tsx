@@ -1,8 +1,7 @@
 import type { Feat, Outcome, Team, TeamTotal } from '@leagues/types';
 import { matchLink, playerLink, queryOf, teamLink, teamsLink, type TeamOptions } from '../app/route';
-import { coloursOf, usePageColours } from '../app/teams';
 import { Crest } from '../components/Crest';
-import { Figure } from '../components/Hero';
+import { Figure } from '../components/Figure';
 import { Tabs } from '../components/Tabs';
 import { dateOf } from './format';
 import { LeaderBoards } from './LeaderBoards';
@@ -11,11 +10,11 @@ import { RECORD_COLUMNS, recordCells, shareWon, TeamName } from './TeamParts';
 import { useLoad } from './useLoad';
 
 const OUTCOMES: Record<Outcome, { letter: string; word: string; look: string }> = {
-  won: { letter: 'W', word: 'Won', look: 'bg-white text-team-deep' },
-  lost: { letter: 'L', word: 'Lost', look: 'bg-wicket text-white ring-2 ring-white' },
-  tied: { letter: 'T', word: 'Tied', look: 'border-2 border-line' },
-  drawn: { letter: 'D', word: 'Drawn', look: 'border-2 border-line' },
-  noResult: { letter: 'N', word: 'No result', look: 'border-2 border-dashed border-line' },
+  won: { letter: 'W', word: 'Won', look: 'bg-ink text-page' },
+  lost: { letter: 'L', word: 'Lost', look: 'bg-accent text-on-accent' },
+  tied: { letter: 'T', word: 'Tied', look: 'bg-raised' },
+  drawn: { letter: 'D', word: 'Drawn', look: 'bg-raised' },
+  noResult: { letter: 'N', word: 'No result', look: 'border border-dashed border-muted' },
 };
 const FORM = 10;
 
@@ -24,7 +23,6 @@ const openTabs = new Map<string, string>();
 
 /** A national or a league team: its record, its opponents, its players and its matches. */
 export function TeamPage({ id, women, contest, year }: { id: string } & TeamOptions) {
-  usePageColours(coloursOf(id));
   const loaded = useLoad<{ team: Team }>(`/api/teams/${encodeURIComponent(id)}${queryOf({ women: women ? '1' : '', contest, year })}`);
   const team = (loaded.data ?? (loaded.error ? null : loaded.previous))?.team;
   if (!team) return <Waiting of="The team" loaded={loaded} />;
@@ -59,7 +57,7 @@ export function TeamPage({ id, women, contest, year }: { id: string } & TeamOpti
         title={name}
         aside={
           <div className="hidden sm:block">
-            <Crest team={name} className="h-36 w-33 md:h-52 md:w-48" />
+            <Crest team={name} className="size-32 md:size-40" />
           </div>
         }
       >
@@ -70,7 +68,7 @@ export function TeamPage({ id, women, contest, year }: { id: string } & TeamOpti
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 flex flex-wrap gap-2">
             {rankings.map(({ rank, format }) => (
-              <li key={format} className="rounded-md bg-six px-2.5 py-1 font-score text-lg font-semibold text-on-six">
+              <li key={format} className="rounded-md border border-accent px-2.5 py-1 text-sm font-semibold text-danger">
                 No. {rank} in {format}s
               </li>
             ))}
@@ -90,18 +88,18 @@ export function TeamPage({ id, women, contest, year }: { id: string } & TeamOpti
           {team.years.length > 1 && <Choice label="Year" value={team.year} options={team.years} all={['', 'All']} onChoose={(value) => open({ year: value })} />}
         </div>
         {record.matches > 0 && (
-          <div className="mt-4 max-w-2xl rounded-xl bg-team-deep p-4">
+          <div className="mt-4 max-w-2xl rounded-xl border border-line bg-surface p-4">
             <dl className="grid grid-cols-4 gap-4">
-              <Figure name="Matches" isSmall>
+              <Figure name="Matches">
                 {record.matches}
               </Figure>
-              <Figure name="Won" isSmall>
+              <Figure name="Won">
                 {record.won}
               </Figure>
-              <Figure name="Lost" isSmall>
+              <Figure name="Lost">
                 {record.lost}
               </Figure>
-              <Figure name="Won %" isSmall>
+              <Figure name="Won %">
                 {shareWon(record)}
               </Figure>
             </dl>
@@ -136,7 +134,7 @@ function Form({ results }: { results: Team['results'] }) {
               <a
                 href={matchLink(id)}
                 aria-label={`${word}, ${teams.map(({ team }) => team).join(' v ')}, ${dateOf(playedOn)}`}
-                className={`m-0.5 grid size-9 place-items-center rounded-full font-score text-xl font-semibold ${look}`}
+                className={`grid size-8 place-items-center rounded-md font-bold ${look}`}
               >
                 {letter}
               </a>
@@ -162,8 +160,8 @@ function Record({ team: { byContest, titles, contest, isNational } }: { team: Te
           <h3 className="title">Finals won</h3>
           <ul className="mt-3 flex flex-wrap gap-3">
             {titles.map(({ id, name, years }) => (
-              <li key={id} className="flex items-center gap-3 rounded-xl bg-page px-4 py-3">
-                <span className="font-display text-4xl leading-none">{years.length}</span>
+              <li key={id} className="flex items-center gap-3 rounded-lg bg-raised px-4 py-3">
+                <span className="font-display text-3xl leading-none">{years.length}</span>
                 <span>
                   <span className="block font-semibold">{name}</span>
                   <span className="block text-sm text-muted">{years.join(', ')}</span>
@@ -230,7 +228,7 @@ function Feats({ title, feats }: { title: string; feats: Feat[] }) {
                 v <TextLink href={matchLink(matchId)}>{`${opponent}, ${dateOf(playedOn)}`}</TextLink>
               </span>
             </span>
-            <span className="shrink-0 font-display text-2xl tabular-nums">{figures}</span>
+            <span className="shrink-0 font-display text-xl tabular-nums">{figures}</span>
           </li>
         ))}
       </ol>

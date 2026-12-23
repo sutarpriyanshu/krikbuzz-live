@@ -1,7 +1,6 @@
 import type { Fixture, Format, ResultSummary, SeriesSummary } from '@leagues/types';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { leagueLink, matchLink } from '../app/route';
-import { Hero } from '../components/Hero';
 import { plural } from '../feed/describe';
 import { dateOf, fixtureDay, fixtureTime, timeOf } from './format';
 import type { Loaded } from './useLoad';
@@ -15,24 +14,24 @@ export function PageHead({ back, title, aside, children }: { back?: { href: stri
     heading.current?.focus({ preventScroll: true });
   }, [title]);
   return (
-    <Hero lightsAt={aside ? 70 : 240}>
-      <div className="mx-auto max-w-7xl px-4 pt-3 pb-7 md:px-8 md:pt-6 md:pb-10">
+    <div className="border-b border-line">
+      <div className="mx-auto max-w-7xl px-4 pt-3 pb-5 md:px-8 md:pt-5 md:pb-8">
         {back && (
-          <a href={back.href} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+          <a href={back.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink">
             {back.label}
           </a>
         )}
         <div className={aside ? 'flex flex-col gap-5 pt-2 sm:flex-row md:gap-10' : ''}>
           {aside}
           <div className="min-w-0 flex-1">
-            <h2 ref={heading} tabIndex={-1} className="font-display text-4xl leading-tight text-balance outline-none! md:text-6xl md:leading-tight">
+            <h2 ref={heading} tabIndex={-1} className="font-display text-3xl leading-tight text-balance outline-none! md:text-5xl md:leading-tight">
               {title}
             </h2>
             {children}
           </div>
         </div>
       </div>
-    </Hero>
+    </div>
   );
 }
 
@@ -84,7 +83,7 @@ export function Waiting({ of, loaded }: { of: string; loaded: Loaded<unknown> })
   return (
     <div role="status">
       <span className="sr-only">Loading</span>
-      <div className="h-44 animate-pulse bg-team" />
+      <div className="h-40 animate-pulse bg-surface" />
       <div className="mx-auto max-w-7xl space-y-3 px-3 py-6 md:px-8">
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="h-16 animate-pulse rounded-lg bg-surface" />
@@ -103,20 +102,20 @@ export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: s
     <>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
-          <span className="rounded bg-white px-1.5 text-wicket">On now</span>
+          <span className="rounded bg-on-accent px-1.5 text-accent">On now</span>
           {[contest, fixture.teams && fixture.stage, fixture.venue].filter(Boolean).join(', ')}
         </span>
-        <span className="mt-1 block font-display text-2xl leading-tight md:text-3xl md:leading-tight">{sidesOf(fixture)}</span>
+        <span className="mt-1 block font-display text-xl leading-tight md:text-2xl md:leading-tight">{sidesOf(fixture)}</span>
         <span className="mt-1 block text-sm">{fixture.day && `Day ${fixture.day}. `}Started {timeOf(fixture.startsAt)}, by the schedule</span>
       </span>
       {watch && (
-        <span className="flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-white px-5 font-semibold text-[#141518]">
+        <span className="flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-on-accent px-5 font-semibold text-ink">
           Watch live on {watch.name}
         </span>
       )}
     </>
   );
-  const look = 'flex flex-col gap-4 rounded-2xl bg-wicket p-4 text-white md:flex-row md:items-center md:p-6';
+  const look = 'flex flex-col gap-4 rounded-xl bg-accent p-4 text-on-accent md:flex-row md:items-center md:p-6';
   if (!watch) return <div className={look}>{content}</div>;
   return (
     <a href={watch.url} target="_blank" rel="noreferrer" className={`${look} hover:brightness-110`}>
@@ -131,7 +130,7 @@ export function FixtureRow({ fixture, withContest }: { fixture: Fixture; withCon
   const { teams, stage, venue, phase, day, series } = fixture;
   return (
     <li className="flex gap-4 px-4 py-3">
-      <p className="w-20 shrink-0 font-score text-lg leading-snug font-semibold">
+      <p className="w-20 shrink-0 text-base leading-snug font-semibold">
         {fixtureDay(fixture)}
         <span className="block text-base leading-tight font-medium text-muted">{fixtureTime(fixture)}</span>
       </p>
@@ -162,12 +161,12 @@ export function ResultRow({ match, withContest }: { match: ResultSummary; withCo
   const { playedOn, contest, season, format, stage, venue, teams, result } = match;
   return (
     <li>
-      <a href={matchLink(match.id)} className="block px-4 py-3 -outline-offset-3! hover:bg-page">
+      <a href={matchLink(match.id)} className="block px-4 py-3 -outline-offset-3! hover:bg-raised">
         <span className="block text-sm text-muted">
           {[isInternational(format) && format, dateOf(playedOn), withContest && `${contest} ${season}`, stage, venue].filter(Boolean).join(', ')}
         </span>
         {teams.map(({ team, score }) => (
-          <span key={team} className="flex justify-between gap-3 font-score text-xl leading-snug font-semibold">
+          <span key={team} className="flex justify-between gap-3 text-lg leading-snug font-semibold">
             <span className="min-w-0 truncate">{team}</span>
             <span className="shrink-0 tabular-nums">{score ?? ''}</span>
           </span>
@@ -185,7 +184,7 @@ export function Choice({ label, value, options, all, onChoose }: { label: string
       <select
         value={value}
         onChange={(event) => onChoose(event.target.value)}
-        className="mt-1 block min-h-11 max-w-44 rounded-lg md:max-w-full bg-white px-3 text-base font-semibold text-[#141518]"
+        className="mt-1 block min-h-11 max-w-44 rounded-lg border border-line bg-surface px-3 text-base font-semibold md:max-w-full"
       >
         {all && <option value={all[0]}>{all[1]}</option>}
         {options.map((option) => (
@@ -204,8 +203,8 @@ export function SeriesRow({ series }: { series: SeriesSummary }) {
   const { name, season, formats, live, next, last, matches } = series;
   return (
     <li>
-      <a href={leagueLink('series', { series: name, season })} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-page">
-        {live.length > 0 && <span className="mr-2 rounded bg-wicket px-1.5 text-sm font-semibold text-white">On now</span>}
+      <a href={leagueLink('series', { series: name, season })} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
+        {live.length > 0 && <span className="mr-2 rounded bg-accent px-1.5 text-sm font-semibold text-on-accent">On now</span>}
         <span className="font-semibold">
           {name} {season}
         </span>
@@ -250,7 +249,7 @@ export function WideTable({ label, columns, groups }: { label: string; columns: 
           <tbody key={title ?? i} className="divide-y divide-line border-b border-line">
             {title && (
               <tr>
-                <th scope="rowgroup" colSpan={columns.length} className="pt-4 pb-1 pl-4 text-left font-score text-lg font-semibold">
+                <th scope="rowgroup" colSpan={columns.length} className="pt-4 pb-1 pl-4 text-left text-base font-semibold">
                   {title}
                 </th>
               </tr>

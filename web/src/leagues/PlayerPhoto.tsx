@@ -32,7 +32,7 @@ function Picture({ name, src, className, initialsSize = 'text-lg', ratio }: Prop
   }, [failures, waiting]);
 
   return (
-    <span aria-hidden="true" style={{ aspectRatio: ratio }} className={`mown flex shrink-0 items-center justify-center overflow-hidden ${className}`}>
+    <span aria-hidden="true" style={{ aspectRatio: ratio }} className={`bg-raised flex shrink-0 items-center justify-center overflow-hidden ${className}`}>
       {src && !waiting ? (
         <img
           src={src}
@@ -43,7 +43,7 @@ function Picture({ name, src, className, initialsSize = 'text-lg', ratio }: Prop
           className="size-full object-cover object-[50%_15%]"
         />
       ) : (
-        <span className={`font-display text-white ${initialsSize}`}>{initialsOf(name)}</span>
+        <span className={`font-display text-muted ${initialsSize}`}>{initialsOf(name)}</span>
       )}
     </span>
   );

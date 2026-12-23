@@ -84,15 +84,15 @@ function Table({ matchId, loop, pushed, userId, scope }: Props & { scope: Scope 
       {entries.map((entry) => (
         <li
           key={entry.userId}
-          className={`flex items-center gap-3 px-4 py-3 ${entry.userId === userId ? 'on-team bg-team font-semibold text-ink' : ''}`}
+          className={`flex items-center gap-3 px-4 py-3 ${entry.userId === userId ? 'bg-raised font-semibold text-ink' : ''}`}
         >
-          <span className={`w-10 shrink-0 text-center font-display tabular-nums ${entry.rank <= 3 ? 'text-4xl' : 'text-xl text-muted'}`}>{entry.rank}</span>
+          <span className={`w-10 shrink-0 text-center font-display tabular-nums ${entry.rank <= 3 ? 'text-3xl' : 'text-xl text-muted'}`}>{entry.rank}</span>
           <span className="min-w-0 flex-1 truncate">
             {entry.name}
             {entry.userId === userId && ' (you)'}
             <span className="block text-sm font-normal text-muted">{entry.exact} exactly right</span>
           </span>
-          <span className="shrink-0 font-score text-xl font-semibold tabular-nums">{plural(entry.points, 'point')}</span>
+          <span className="shrink-0 text-lg font-semibold tabular-nums">{plural(entry.points, 'point')}</span>
         </li>
       ))}
     </ol>

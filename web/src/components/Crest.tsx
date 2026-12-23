@@ -10,16 +10,14 @@ const EMBLEMS: Record<string, string> = {
 
 /** A team's badge, with an emblem for the teams of the live match and letters for real ones. The name always stands beside it. */
 export function Crest({ team, className = 'size-9' }: { team: string; className?: string }) {
-  const { main, deep } = coloursOf(team);
   const code = codeOfTeam(team);
   return (
-    <svg viewBox="0 0 48 52" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <path d="M3 3h42v26q0 14-21 21Q3 43 3 29Z" fill={main} stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M24 4.500h19.500V29q0 13-19.500 19.500Z" fill={deep} opacity=".55" />
+    <svg viewBox="0 0 48 48" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <rect x=".5" y=".5" width="47" height="47" rx="11" fill={coloursOf(team).main} stroke="#fff" strokeOpacity=".22" />
       {EMBLEMS[team] ? (
         <path d={EMBLEMS[team]} fill="#fff" />
       ) : (
-        <text x="24" y="31" textAnchor="middle" fill="#fff" className={`font-score font-bold ${code.length > 3 ? 'text-[16px]' : 'text-[20px]'}`}>
+        <text x="24" y={code.length > 3 ? 29 : 30} textAnchor="middle" fill="#fff" className={`font-bold [font-stretch:85%] ${code.length > 3 ? 'text-[14px]' : 'text-[17px]'}`}>
           {code}
         </text>
       )}

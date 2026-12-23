@@ -1,12 +1,10 @@
 import type { SeriesList } from '@leagues/types';
 import { queryOf, seriesLink } from '../app/route';
-import { usePageColours } from '../app/teams';
 import { Choice, PageBody, PageHead, Panel, SeriesRow, Waiting } from './parts';
 import { useLoad } from './useLoad';
 
 /** Every international series, by team and year. */
 export function SeriesPage({ team, year, women }: { team: string | null; year: string | null; women: boolean }) {
-  usePageColours();
   const loaded = useLoad<SeriesList>(`/api/series${queryOf({ team, year, women: women ? '1' : '' })}`);
   const list = loaded.data ?? (loaded.error ? null : loaded.previous);
   if (!list) return <Waiting of="The list of series" loaded={loaded} />;

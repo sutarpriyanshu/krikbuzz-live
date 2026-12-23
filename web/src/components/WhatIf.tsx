@@ -30,7 +30,7 @@ export function WhatIfButton({ ball, onClick, isQuiet = false }: { ball: Ball; o
       onClick={() => onClick(ball)}
       aria-label={`What if ball ${ball.over}.${ball.ball}, ${outcomeOf(ball)}, had gone differently?`}
       className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${
-        isQuiet ? '-mr-2 min-w-11 opacity-75 hover:opacity-100' : 'border-2 border-current px-3'
+        isQuiet ? '-mr-2 min-w-11 opacity-75 hover:opacity-100' : 'border border-line px-3 hover:border-muted'
       }`}
     >
       <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -53,7 +53,7 @@ export function WhatIfDialog({ matchId, moment, onClose }: { matchId: string; mo
   const actual = versionOf(before, ball);
   const instead = versionOf(before, other);
   const difference = instead.chance - actual.chance;
-  const { main } = coloursOf(inn.battingTeam);
+  const { tint } = coloursOf(inn.battingTeam);
 
   return (
     <dialog
@@ -63,9 +63,9 @@ export function WhatIfDialog({ matchId, moment, onClose }: { matchId: string; mo
       onClick={({ target }) => target === dialog.current && dialog.current.close()}
       className="mt-auto max-h-[94dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface text-ink backdrop:bg-black/70 md:m-auto md:w-[34rem] md:rounded-2xl"
     >
-      <div className="on-team p-5 text-ink" style={{ background: main }}>
+      <div className="border-b border-line p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 id="what-if-heading" className="font-display text-4xl leading-tight">
+          <h2 id="what-if-heading" className="font-display text-3xl leading-tight">
             What if?
           </h2>
           <button onClick={() => dialog.current?.close()} className="-mt-1 -mr-2 min-h-11 rounded-lg px-3 font-semibold">
@@ -88,7 +88,7 @@ export function WhatIfDialog({ matchId, moment, onClose }: { matchId: string; mo
               aria-label={`${SHORT[option]}, ${NAMES[option]}`}
               aria-pressed={option === event}
               onClick={() => setEvent(option)}
-              className="min-h-14 rounded-lg border-2 border-line font-display text-2xl aria-pressed:border-six aria-pressed:bg-six aria-pressed:text-on-six"
+              className="min-h-14 rounded-lg border-2 border-line font-display text-xl aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             >
               {SHORT[option]}
             </button>
@@ -97,14 +97,14 @@ export function WhatIfDialog({ matchId, moment, onClose }: { matchId: string; mo
       </div>
 
       <div className="p-5">
-        <p aria-live="polite" className="font-display text-3xl leading-tight">
+        <p aria-live="polite" className="font-display text-2xl leading-tight">
           {difference === 0
             ? 'It would hardly have mattered'
             : `${inn.battingTeam} ${difference > 0 ? 'gain' : 'lose'} ${Math.abs(difference)} points of win chance`}
         </p>
         <dl className="mt-4 grid gap-4">
-          <Bar name="What happened" version={actual} colour="var(--muted)" />
-          <Bar name={`With ${NAMES[event]}`} version={instead} colour={main} />
+          <Bar name="What happened" version={actual} colour="var(--color-muted)" />
+          <Bar name={`With ${NAMES[event]}`} version={instead} colour={tint} />
         </dl>
         <Explanation key={event} matchId={matchId} seq={ball.seq} event={event} />
         <Ending key={`${event}-ending`} before={before} ball={other} />
@@ -139,7 +139,7 @@ function Bar({ name, version: { chance, score, projected }, colour }: { name: st
         <span className="h-9 flex-1 overflow-hidden rounded-md bg-page">
           <span className="block h-full origin-left rounded-md transition-transform duration-500 ease-out" style={{ background: colour, transform: `scaleX(${chance / 100})` }} />
         </span>
-        <span className="w-16 text-right font-display text-3xl tabular-nums">{chance}%</span>
+        <span className="w-16 text-right font-display text-2xl tabular-nums">{chance}%</span>
       </dd>
     </div>
   );
@@ -179,12 +179,12 @@ function Ending({ before, ball }: { before: MatchState; ball: Delivery }) {
       <div aria-live="polite">
         {end && (
           <>
-            <p className="font-display text-2xl leading-tight">{end.result}</p>
+            <p className="font-display text-xl leading-tight">{end.result}</p>
             <ul className="mt-2 mb-4 space-y-1">
               {end.innings.map((inn) => (
                 <li key={inn.number} className="flex justify-between gap-3">
                   <span>{inn.battingTeam}</span>
-                  <span className="font-score text-xl font-semibold tabular-nums">
+                  <span className="text-lg font-semibold tabular-nums">
                     {inn.runs}/{inn.wickets} ({formatOvers(inn.balls)})
                   </span>
                 </li>

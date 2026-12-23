@@ -3,7 +3,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { plural } from '../feed/describe';
 import { MatchFeed } from '../feed/MatchFeed';
 import type { Ball, CatchUp, FeedSnapshot, LiveData } from '../feed/types';
-import { coloursOf, usePageColours } from '../app/teams';
 import { useChances } from '../feed/chances';
 import type { Account } from './Account';
 import { AdminPanel } from './AdminPanel';
@@ -19,6 +18,7 @@ import { Scorecard } from './Scorecard';
 import { Tabs } from './Tabs';
 import { momentOf, WhatIfDialog, type Moment } from './WhatIf';
 import { WinChance } from './WinChance';
+import { Analysis, RunsPerOver } from './Charts';
 
 export function MatchScreen({ matchId, account }: { matchId: string; account: Account }) {
   const [feed] = useState(() => new MatchFeed(matchId));
@@ -29,7 +29,6 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
     const inn = currentInnings(data.state);
     document.title = `${inn.runs}/${inn.wickets} (${formatOvers(inn.balls)}) ${inn.battingTeam} | Krikbuzz Live`;
   }, [data]);
-  usePageColours(data ? coloursOf(currentInnings(data.state).battingTeam) : undefined);
 
   if (status === 'error') {
     return (
@@ -67,33 +66,37 @@ function Live({ matchId, account, feed, data }: { matchId: string; account: Acco
             <AppExtras matchId={matchId} />
           </div>
         </div>
-        <div className="card min-w-0">
-          <Tabs
-            label="Match details"
-            tabs={[
-              { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} summary={summary} onWhatIf={showWhatIf} /> },
-              { name: 'Scorecard', content: <Scorecard state={data.state} /> },
-              {
-                name: 'Leaderboard',
-                content: <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />,
-              },
-              { name: 'Ask', content: <AskPanel {...asking} /> },
-              {
-                name: 'Chat',
-                content: (
-                  <ChatPanel
-                    matchId={matchId}
-                    messages={chat}
-                    addMessages={feed.addChat}
-                    loadMessages={feed.loadChat}
-                    connection={connection}
-                    account={account}
-                  />
-                ),
-              },
-              ...(account.user?.role === 'admin' ? [{ name: 'Admin', content: <AdminPanel matchId={matchId} /> }] : []),
-            ]}
-          />
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:gap-6">
+          <RunsPerOver data={data} />
+          <div className="card">
+            <Tabs
+              label="Match details"
+              tabs={[
+                { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} summary={summary} onWhatIf={showWhatIf} /> },
+                { name: 'Analysis', content: <Analysis data={data} /> },
+                { name: 'Scorecard', content: <Scorecard state={data.state} /> },
+                {
+                  name: 'Leaderboard',
+                  content: <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />,
+                },
+                { name: 'Ask', content: <AskPanel {...asking} /> },
+                {
+                  name: 'Chat',
+                  content: (
+                    <ChatPanel
+                      matchId={matchId}
+                      messages={chat}
+                      addMessages={feed.addChat}
+                      loadMessages={feed.loadChat}
+                      connection={connection}
+                      account={account}
+                    />
+                  ),
+                },
+                ...(account.user?.role === 'admin' ? [{ name: 'Admin', content: <AdminPanel matchId={matchId} /> }] : []),
+              ]}
+            />
+          </div>
         </div>
       </div>
       {moment && <WhatIfDialog key={moment.ball.seq} matchId={matchId} moment={moment} onClose={() => setMoment(null)} />}
@@ -149,7 +152,7 @@ function Skeleton() {
   return (
     <div role="status">
       <span className="sr-only">Loading the match</span>
-      <div className="h-96 animate-pulse bg-team" />
+      <div className="h-80 animate-pulse bg-surface" />
       <div className="mx-auto max-w-7xl space-y-3 px-4 py-6 md:px-8">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="h-12 animate-pulse rounded-lg bg-surface" />

@@ -1,9 +1,8 @@
 import type { CareerRow, Format, Photo, Player } from '@leagues/types';
 import { Fragment } from 'react';
 import { leagueLink, matchLink, teamLink } from '../app/route';
-import { coloursOf, usePageColours } from '../app/teams';
 import { Crest } from '../components/Crest';
-import { Figure } from '../components/Hero';
+import { Figure } from '../components/Figure';
 import { battingAverage, best, bowlingAverage, dateOf, economy, highest, lengthOf, oversOf, strikeRate } from './format';
 import { isInternational, MISSING_NOTE, PageBody, PageHead, Panel, TextLink, Waiting, WideTable } from './parts';
 import { PlayerPhoto } from './PlayerPhoto';
@@ -13,7 +12,6 @@ import { useLoad } from './useLoad';
 export function PlayerPage({ id }: { id: string }) {
   const loaded = useLoad<{ player: Player }>(`/api/players/${encodeURIComponent(id)}`);
   const latest = loaded.data?.player.teams[0];
-  usePageColours(latest ? coloursOf(latest) : undefined);
   if (!loaded.data) return <Waiting of="The player" loaded={loaded} />;
   const { name, teams, total, career, recent, photo, rankings, isWomens } = loaded.data.player;
   const bats = total.innings > 0;
@@ -24,7 +22,7 @@ export function PlayerPage({ id }: { id: string }) {
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 mb-3 flex flex-wrap gap-2">
             {rankings.map((ranking) => (
-              <li key={roleOf(ranking)} className="rounded-md bg-six px-2.5 py-1 font-score text-lg font-semibold text-on-six">
+              <li key={roleOf(ranking)} className="rounded-md border border-accent px-2.5 py-1 text-sm font-semibold text-danger">
                 No. {ranking.rank} {roleOf(ranking)}
               </li>
             ))}
@@ -41,26 +39,26 @@ export function PlayerPage({ id }: { id: string }) {
             </Fragment>
           ))}
         </p>
-        <dl className="mt-4 grid max-w-2xl grid-cols-3 gap-4 rounded-xl bg-team-deep p-4">
-          <Figure name="Matches" isSmall>
+        <dl className="mt-4 grid max-w-2xl grid-cols-3 gap-4 rounded-xl border border-line bg-surface p-4">
+          <Figure name="Matches">
               {total.matches}
             </Figure>
-          {bats && <Figure name="Runs" isSmall>
+          {bats && <Figure name="Runs">
               {total.runs}
             </Figure>}
-          {bats && <Figure name="Highest" isSmall>
+          {bats && <Figure name="Highest">
               {highest(total)}
             </Figure>}
-          {bats && <Figure name="Hundreds" isSmall>
+          {bats && <Figure name="Hundreds">
               {total.hundreds}
             </Figure>}
-          {bowls && <Figure name="Wickets" isSmall>
+          {bowls && <Figure name="Wickets">
               {total.wickets}
             </Figure>}
-          {bowls && <Figure name="Best bowling" isSmall>
+          {bowls && <Figure name="Best bowling">
               {best(total)}
             </Figure>}
-          {!bowls && <Figure name="Catches" isSmall>
+          {!bowls && <Figure name="Catches">
               {total.catches}
             </Figure>}
         </dl>
@@ -95,14 +93,14 @@ export function PlayerPage({ id }: { id: string }) {
           <ul className="divide-y divide-line">
             {recent.map((match) => (
               <li key={match.matchId}>
-                <a href={matchLink(match.matchId)} className="flex items-center justify-between gap-4 px-4 py-3 -outline-offset-3! hover:bg-page">
+                <a href={matchLink(match.matchId)} className="flex items-center justify-between gap-4 px-4 py-3 -outline-offset-3! hover:bg-raised">
                   <span className="min-w-0">
                     <span className="block font-semibold">v {match.opponent}</span>
                     <span className="block text-sm text-muted">
                       {[isInternational(match.format) && match.format, dateOf(match.playedOn), match.contest].filter(Boolean).join(', ')}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right font-score text-lg leading-snug font-semibold tabular-nums">
+                  <span className="shrink-0 text-right text-base leading-snug font-semibold tabular-nums">
                     {match.batting.length > 0 && (
                       <span className="block">{match.batting.map(({ runs, balls, isOut }) => `${runs}${isOut ? '' : '*'} (${balls})`).join(' & ')}</span>
                     )}
@@ -126,11 +124,11 @@ function PlayerCard({ name, team, photo }: { name: string; team: string; photo: 
   const isWide = photo !== null && photo.ratio > 1;
   return (
     <figure className={`mx-auto shrink-0 sm:mx-0 ${isWide ? 'w-64 md:w-80' : 'w-44 md:w-60'}`}>
-      <div className="overflow-hidden rounded-2xl border-3 border-white bg-team-deep">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
         <PlayerPhoto name={name} src={photo?.url ?? null} ratio={isWide ? photo.ratio : 4 / 5} className="w-full" initialsSize="text-8xl" />
-        <span className="flex items-center gap-2 border-t-3 border-white p-2.5">
-          <Crest team={team} className="h-8 w-7" />
-          <span className="min-w-0 truncate font-score text-xl leading-tight font-semibold">{team}</span>
+        <span className="flex items-center gap-2.5 p-2.5">
+          <Crest team={team} className="size-7" />
+          <span className="min-w-0 truncate text-lg leading-tight font-semibold">{team}</span>
         </span>
       </div>
       {photo && (

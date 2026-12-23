@@ -38,7 +38,7 @@ export function PredictionCard({ matchId, loop, state, account, isOffline }: Pro
               aria-pressed={chosen === bucket}
               disabled={Boolean(chosen) || sending !== null || isOffline}
               onClick={() => predict(over, bucket)}
-              className="min-h-16 rounded-lg bg-page font-display text-2xl tabular-nums enabled:hover:bg-team enabled:hover:text-white disabled:text-muted aria-pressed:bg-team aria-pressed:text-white!"
+              className="min-h-14 rounded-lg bg-raised font-display text-xl tabular-nums enabled:hover:brightness-125 disabled:text-muted aria-pressed:bg-accent aria-pressed:text-on-accent!"
             >
               {bucket}
               <span className="sr-only"> runs</span>

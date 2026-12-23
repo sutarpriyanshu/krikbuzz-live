@@ -1,49 +1,45 @@
-import { readRoute, useHash, useScrollMemory } from './app/route';
+import { readRoute, useHash, useScrollMemory, type Route } from './app/route';
 import { AccountMenu, useAccount } from './components/Account';
-import { BallMark } from './components/Hero';
+import { Logo } from './components/Logo';
 import { MatchScreen } from './components/MatchScreen';
 import { Leagues } from './leagues/Leagues';
+
+const SECTIONS: { name: string; href: string; pages: Route['page'][] }[] = [
+  { name: 'Live match', href: '#/', pages: ['live'] },
+  { name: 'All cricket', href: '#/leagues', pages: ['leagues', 'league', 'series', 'match', 'player'] },
+  { name: 'Teams', href: '#/teams', pages: ['teams', 'team'] },
+  { name: 'Rankings', href: '#/rankings', pages: ['rankings'] },
+];
 
 export function App() {
   const account = useAccount();
   const hash = useHash();
   const route = readRoute(hash);
   useScrollMemory(hash);
-  const isLive = route.page === 'live';
   return (
     <>
-      <header className="on-team bg-team text-ink">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 px-4 pt-3 md:gap-x-6 md:flex-nowrap md:px-8 md:pb-3">
-          <h1 className="flex shrink-0 items-center gap-2 font-display text-2xl uppercase md:text-3xl">
-            <BallMark />
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 px-4 pt-3 md:flex-nowrap md:gap-x-8 md:px-8 md:pt-0">
+          <h1 className="flex shrink-0 items-center gap-2.5 font-display text-lg md:text-xl">
+            <Logo />
             Krikbuzz Live
           </h1>
-          <nav aria-label="Main" className="order-last flex w-full gap-6 md:order-none md:w-auto md:flex-1">
-            <NavLink href="#/" isHere={isLive}>
-              Live match
-            </NavLink>
-            <NavLink href="#/leagues" isHere={!isLive}>
-              All cricket
-            </NavLink>
+          <nav aria-label="Main" className="order-last flex w-full justify-between gap-3 pt-1 md:order-none md:w-auto md:flex-1 md:justify-start md:gap-7 md:pt-0">
+            {SECTIONS.map(({ name, href, pages }) => (
+              <a
+                key={name}
+                href={href}
+                aria-current={pages.includes(route.page) ? 'page' : undefined}
+                className="flex min-h-11 items-center border-b-3 border-transparent text-[0.9375rem] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-accent aria-[current]:text-ink md:min-h-16"
+              >
+                {name}
+              </a>
+            ))}
           </nav>
           <AccountMenu {...account} />
         </div>
       </header>
-      <main>
-        {isLive ? <MatchScreen matchId="demo" account={account} /> : <Leagues route={route} />}
-      </main>
+      <main>{route.page === 'live' ? <MatchScreen matchId="demo" account={account} /> : <Leagues route={route} />}</main>
     </>
-  );
-}
-
-function NavLink({ href, isHere, children }: { href: string; isHere: boolean; children: string }) {
-  return (
-    <a
-      href={href}
-      aria-current={isHere ? 'page' : undefined}
-      className="flex min-h-11 items-center border-b-4 border-transparent font-score text-xl font-semibold aria-[current]:border-ink"
-    >
-      {children}
-    </a>
   );
 }

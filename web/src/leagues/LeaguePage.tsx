@@ -1,7 +1,6 @@
 import { ALL_SEASONS, type Fixture, type LeagueDetail } from '@leagues/types';
 import type { ReactNode } from 'react';
 import { leagueLink, queryOf, type LeagueOptions } from '../app/route';
-import { coloursOf, leagueColours, usePageColours } from '../app/teams';
 import { Tabs } from '../components/Tabs';
 import { Choice, FixtureRow, isInternational, LiveFixture, MISSING_NOTE, PageBody, PageHead, ResultRow, Waiting, WideTable } from './parts';
 import { LeaderBoards } from './LeaderBoards';
@@ -15,7 +14,6 @@ const openTabs = new Map<string, string>();
 export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOptions) {
   const loaded = useLoad<LeagueDetail>(`/api/leagues/${encodeURIComponent(id)}${queryOf({ series, season: wanted.season, team: wanted.team, format: wanted.format })}`);
   const detail = loaded.data ?? (loaded.error ? null : loaded.previous);
-  usePageColours(detail?.team ? coloursOf(detail.team) : leagueColours(id, detail?.formats[0]));
   if (!detail) return <Waiting of="The page" loaded={loaded} />;
   const { name, isSeries, seasons, season, team, format, fixtures, results, matches } = detail;
   const live = fixtures.filter(({ phase }) => phase === 'live');
