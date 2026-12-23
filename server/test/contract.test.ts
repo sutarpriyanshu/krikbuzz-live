@@ -210,16 +210,13 @@ describe('predictions', () => {
     expect((await call('GET', path, { token })).body.predictions).toMatchObject([body]);
 
     const { loop } = first.body.prediction;
-    const overBalls = async () =>
-      ((await call('GET', '/api/matches/demo/balls?since=0')).body.balls as BallMessage[]).filter((b) => b.loop === loop);
+    // A chase can be won before the over ends. The next match then starts, with a leaderboard of its own.
+    const isPast = (b: BallMessage) => b.loop > loop || (b.loop === loop && (b.innings > innings || (b.innings === innings && b.over > over)));
     let all: BallMessage[] = [];
     await expect
-      .poll(async () => (all = await overBalls()).some((b) => b.innings === innings && b.over > over) || all.some((b) => b.innings > innings), {
-        timeout: 90_000,
-        interval: 300,
-      })
+      .poll(async () => (all = (await call('GET', '/api/matches/demo/balls?since=0')).body.balls).some(isPast), { timeout: 90_000, interval: 300 })
       .toBe(true);
-    const runs = all.filter((b) => b.innings === innings && b.over === over).reduce((sum, b) => sum + b.runs, 0);
+    const runs = all.filter((b) => b.loop === loop && b.innings === innings && b.over === over).reduce((sum, b) => sum + b.runs, 0);
     const { body: board } = await call('GET', '/api/matches/demo/leaderboard?scope=match', { token });
     if (board.loop !== loop) return;
     expect(board.leaderboard).toContainEqual({
