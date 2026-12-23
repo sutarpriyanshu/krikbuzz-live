@@ -74,6 +74,7 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
 | `POST /api/matches/:id/ask` | Anyone, 20 a minute | Body `{ "question": "..." }`. `answer`, `answered` (false for a refusal), `basedOn` (the stored facts used) and `asOf` (the score at that moment) |
 | `POST /api/matches/:id/what-if` | Anyone, 20 a minute | Body `{ "seq": 812, "event": "six" }`: `dot`, `single`, `four`, `six` or `wicket`. `actual` and `instead`, each with the `score` and win `chance` after the ball, and an `explanation` |
+| `GET /api/real-matches` | Anyone | `matches` being played around the world with their scores, and `updatedAt`. Empty without a `CRICKET_API_KEY` |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
 | `GET /api/admin/test-accounts` | Admin | `count` of the accounts that live contract runs left behind |
 | `POST /api/admin/test-accounts/delete` | Admin | Deletes those accounts, with their predictions and messages. `deleted` is how many |
@@ -157,6 +158,12 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 The win chance is worked out, not guessed by an AI. `server/src/cricket/forecast.ts` starts from the last ball of a match and goes backwards, weighing every result a ball can have with the same odds the simulator bowls with. That gives the exact chance for any score, apart from one shortcut for free hits. A test checks it against hundreds of matches played out one ball at a time.
 
 Phones run the same code as the server, so changing a ball gives its numbers at once, even offline, and costs the server nothing. Only the explanation comes from the server. The AI gets the finished numbers as facts, and its words are replaced with a plain sentence if they hold any other number or player. Each answer is kept, so many fans asking about one wicket use the AI once. The fast models answer the first 150 a day, and the slower ones with the larger limit take over after that.
+
+## How real matches work
+
+The strip at the top shows matches being played around the world, from the free plan of [CricketData](https://cricketdata.org). It allows 100 requests a day, and its scores are a few minutes behind, so they never feed the demo match, its predictions or its realtime feed.
+
+The server asks only while a fan has the app open: every five minutes at first, then further apart, and never more than about 90 times a day. All servers share one stored copy, so the number of fans makes no difference. If the service fails, the last scores stay, with their time. Without a `CRICKET_API_KEY`, the strip is hidden.
 
 ## How the offline app works
 

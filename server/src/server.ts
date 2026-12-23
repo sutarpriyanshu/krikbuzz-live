@@ -18,6 +18,7 @@ import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
+import { RealScoresService } from './realScores/service.js';
 import { WhatIfService } from './whatIf/service.js';
 
 /** Starts one complete server: API, WebSocket hub and the ball simulator. */
@@ -56,6 +57,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const commentary = new CommentaryService(db, ai, spectators);
   const summaries = new SummaryService(db, ai, spectators);
   const ask = new AskService(matches, ai);
+  const realScores = new RealScoresService(db, config.CRICKET_API_KEY);
   const whatIf = new WhatIfService(matches, ai);
   // Done before the first ball, because it holds everything else up for a moment.
   prepareForecast();
@@ -75,6 +77,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     summaries,
     alerts,
     whatIf,
+    realScores,
     status: async () => ({
       instance: bus.instance,
       realtime: bus.mode,
@@ -83,6 +86,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       packetResends: await packetResends(),
       ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status(), whatIf: whatIf.counts },
       alerts: alerts.status(),
+      realScores: realScores.status(),
       time: await matches.clock(),
     }),
   });

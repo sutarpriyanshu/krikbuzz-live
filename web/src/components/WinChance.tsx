@@ -23,7 +23,7 @@ export function ChanceBar({ fixture, chance }: { fixture: Fixture; chance: numbe
       ].map(({ team, value, side }) => (
         <div
           key={team.name}
-          className={`flex min-w-24 shrink items-center gap-2 overflow-hidden px-3 whitespace-nowrap transition-[flex-grow] duration-700 ease-out md:px-8 ${side}`}
+          className={`flex min-w-28 shrink items-center gap-2 overflow-hidden px-3 whitespace-nowrap transition-[flex-grow] duration-700 ease-out md:px-8 ${side}`}
           style={{ background: coloursOf(team.name).main, flex: `${value} 1 0` }}
         >
           <span className="font-display text-2xl tabular-nums md:text-3xl">{chance === null ? '' : `${value}%`}</span>

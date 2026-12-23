@@ -17,6 +17,7 @@ import type { Db } from './db/client.js';
 import { ApiError } from './errors.js';
 import type { MatchService } from './match/service.js';
 import type { PredictionService } from './predictions/service.js';
+import type { RealScoresService } from './realScores/service.js';
 import { adminRoutes } from './routes/admin.js';
 import { alertRoutes } from './routes/alerts.js';
 import { askRoutes } from './routes/ask.js';
@@ -39,11 +40,12 @@ interface AppOptions {
   summaries: SummaryService;
   alerts: AlertService;
   whatIf: WhatIfService;
+  realScores: RealScoresService;
   /** Describes this server, for load tests and for showing two servers working together. */
   status: () => Promise<object>;
 }
 
-export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, whatIf, status }: AppOptions) {
+export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, whatIf, realScores, status }: AppOptions) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
@@ -98,6 +100,7 @@ export async function buildApp({ config, db, matches, predictions, chat, ask, su
   alertRoutes(app, { alerts });
   askRoutes(app, { ask, matches, summaries });
   whatIfRoutes(app, { whatIf });
+  app.get('/api/real-matches', async () => realScores.latest());
 
   const hasWeb = existsSync(WEB_ROOT);
   if (hasWeb) {

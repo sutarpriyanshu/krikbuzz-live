@@ -1,5 +1,6 @@
 import { AccountMenu, useAccount } from './components/Account';
 import { MatchScreen } from './components/MatchScreen';
+import { RealMatches } from './components/RealMatches';
 
 export function App() {
   const account = useAccount();
@@ -12,6 +13,7 @@ export function App() {
         </div>
       </header>
       <main>
+        <RealMatches />
         <MatchScreen matchId="demo" account={account} />
       </main>
     </>

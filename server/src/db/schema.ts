@@ -16,6 +16,7 @@ import {
 import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
+import type { RealMatch } from '../realScores/service.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
 
@@ -203,4 +204,17 @@ export const alertKeys = pgTable('alert_keys', {
   id: boolean('id').primaryKey().default(true),
   publicKey: text('public_key').notNull(),
   privateKey: text('private_key').notNull(),
+});
+
+/** Scores of real matches from the outside service. It holds one row, shared by all servers. */
+export const realScores = pgTable('real_scores', {
+  id: boolean('id').primaryKey().default(true),
+  matches: jsonb('matches').$type<RealMatch[]>().notNull().default([]),
+  /** When the scores last arrived. */
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
+  /** When a server last asked for them, whether or not that worked. */
+  askedAt: timestamp('asked_at', { withTimezone: true }).notNull().default(new Date(0)),
+  /** The day, in UTC, that `asked` counts for. */
+  day: text('day').notNull().default(''),
+  asked: integer('asked').notNull().default(0),
 });
