@@ -11,6 +11,8 @@ import { SummaryService } from './commentary/summary.js';
 import type { Config } from './config.js';
 import { prepareForecast } from './cricket/forecast.js';
 import { connect, runMigrations } from './db/client.js';
+import { startLeagueLoads } from './leagues/loader.js';
+import { LeagueService } from './leagues/service.js';
 import { startDemo } from './match/runner.js';
 import { MatchService } from './match/service.js';
 import { PredictionService } from './predictions/service.js';
@@ -18,7 +20,6 @@ import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
-import { RealScoresService } from './realScores/service.js';
 import { WhatIfService } from './whatIf/service.js';
 
 /** Starts one complete server: API, WebSocket hub and the ball simulator. */
@@ -57,7 +58,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const commentary = new CommentaryService(db, ai, spectators);
   const summaries = new SummaryService(db, ai, spectators);
   const ask = new AskService(matches, ai);
-  const realScores = new RealScoresService(db, config.CRICKET_API_KEY);
+  const leagues = new LeagueService(db);
   const whatIf = new WhatIfService(matches, ai);
   // Done before the first ball, because it holds everything else up for a moment.
   prepareForecast();
@@ -77,7 +78,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     summaries,
     alerts,
     whatIf,
-    realScores,
+    leagues,
     status: async () => ({
       instance: bus.instance,
       realtime: bus.mode,
@@ -86,7 +87,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       packetResends: await packetResends(),
       ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status(), whatIf: whatIf.counts },
       alerts: alerts.status(),
-      realScores: realScores.status(),
+      leagues: await leagues.status(),
       time: await matches.clock(),
     }),
   });
@@ -99,10 +100,12 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   chat.recheckRecent().catch((error) => app.log.error(error, 'Chat messages were not rechecked'));
   const demo = startDemo({ pool, service: matches, intervalMs: config.BALL_INTERVAL_MS, log: app.log });
 
+  const loads = startLeagueLoads({ pool, db, url: config.LEAGUE_DATA_URL, log: app.log });
+
   return {
     port: (app.server.address() as AddressInfo).port,
     async close() {
-      await demo.stop();
+      await Promise.all([demo.stop(), loads.stop()]);
       clearInterval(viewerReports);
       commentary.close();
       sockets.close();

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -16,7 +17,7 @@ import {
 import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
-import type { RealMatch } from '../realScores/service.js';
+import type { Card } from '../leagues/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
 
@@ -206,15 +207,64 @@ export const alertKeys = pgTable('alert_keys', {
   privateKey: text('private_key').notNull(),
 });
 
-/** Scores of real matches from the outside service. It holds one row, shared by all servers. */
-export const realScores = pgTable('real_scores', {
-  id: boolean('id').primaryKey().default(true),
-  matches: jsonb('matches').$type<RealMatch[]>().notNull().default([]),
-  /** When the scores last arrived. */
-  updatedAt: timestamp('updated_at', { withTimezone: true }),
-  /** When a server last asked for them, whether or not that worked. */
-  askedAt: timestamp('asked_at', { withTimezone: true }).notNull().default(new Date(0)),
-  /** The day, in UTC, that `asked` counts for. */
-  day: text('day').notNull().default(''),
-  asked: integer('asked').notNull().default(0),
+/** Finished matches of real leagues, read from Cricsheet. */
+export const leagueMatches = pgTable(
+  'league_matches',
+  {
+    /** Cricsheet's own number for the match. */
+    id: text('id').primaryKey(),
+    league: text('league').notNull(),
+    season: text('season').notNull(),
+    playedOn: date('played_on').notNull(),
+    stage: text('stage'),
+    teams: text('teams').array().notNull(),
+    venue: text('venue').notNull(),
+    result: text('result').notNull(),
+    card: jsonb('card').$type<Card>().notNull(),
+    /** Changes when Cricsheet corrects the match. */
+    checksum: bigint('checksum', { mode: 'number' }).notNull(),
+  },
+  (t) => [index().on(t.league, t.season, t.playedOn)],
+);
+
+/** What each player did in each match, for adding up. */
+export const leaguePerformances = pgTable(
+  'league_performances',
+  {
+    matchId: text('match_id')
+      .notNull()
+      .references(() => leagueMatches.id, { onDelete: 'cascade' }),
+    playerId: text('player_id').notNull(),
+    name: text('name').notNull(),
+    team: text('team').notNull(),
+    runs: smallint('runs'),
+    ballsFaced: smallint('balls_faced'),
+    fours: smallint('fours'),
+    sixes: smallint('sixes'),
+    isOut: boolean('is_out'),
+    ballsBowled: smallint('balls_bowled'),
+    conceded: smallint('conceded'),
+    wickets: smallint('wickets'),
+    catches: smallint('catches').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.playerId] }), index().on(t.playerId)],
+);
+
+/** Other ways to write a player's name, such as "Virat Kohli" for "V Kohli", for the search. */
+export const playerNames = pgTable(
+  'player_names',
+  {
+    playerId: text('player_id').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.name] })],
+);
+
+/** When each file was last read, so that an unchanged file isn't downloaded again. */
+export const leagueLoads = pgTable('league_loads', {
+  /** The league's id, or `names` for the list of names. */
+  league: text('league').primaryKey(),
+  etag: text('etag'),
+  lastModified: text('last_modified'),
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
 });

@@ -74,7 +74,11 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
 | `POST /api/matches/:id/ask` | Anyone, 20 a minute | Body `{ "question": "..." }`. `answer`, `answered` (false for a refusal), `basedOn` (the stored facts used) and `asOf` (the score at that moment) |
 | `POST /api/matches/:id/what-if` | Anyone, 20 a minute | Body `{ "seq": 812, "event": "six" }`: `dot`, `single`, `four`, `six` or `wicket`. `actual` and `instead`, each with the `score` and win `chance` after the ball, and an `explanation` |
-| `GET /api/real-matches` | Anyone | `matches` being played around the world with their scores, and `updatedAt`. Empty without a `CRICKET_API_KEY` |
+| `GET /api/leagues` | Anyone | `leagues`, the ongoing ones first, each with the matches that are on now, the next match and who streams it |
+| `GET /api/leagues/:id?season=<season>` | Anyone | The schedule, results, teams and top players of a season, by default the latest |
+| `GET /api/league-matches/:id` | Anyone | `match` with its full scorecard |
+| `GET /api/players/:id` | Anyone | `player` with figures for each league and the latest matches |
+| `GET /api/search?q=<text>` | Anyone | `players`, `teams`, `leagues` and `matches`, such as "virat kohli", "csk" or "stars v heat" |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
 | `GET /api/admin/test-accounts` | Admin | `count` of the accounts that live contract runs left behind |
 | `POST /api/admin/test-accounts/delete` | Admin | Deletes those accounts, with their predictions and messages. `deleted` is how many |
@@ -159,11 +163,15 @@ The win chance is worked out, not guessed by an AI. `server/src/cricket/forecast
 
 Phones run the same code as the server, so changing a ball gives its numbers at once, even offline, and costs the server nothing. Only the explanation comes from the server. The AI gets the finished numbers as facts, and its words are replaced with a plain sentence if they hold any other number or player. Each answer is kept, so many fans asking about one wicket use the AI once. The fast models answer the first 150 a day, and the slower ones with the larger limit take over after that.
 
-## How real matches work
+## How the leagues work
 
-The strip at the top shows matches being played around the world, from the free plan of [CricketData](https://cricketdata.org). It allows 100 requests a day, and its scores are a few minutes behind, so they never feed the demo match, its predictions or its realtime feed.
+The Leagues pages cover six real leagues: schedules, scorecards since the first season, and player figures. They are separate from the live demo match.
 
-The server asks only while a fan has the app open: every five minutes at first, then further apart, and never more than about 90 times a day. All servers share one stored copy, so the number of fans makes no difference. If the service fails, the last scores stay, with their time. Without a `CRICKET_API_KEY`, the strip is hidden.
+- **Results come from [Cricsheet](https://cricsheet.org),** which lists every ball of every match, for free and without a key. `server/src/leagues/scorecard.ts` counts the balls into a scorecard. The data is under the [ODC Attribution License](https://opendatacommons.org/licenses/by/1-0/), so every page names the source.
+- **Fans never wait for Cricsheet.** Twice a day one server asks whether a league's file has changed, and stores only the matches that are new or corrected in Postgres. All pages read from there. If Cricsheet is down, everything stored still works.
+- **Loading doesn't delay the live match.** Matches are read one at a time, and balls go out in between. The first load of all 2,861 matches took about 15 seconds in a test, and storing a ball never took longer than 25 ms meanwhile.
+- **Live matches are not followed.** By the schedule, the server knows when a match is on, and its card opens the service that streams it in India. New scorecards arrive a day or two after a match.
+- **Schedules are typed in** in `server/src/leagues/fixtures.ts`, because no free source offers them as data. A match leaves the schedule once its result is stored. Add new seasons there, and check for changed dates now and then.
 
 ## How the offline app works
 

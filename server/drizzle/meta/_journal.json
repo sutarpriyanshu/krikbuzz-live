@@ -57,6 +57,20 @@
       "when": 1798052582832,
       "tag": "0007_real_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798053538611,
+      "tag": "0008_drop_real_scores",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798054603532,
+      "tag": "0009_leagues",
+      "breakpoints": true
     }
   ]
 }

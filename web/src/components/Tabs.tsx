@@ -5,13 +5,26 @@ interface Tab {
   content: ReactNode;
 }
 
+interface Props {
+  label: string;
+  tabs: Tab[];
+  /** Where to start, and who to tell, when a page wants to come back to the same tab. */
+  startAt?: string;
+  onOpen?: (name: string) => void;
+}
+
 /** Tabs with the usual keyboard control: arrow keys move, Tab goes into the panel. */
-export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
-  const [chosen, setActive] = useState(0);
+export function Tabs({ label, tabs, startAt, onOpen }: Props) {
+  const [chosen, setChosen] = useState(() => Math.max(0, tabs.findIndex(({ name }) => name === startAt)));
   // A tab can disappear, such as the admin's after logging out.
   const active = chosen < tabs.length ? chosen : 0;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
+
+  function setActive(index: number) {
+    setChosen(index);
+    onOpen?.(tabs[index]!.name);
+  }
 
   function onKeyDown(event: KeyboardEvent) {
     const moves: Record<string, number> = {

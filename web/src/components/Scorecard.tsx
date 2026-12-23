@@ -1,7 +1,7 @@
 import { formatOvers, runRate } from '@cricket/scoring';
 import type { Innings, MatchState } from '@cricket/types';
-import type { ReactNode } from 'react';
 import { dismissalText, plural } from '../feed/describe';
+import { ScoreRow, ScoreTable } from './ScoreTable';
 
 export function Scorecard({ state }: { state: MatchState }) {
   return (
@@ -26,16 +26,16 @@ function InningsCard({ inn }: { inn: Innings }) {
         </span>
       </h3>
 
-      <Table label={`${inn.battingTeam} batting`} columns={['Batter', 'Runs', 'Balls', '4s', '6s', 'Rate']}>
+      <ScoreTable label={`${inn.battingTeam} batting`} columns={['Batter', 'Runs', 'Balls', '4s', '6s', 'Rate']}>
         {batted.map((b) => (
-          <Row
+          <ScoreRow
             key={b.name}
             title={b.name}
             note={dismissalText(b)}
             cells={[b.runs, b.balls, b.fours, b.sixes, b.balls ? ((b.runs / b.balls) * 100).toFixed(0) : '0']}
           />
         ))}
-      </Table>
+      </ScoreTable>
       <div className="space-y-1 px-4 pt-2 text-sm text-muted">
         <p>
           Extras {wide + noBall + bye + legBye}: {plural(wide, 'wide')}, {plural(noBall, 'no-ball')}, {plural(bye, 'bye')},{' '}
@@ -52,50 +52,17 @@ function InningsCard({ inn }: { inn: Innings }) {
 
       {inn.bowling.length > 0 && (
         <div className="pt-4">
-          <Table label={`${inn.bowlingTeam} bowling`} columns={['Bowler', 'Overs', 'Mdns', 'Runs', 'Wkts', 'Econ']}>
+          <ScoreTable label={`${inn.bowlingTeam} bowling`} columns={['Bowler', 'Overs', 'Mdns', 'Runs', 'Wkts', 'Econ']}>
             {inn.bowling.map((b) => (
-              <Row
+              <ScoreRow
                 key={b.name}
                 title={b.name}
                 cells={[formatOvers(b.balls), b.maidens, b.runs, b.wickets, runRate(b.runs, b.balls).toFixed(1)]}
               />
             ))}
-          </Table>
+          </ScoreTable>
         </div>
       )}
     </section>
-  );
-}
-
-function Table({ label, columns, children }: { label: string; columns: string[]; children: ReactNode }) {
-  return (
-    <table aria-label={label} className="w-full table-fixed text-sm">
-      <thead className="border-y border-line bg-page text-muted">
-        <tr>
-          {columns.map((name, i) => (
-            <th key={name} scope="col" className={i === 0 ? 'py-2 pl-4 text-left font-medium' : 'w-11 py-2 text-right font-medium last:w-13 last:pr-4'}>
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-line">{children}</tbody>
-    </table>
-  );
-}
-
-function Row({ title, note, cells }: { title: string; note?: string; cells: (string | number)[] }) {
-  return (
-    <tr>
-      <th scope="row" className="py-2 pl-4 text-left font-medium">
-        {title}
-        {note && <span className="block font-normal text-muted">{note}</span>}
-      </th>
-      {cells.map((cell, i) => (
-        <td key={i} className={`py-2 text-right align-top tabular-nums last:pr-4 ${i === 0 ? 'font-semibold' : ''}`}>
-          {cell}
-        </td>
-      ))}
-    </tr>
   );
 }

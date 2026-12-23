@@ -15,14 +15,15 @@ import type { SummaryService } from './commentary/summary.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { ApiError } from './errors.js';
+import type { LeagueService } from './leagues/service.js';
 import type { MatchService } from './match/service.js';
 import type { PredictionService } from './predictions/service.js';
-import type { RealScoresService } from './realScores/service.js';
 import { adminRoutes } from './routes/admin.js';
 import { alertRoutes } from './routes/alerts.js';
 import { askRoutes } from './routes/ask.js';
 import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chat.js';
+import { leagueRoutes } from './routes/leagues.js';
 import { matchRoutes } from './routes/matches.js';
 import { predictionRoutes } from './routes/predictions.js';
 import { whatIfRoutes } from './routes/whatIf.js';
@@ -40,12 +41,12 @@ interface AppOptions {
   summaries: SummaryService;
   alerts: AlertService;
   whatIf: WhatIfService;
-  realScores: RealScoresService;
+  leagues: LeagueService;
   /** Describes this server, for load tests and for showing two servers working together. */
   status: () => Promise<object>;
 }
 
-export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, whatIf, realScores, status }: AppOptions) {
+export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, whatIf, leagues, status }: AppOptions) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
@@ -100,7 +101,7 @@ export async function buildApp({ config, db, matches, predictions, chat, ask, su
   alertRoutes(app, { alerts });
   askRoutes(app, { ask, matches, summaries });
   whatIfRoutes(app, { whatIf });
-  app.get('/api/real-matches', async () => realScores.latest());
+  leagueRoutes(app, { leagues });
 
   const hasWeb = existsSync(WEB_ROOT);
   if (hasWeb) {

@@ -27,7 +27,12 @@ function offlineFiles(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), offlineFiles()],
   // The phone keeps score with the same rules as the server.
-  resolve: { alias: { '@cricket': fileURLToPath(new URL('../server/src/cricket', import.meta.url)) } },
+  resolve: {
+    alias: {
+      '@cricket': fileURLToPath(new URL('../server/src/cricket', import.meta.url)),
+      '@leagues': fileURLToPath(new URL('../server/src/leagues', import.meta.url)),
+    },
+  },
   build: {
     rollupOptions: {
       input: { index: 'index.html', sw: 'src/sw/sw.ts' },

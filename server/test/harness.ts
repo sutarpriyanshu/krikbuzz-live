@@ -22,6 +22,7 @@ export async function startLocal(env: NodeJS.ProcessEnv = {}): Promise<Target> {
       ADMIN_EMAIL: localAdmin.email,
       ADMIN_PASSWORD: localAdmin.password,
       BALL_INTERVAL_MS: '100',
+      LEAGUE_DATA_URL: 'off',
       ...env,
     }),
   );

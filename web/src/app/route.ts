@@ -1,0 +1,66 @@
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+
+export type Route =
+  | { page: 'live' }
+  | { page: 'leagues' }
+  | { page: 'league'; id: string; season: string | null; team: string | null }
+  | { page: 'match'; id: string }
+  | { page: 'player'; id: string };
+
+/** Pages live after the #, so the server and the stored offline app need to know only one address. */
+export function readRoute(hash: string): Route {
+  const [path = '', query] = hash.replace(/^#\/?/, '').split('?');
+  const [page, part] = path.split('/');
+  const id = part ? safeDecode(part) : '';
+  const options = new URLSearchParams(query);
+  if (page === 'leagues') return id ? { page: 'league', id, season: options.get('season'), team: options.get('team') } : { page: 'leagues' };
+  if ((page === 'match' || page === 'player') && id) return { page, id };
+  return { page: 'live' };
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+export function leagueLink(id: string, options: { season?: string | null; team?: string | null } = {}): string {
+  const chosen = Object.entries(options).filter((entry): entry is [string, string] => Boolean(entry[1]));
+  const query = new URLSearchParams(chosen).toString();
+  return `#/leagues/${encodeURIComponent(id)}${query && `?${query}`}`;
+}
+export const matchLink = (id: string) => `#/match/${encodeURIComponent(id)}`;
+export const playerLink = (id: string) => `#/player/${encodeURIComponent(id)}`;
+
+const subscribe = (onChange: () => void) => {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+};
+
+export const useHash = () => useSyncExternalStore(subscribe, () => location.hash);
+
+const heights = new Map<string, number>();
+
+/** Opens a new page at its top, and an earlier page where the fan left it. */
+export function useScrollMemory(hash: string) {
+  const isFirst = useRef(true);
+  useEffect(() => {
+    history.scrollRestoration = 'manual';
+    const remember = () => heights.set(location.hash, window.scrollY);
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, []);
+  useLayoutEffect(() => {
+    if (isFirst.current) {
+      isFirst.current = false;
+      history.replaceState({ seen: true }, '');
+      return;
+    }
+    // Only an entry from before has this mark.
+    const isReturning = history.state?.seen === true;
+    history.replaceState({ seen: true }, '');
+    window.scrollTo(0, isReturning ? (heights.get(hash) ?? 0) : 0);
+  }, [hash]);
+}

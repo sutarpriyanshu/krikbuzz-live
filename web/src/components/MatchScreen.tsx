@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { plural } from '../feed/describe';
 import { MatchFeed } from '../feed/MatchFeed';
 import type { Ball, CatchUp, FeedSnapshot, LiveData } from '../feed/types';
-import { useTeamColours } from '../app/teams';
+import { coloursOf, usePageColours } from '../app/teams';
 import { useChances } from '../feed/chances';
 import type { Account } from './Account';
 import { AdminPanel } from './AdminPanel';
@@ -29,7 +29,7 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
     const inn = currentInnings(data.state);
     document.title = `${inn.runs}/${inn.wickets} (${formatOvers(inn.balls)}) ${inn.battingTeam} | Krikbuzz Live`;
   }, [data]);
-  useTeamColours(data ? currentInnings(data.state).battingTeam : undefined);
+  usePageColours(data ? coloursOf(currentInnings(data.state).battingTeam) : undefined);
 
   if (status === 'error') {
     return (
