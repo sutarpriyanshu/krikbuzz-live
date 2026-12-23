@@ -29,7 +29,6 @@ export function Stadium() {
       <g clipPath="url(#ground)">
         <path d="M-80 520V420Q720 318 1520 420V520Z" fill="var(--team-deep)" />
         <path d="M-80 520V420Q720 318 1520 420V520Z" fill="url(#mown)" />
-        <path d="M-80 420Q720 318 1520 420" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="7" />
       </g>
       {[1040, 1330].map((x) => (
         <g key={x} className="hidden md:block">
