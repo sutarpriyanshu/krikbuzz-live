@@ -29,8 +29,8 @@ export function WhatIfButton({ ball, onClick, isQuiet = false }: { ball: Ball; o
     <button
       onClick={() => onClick(ball)}
       aria-label={`What if ball ${ball.over}.${ball.ball}, ${outcomeOf(ball)}, had gone differently?`}
-      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${
-        isQuiet ? 'opacity-75 hover:opacity-100' : 'border-2 border-current'
+      className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${
+        isQuiet ? '-mr-2 min-w-11 opacity-75 hover:opacity-100' : 'border-2 border-current px-3'
       }`}
     >
       <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
