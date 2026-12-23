@@ -687,7 +687,8 @@ export class LeagueService {
       name: currentName(group[0]!.name),
       isWomens: group[0]!.isWomens,
       contests: [...new Set(group.map(placeOf))].sort().join(', '),
-      names: namesOfTeam(group[0]!.name),
+      // Only names it played under, because the women's team can be younger than an old name.
+      names: [...new Set([currentName(group[0]!.name), ...group.map(({ name }) => name)])],
       isNational: group.some((side) => side.league === SERIES || leagueById(side.league)?.section === 'tournaments'),
     }));
     // The nations first, and otherwise those who played last.
