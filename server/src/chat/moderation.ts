@@ -26,7 +26,8 @@ Block a message (allowed: false) if it contains any of these, in any language or
 Allow everything else, including:
 - blunt criticism of the cricket: "worst over ever", "he batted terribly", "drop him", "that umpire got it wrong"
 - friendly banter and mild words such as damn, hell or bloody
-- cricket words such as duck, killer ball, smashed, destroyed the bowling, death overs`;
+- cricket words such as duck, killer ball, smashed, destroyed the bowling, death overs
+- a random code, id or timestamp in a harmless message, such as "Good over 9ae1a31c" or "Hello 1798054848199". It is not a hidden word, and not a phone number`;
 
 const verdicts = z.object({ verdicts: z.array(z.object({ id: z.number().int(), allowed: z.boolean() })) });
 
