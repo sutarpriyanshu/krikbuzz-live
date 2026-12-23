@@ -1,17 +1,23 @@
-import type { Figures } from '@leagues/types';
+import type { CardInnings, Figures, Fixture } from '@leagues/types';
 import { describe, expect, it } from 'vitest';
-import { leagueLink, readRoute } from '../src/app/route';
-import { battingAverage, best, dayOf, economy, highest, oversOf, strikeRate } from '../src/leagues/format';
+import { leagueLink, readRoute, seriesLink } from '../src/app/route';
+import { battingAverage, best, dayOf, economy, fixtureDay, fixtureTime, highest, lengthOf, oversOf, strikeRate, totalOf } from '../src/leagues/format';
 
 describe('addresses', () => {
   it('reads what the links write', () => {
     expect(readRoute(leagueLink('bbl', { season: '2026/27', team: "Durban's Super Giants" }))).toEqual({
       page: 'league',
       id: 'bbl',
+      series: null,
       season: '2026/27',
       team: "Durban's Super Giants",
+      format: null,
     });
-    expect(readRoute(leagueLink('bbl'))).toEqual({ page: 'league', id: 'bbl', season: null, team: null });
+    expect(readRoute(leagueLink('bbl'))).toEqual({ page: 'league', id: 'bbl', series: null, season: null, team: null, format: null });
+    const series = { series: 'Sri Lanka tour of India', season: '2026/27', format: 'T20I', team: null };
+    expect(readRoute(leagueLink('series', series))).toEqual({ page: 'league', id: 'series', ...series });
+    expect(readRoute(seriesLink({ team: 'India', women: true }))).toEqual({ page: 'series', team: 'India', year: null, women: true });
+    expect(readRoute(seriesLink())).toEqual({ page: 'series', team: null, year: null, women: false });
   });
 
   it.each([
@@ -36,6 +42,18 @@ describe('figures', () => {
   it('shows a dash where nothing can be worked out', () => {
     expect([battingAverage(none), strikeRate(none), highest(none), economy(none), best(none)]).toEqual(['–', '–', '–', '–', '–']);
   });
+});
+
+it('writes innings that end in other ways', () => {
+  const total = (runs: number, wickets: number, declared?: true) => totalOf({ runs, wickets, declared } as CardInnings);
+  expect([total(245, 10), total(156, 3), total(300, 7, true)]).toEqual(['245', '156/3', '300/7 dec']);
+  expect([lengthOf(100), lengthOf(100, 5)]).toEqual(['16.4', '100 balls']);
+});
+
+it('gives the date in India when the time is not known', () => {
+  const fixture = { startsAt: '2026-12-26T18:30:00.000Z', hasTime: false } as Fixture;
+  expect(fixtureDay(fixture)).toMatch(/27/);
+  expect(fixtureTime(fixture)).toBe('Time not known yet');
 });
 
 it('names the days next to today', () => {

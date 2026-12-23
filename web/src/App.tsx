@@ -19,7 +19,7 @@ export function App() {
               Live match
             </NavLink>
             <NavLink href="#/leagues" isHere={!isLive}>
-              Leagues
+              All cricket
             </NavLink>
           </nav>
           <AccountMenu {...account} />

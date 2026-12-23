@@ -24,6 +24,8 @@ interface MatchOptions {
   outcome?: object;
   innings?: object[];
   stage?: string;
+  /** Replaces parts of the description of the match. */
+  info?: object;
 }
 
 /** A match file as Cricsheet writes them. */
@@ -52,6 +54,7 @@ export function matchFile(options: MatchOptions = {}) {
       teams,
       toss: { decision: 'bat', winner: teams[0] },
       venue: 'Perth Stadium',
+      ...options.info,
     },
     innings,
   };

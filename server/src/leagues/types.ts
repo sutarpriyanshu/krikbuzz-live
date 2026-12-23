@@ -5,30 +5,66 @@ export interface Watch {
   url: string;
 }
 
+export type Format = 'Test' | 'ODI' | 'T20I' | 'First-class' | 'One-day' | 'T20' | 'The Hundred';
+
+/** Where a league stands on the page. `formats` holds all internationals of one format. */
+export type Section = 'tournaments' | 'formats' | 'leagues' | 'domestic';
+
 export interface LeagueSummary {
   id: string;
   name: string;
+  section: Section;
   season: string;
   phase: 'ongoing' | 'upcoming' | 'finished';
   /** Stored matches, over all seasons. */
   matches: number;
-  watch: Watch | null;
   /** Scheduled to be on at this moment. */
   live: Fixture[];
   next: Fixture | null;
 }
 
+/** An international series. Its name and season together identify it. */
+export interface SeriesSummary {
+  name: string;
+  season: string;
+  isWomens: boolean;
+  teams: string[];
+  formats: Format[];
+  /** Stored matches. */
+  matches: number;
+  first: string | null;
+  last: string | null;
+  live: Fixture[];
+  next: Fixture | null;
+}
+
+export interface SeriesList {
+  /** Being played first, then coming up, then the latest. */
+  series: SeriesSummary[];
+  years: string[];
+  teams: string[];
+}
+
 export interface Fixture {
   id: string;
   league: string;
-  /** Such as "Final". Null for an ordinary league match. */
+  /** The name of the series, for an international outside the tournaments. */
+  series: string | null;
+  format: Format;
+  /** Such as "Final" or "2nd Test". Null for an ordinary league match. */
   stage: string | null;
   /** Null when the teams aren't known yet, which only happens in knockouts. */
   teams: [string, string] | null;
   venue: string;
+  /** For a match of several days, when the current or next day starts. */
   startsAt: string;
+  /** False if only the date is known. */
+  hasTime: boolean;
+  /** The day of a match of several days, once it has begun. */
+  day: number | null;
   /** Goes by the clock alone: nobody reports delays or washouts. `awaited` means the scorecard isn't out yet. */
   phase: 'live' | 'upcoming' | 'awaited';
+  watch: Watch | null;
 }
 
 export interface TeamScore {
@@ -40,7 +76,11 @@ export interface TeamScore {
 export interface ResultSummary {
   id: string;
   league: string;
+  /** The league's name, or that of the series. */
+  contest: string;
   season: string;
+  format: Format;
+  isWomens: boolean;
   playedOn: string;
   stage: string | null;
   venue: string;
@@ -56,16 +96,29 @@ export interface Leader {
   value: number;
 }
 
+/** Shown in place of a season for figures over all of them. */
+export const ALL_SEASONS = 'all';
+
 export interface LeagueDetail {
-  league: LeagueSummary;
+  id: string;
+  name: string;
+  /** Set if this is an international series. */
+  isSeries: boolean;
+  /** False if there will be no scorecards, only a schedule. */
+  hasCards: boolean;
   seasons: string[];
-  /** The one shown here. */
+  /** What is shown here. An empty team or format means all of them. */
   season: string;
+  team: string;
+  format: Format | '';
   teams: string[];
+  formats: Format[];
   fixtures: Fixture[];
-  /** Newest first. */
+  /** The newest ones, newest first. */
   results: ResultSummary[];
-  leaders: { runs: Leader[]; wickets: Leader[]; sixes: Leader[] };
+  /** How many there are in all. */
+  matches: number;
+  leaders: Record<'runs' | 'wickets' | 'sixes' | 'hundreds', Leader[]>;
 }
 
 export interface BattingLine {
@@ -98,6 +151,9 @@ export interface CardInnings {
   didNotBat: string[];
   bowling: BowlingLine[];
   fallOfWickets: { name: string; wicket: number; runs: number; balls: number }[];
+  declared?: true;
+  /** Left out when it is six. */
+  perOver?: number;
 }
 
 export interface Card {
@@ -109,7 +165,6 @@ export interface Card {
 }
 
 export interface LeagueMatch extends ResultSummary {
-  leagueName: string;
   card: Card;
 }
 
@@ -130,30 +185,45 @@ export interface Figures {
   wickets: number;
   bestWickets: number | null;
   bestRuns: number | null;
+  fiveWickets: number;
   catches: number;
+}
+
+export interface CareerRow extends Figures {
+  /** Such as "Tests" or "Big Bash League". */
+  name: string;
+  league: string | null;
+  first: string;
+  last: string;
 }
 
 export interface Player {
   id: string;
   name: string;
+  /** Latest first. */
   teams: string[];
   total: Figures;
-  leagues: ({ league: string; leagueName: string; first: string; last: string } & Figures)[];
+  /** Internationals by format, then tournaments (which are part of those), leagues and domestic cricket. */
+  career: { title: string; rows: CareerRow[] }[];
   /** Newest first. */
   recent: {
     matchId: string;
-    league: string;
+    contest: string;
+    format: Format;
     playedOn: string;
     team: string;
     opponent: string;
-    batting: { runs: number; balls: number; isOut: boolean } | null;
-    bowling: { balls: number; runs: number; wickets: number } | null;
+    /** One for each innings. */
+    batting: { runs: number; balls: number; isOut: boolean }[];
+    bowling: { balls: number; runs: number; wickets: number }[];
   }[];
 }
 
 export interface SearchResults {
   leagues: { id: string; name: string }[];
-  teams: { name: string; league: string; leagueName: string }[];
+  /** `league` is null for a national team. */
+  teams: { name: string; league: string | null; leagueName: string; isWomens: boolean }[];
+  series: { name: string; season: string }[];
   players: { id: string; name: string; team: string; matches: number }[];
   /** Filled in when the search names teams. */
   matches: ResultSummary[];

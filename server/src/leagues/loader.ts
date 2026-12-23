@@ -4,8 +4,8 @@ import { eq, sql } from 'drizzle-orm';
 import type pg from 'pg';
 import yauzl from 'yauzl';
 import type { Db } from '../db/client.js';
-import { leagueLoads, leagueMatches, leaguePerformances, playerNames } from '../db/schema.js';
-import { LEAGUES, type League } from './leagues.js';
+import { leagueLoads, leagueMatches, leaguePerformances, leaguePlayers, playerNames } from '../db/schema.js';
+import { SOURCES, leagueById, type Source } from './leagues.js';
 import { readMatch } from './scorecard.js';
 
 const LOAD_LOCK = 727_003;
@@ -18,6 +18,8 @@ const DOWNLOAD_TIMEOUT_MS = 120_000;
 const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const BATCH = 10;
+/** The free disk holds about 430 MB, and the live match needs its share. */
+const MAX_DATABASE_BYTES = 280 * 1024 * 1024;
 
 interface Logger {
   info(message: string): void;
@@ -40,7 +42,7 @@ export function startLeagueLoads(options: { pool: pg.Pool; db: Db; url: string; 
       if (!rows[0]!.mine) return;
       const { signal } = stopping;
       const jobs = [
-        ...LEAGUES.map((league) => ({ what: `matches of ${league.name}`, load: () => loadLeague(db, league, url, { signal }) })),
+        ...SOURCES.map((source) => ({ what: `matches from ${source.file}`, load: () => loadMatches(db, source, url, { signal }) })),
         { what: 'names of players', load: () => loadNames(db, url, { signal }) },
       ];
       for (const { what, load } of jobs) {
@@ -82,9 +84,9 @@ interface LoadOptions {
   force?: boolean;
 }
 
-/** Stores the matches of a league that are new or corrected, and returns how many. */
-export function loadLeague(db: Db, league: League, url: string, options: LoadOptions = {}): Promise<number> {
-  return loadIfChanged(db, league.id, `${url}/downloads/${league.file}`, options, (zip) => storeMatches(db, league, zip, options.signal));
+/** Stores the matches of a file that are new or corrected, and returns how many. */
+export function loadMatches(db: Db, source: Source, url: string, options: LoadOptions = {}): Promise<number> {
+  return loadIfChanged(db, source.id, `${url}/downloads/${source.file}`, options, (zip) => storeMatches(db, source, zip, options.signal));
 }
 
 /** Stores the list of other ways to write names, and returns how many there are. */
@@ -108,7 +110,7 @@ export function loadNames(db: Db, url: string, options: LoadOptions = {}): Promi
 }
 
 async function loadIfChanged(db: Db, key: string, url: string, { signal, force }: LoadOptions, store: (file: Buffer) => Promise<number>): Promise<number> {
-  const [last] = await db.select().from(leagueLoads).where(eq(leagueLoads.league, key));
+  const [last] = await db.select().from(leagueLoads).where(eq(leagueLoads.source, key));
   if (last && !force && Date.now() - last.checkedAt.getTime() < CHECK_AFTER_MS) return 0;
 
   const response = await fetch(url, {
@@ -120,6 +122,7 @@ async function loadIfChanged(db: Db, key: string, url: string, { signal, force }
   });
   let stored = 0;
   if (response.status !== 304) {
+    await checkSpace(db);
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
     if (Number(response.headers.get('content-length')) > MAX_DOWNLOAD_BYTES) throw new Error(`${url} is too large`);
     stored = await store(Buffer.from(await response.arrayBuffer()));
@@ -129,17 +132,22 @@ async function loadIfChanged(db: Db, key: string, url: string, { signal, force }
     lastModified: response.headers.get('last-modified') ?? (response.status === 304 ? last?.lastModified : null) ?? null,
     checkedAt: new Date(),
   };
-  await db.insert(leagueLoads).values({ league: key, ...seen }).onConflictDoUpdate({ target: leagueLoads.league, set: seen });
+  await db.insert(leagueLoads).values({ source: key, ...seen }).onConflictDoUpdate({ target: leagueLoads.source, set: seen });
   return stored;
+}
+
+async function checkSpace(db: Db) {
+  const { rows } = await db.execute<{ size: string }>(sql`select pg_database_size(current_database()) as size`);
+  if (Number(rows[0]!.size) > MAX_DATABASE_BYTES) throw new Error('The database is too full for more league matches');
 }
 
 type NewMatch = typeof leagueMatches.$inferInsert;
 type NewPerformance = typeof leaguePerformances.$inferInsert;
 
-async function storeMatches(db: Db, league: League, zip: Buffer, signal?: AbortSignal): Promise<number> {
-  const known = await db.select({ id: leagueMatches.id, checksum: leagueMatches.checksum }).from(leagueMatches).where(eq(leagueMatches.league, league.id));
+async function storeMatches(db: Db, source: Source, zip: Buffer, signal?: AbortSignal): Promise<number> {
+  const known = await db.select({ id: leagueMatches.id, checksum: leagueMatches.checksum }).from(leagueMatches).where(eq(leagueMatches.source, source.id));
   const checksums = new Map(known.map(({ id, checksum }) => [id, checksum]));
-  let batch: { match: NewMatch; performances: NewPerformance[] }[] = [];
+  let batch: { match: NewMatch; performances: NewPerformance[]; names: [string, string][] }[] = [];
   let stored = 0;
 
   const save = async () => {
@@ -151,7 +159,7 @@ async function storeMatches(db: Db, league: League, zip: Buffer, signal?: AbortS
         .onConflictDoUpdate({
           target: leagueMatches.id,
           set: Object.fromEntries(
-            (['season', 'playedOn', 'stage', 'teams', 'venue', 'result', 'card', 'checksum'] as const).map((key) => [
+            (['league', 'event', 'season', 'format', 'isWomens', 'playedOn', 'stage', 'teams', 'venue', 'result', 'card', 'checksum'] as const).map((key) => [
               key,
               sql.raw(`excluded.${leagueMatches[key].name}`),
             ]),
@@ -159,6 +167,14 @@ async function storeMatches(db: Db, league: League, zip: Buffer, signal?: AbortS
         });
       for (const { match } of batch) {
         if (checksums.has(match.id)) await tx.delete(leaguePerformances).where(eq(leaguePerformances.matchId, match.id));
+      }
+      // A player can be in several matches of the batch, but be stored only once.
+      const names = new Map(batch.flatMap((item) => item.names));
+      if (names.size > 0) {
+        await tx
+          .insert(leaguePlayers)
+          .values([...names].map(([id, name]) => ({ id, name })))
+          .onConflictDoUpdate({ target: leaguePlayers.id, set: { name: sql`excluded.name` } });
       }
       const performances = batch.flatMap((item) => item.performances);
       if (performances.length > 0) await tx.insert(leaguePerformances).values(performances).onConflictDoNothing();
@@ -179,13 +195,15 @@ async function storeMatches(db: Db, league: League, zip: Buffer, signal?: AbortS
     const read = tryToRead(text, entry.fileName);
     if (!read) continue;
     const { performances, ...match } = read;
+    const league = source.leagueOf(match);
     batch.push({
-      match: { id, league: league.id, checksum: entry.crc32, ...match, season: league.isNamedByYear ? match.playedOn.slice(0, 4) : match.season },
-      performances: performances.map(({ playerId, name, team, batting, bowling, catches }) => ({
+      match: { id, source: source.id, league, checksum: entry.crc32, ...match, season: leagueById(league)?.isNamedByYear ? match.playedOn.slice(0, 4) : match.season },
+      names: performances.map(({ playerId, name }) => [playerId, name]),
+      performances: performances.map(({ playerId, side, turn, batting, bowling, catches }) => ({
         matchId: id,
         playerId,
-        name,
-        team,
+        turn,
+        side,
         runs: batting?.runs,
         ballsFaced: batting?.balls,
         fours: batting?.fours,

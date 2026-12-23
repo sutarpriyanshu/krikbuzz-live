@@ -3,7 +3,9 @@ import { z } from 'zod';
 import type { LeagueService } from '../leagues/service.js';
 
 const params = z.object({ id: z.string().min(1).max(64) });
-const detailQuery = z.object({ season: z.string().max(16).optional() });
+const text = z.string().max(120).optional();
+const detailQuery = z.object({ series: text, season: text, team: text, format: text });
+const seriesQuery = z.object({ team: text, year: text, women: z.literal('1').optional() });
 const searchQuery = z.object({ q: z.string().trim().min(2, 'Type at least 2 letters.').max(60) });
 
 export function leagueRoutes(app: FastifyInstance, { leagues }: { leagues: LeagueService }) {
@@ -13,13 +15,21 @@ export function leagueRoutes(app: FastifyInstance, { leagues }: { leagues: Leagu
 
   app.get('/api/leagues', { config }, async (_request, reply) => {
     brief(reply);
-    return { leagues: await leagues.list() };
+    const [list, { series }] = await Promise.all([leagues.list(), leagues.seriesList()]);
+    return { leagues: list, series: series.slice(0, 8) };
   });
 
   app.get('/api/leagues/:id', { config }, async (request, reply) => {
-    const detail = await leagues.detail(params.parse(request.params).id, detailQuery.parse(request.query).season);
+    const detail = await leagues.detail(params.parse(request.params).id, detailQuery.parse(request.query));
     brief(reply);
     return detail;
+  });
+
+  app.get('/api/series', { config }, async (request, reply) => {
+    const { women, ...query } = seriesQuery.parse(request.query);
+    const list = await leagues.seriesList({ ...query, women: women === '1' });
+    brief(reply);
+    return list;
   });
 
   app.get('/api/league-matches/:id', { config }, async (request, reply) => {

@@ -1,14 +1,13 @@
-import type { LeagueSummary, SearchResults } from '@leagues/types';
+import type { LeagueSummary, SearchResults, Section, SeriesSummary } from '@leagues/types';
 import { useEffect, useState } from 'react';
-import { leagueLink, playerLink } from '../app/route';
+import { leagueLink, playerLink, seriesLink } from '../app/route';
 import { usePageColours } from '../app/teams';
 import { plural } from '../feed/describe';
-import { dayOf, timeOf } from './format';
-import { LiveFixture, PageBody, PageHead, Panel, ResultRow, Waiting } from './parts';
+import { fixtureDay, matchCount, timeOf } from './format';
+import { LiveFixture, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
 import { useLoad } from './useLoad';
 
 const TYPING_PAUSE_MS = 250;
-const PHASES = { ongoing: 'Ongoing', upcoming: 'Coming up', finished: 'Season finished' };
 
 /** Kept while the app is open, so going back from a result shows the same search. */
 let lastSearch = '';
@@ -25,10 +24,10 @@ export function LeaguesPage() {
 
   return (
     <>
-      <PageHead title="Leagues">
+      <PageHead title="All cricket">
         <form role="search" onSubmit={(event) => event.preventDefault()} className="mt-3 max-w-2xl">
           <label htmlFor="league-search" className="font-medium">
-            Search players, teams, matches and leagues
+            Search players, teams, series and leagues
           </label>
           <input
             id="league-search"
@@ -38,7 +37,7 @@ export function LeaguesPage() {
             maxLength={60}
             autoComplete="off"
             enterKeyHint="search"
-            placeholder="Try Kohli, or Stars v Heat"
+            placeholder="Try Kohli, or India v Australia"
             className="mt-2 block min-h-14 w-full rounded-lg bg-white px-4 text-lg text-[#141518] placeholder:text-[#55585f]"
           />
         </form>
@@ -48,47 +47,92 @@ export function LeaguesPage() {
   );
 }
 
+type Overview = { leagues: LeagueSummary[]; series: SeriesSummary[] };
+
+const SECTIONS: { id: Section; title: string; short: string }[] = [
+  { id: 'tournaments', title: 'ICC and Asia Cup tournaments', short: 'ICC tournaments' },
+  { id: 'formats', title: 'Internationals by format', short: 'By format' },
+  { id: 'leagues', title: 'Leagues', short: 'Leagues' },
+  { id: 'domestic', title: 'Domestic cricket', short: 'Domestic' },
+];
+
 function Dashboard() {
-  const loaded = useLoad<{ leagues: LeagueSummary[] }>('/api/leagues');
-  if (!loaded.data) return <Waiting of="The leagues" loaded={loaded} />;
-  const { leagues } = loaded.data;
+  const loaded = useLoad<Overview>('/api/leagues');
+  if (!loaded.data) return <Waiting of="The overview" loaded={loaded} />;
+  const { leagues, series } = loaded.data;
+  const live = [
+    ...series.flatMap((item) => item.live.map((fixture) => ({ fixture, contest: item.name }))),
+    ...leagues.flatMap((item) => item.live.map((fixture) => ({ fixture, contest: item.name }))),
+  ];
   return (
     <>
-      {leagues.flatMap((league) => league.live.map((fixture) => <LiveFixture key={fixture.id} fixture={fixture} watch={league.watch} league={league.name} />))}
-      <ul className="grid gap-2 md:grid-cols-2 md:gap-4">
-        {leagues.map((league) => (
-          <li key={league.id} className={league.phase === 'ongoing' ? 'md:col-span-2' : ''}>
-            <LeagueCard league={league} />
-          </li>
+      <nav aria-label="On this page" className="flex gap-2 overflow-x-auto px-4 py-1 md:px-0">
+        {[{ id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
+          <button key={id} onClick={() => goTo(id)} className="min-h-11 shrink-0 rounded-full bg-surface px-4 font-semibold hover:brightness-95">
+            {short}
+          </button>
         ))}
-      </ul>
+      </nav>
+      {live.map(({ fixture, contest }) => (
+        <LiveFixture key={fixture.id} fixture={fixture} contest={contest} />
+      ))}
+      <Panel id="series" title="International series">
+        <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
+          {series.map((item) => (
+            <SeriesRow key={`${item.name} ${item.season}`} series={item} />
+          ))}
+        </ul>
+        <a href={seriesLink()} className="flex min-h-12 items-center border-t border-line px-4 font-semibold underline underline-offset-4 -outline-offset-3!">
+          All series, men and women
+        </a>
+      </Panel>
+      {SECTIONS.map(({ id, title }) => (
+        <Panel key={id} id={id} title={title}>
+          <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
+            {leagues
+              .filter(({ section }) => section === id)
+              .map((league) => (
+                <LeagueRow key={league.id} league={league} />
+              ))}
+          </ul>
+        </Panel>
+      ))}
     </>
   );
 }
 
-function LeagueCard({ league }: { league: LeagueSummary }) {
-  const { next, phase } = league;
-  const isOngoing = phase === 'ongoing';
+/** Not a link, because the part after the # already says which page is open. */
+function goTo(id: string) {
+  const section = document.getElementById(id);
+  section?.scrollIntoView();
+  section?.focus({ preventScroll: true });
+}
+
+function LeagueRow({ league: { id, name, section, season, phase, next, matches } }: { league: LeagueSummary }) {
+  const isOngoing = phase === 'ongoing' && section !== 'formats';
   return (
-    <a href={leagueLink(league.id)} className="block h-full bg-surface p-4 -outline-offset-3! hover:brightness-95 md:rounded-xl md:p-6">
-      <span className={`text-sm font-semibold ${isOngoing ? 'rounded bg-six px-1.5 py-0.5 text-on-six' : 'text-muted'}`}>{PHASES[phase]}</span>
-      <span className={`mt-2 block font-display leading-tight ${isOngoing ? 'text-4xl md:text-5xl' : 'text-2xl'}`}>{league.name}</span>
-      {next && (
-        <span className="mt-2 block">
-          <span className="font-semibold">
-            Next: {next.teams ? next.teams.join(' v ') : next.stage}
-          </span>
-          <span className="block text-muted">
-            {dayOf(next.startsAt)}, {timeOf(next.startsAt)}
-          </span>
+    <li>
+      <a href={leagueLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-page">
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span className="font-display text-2xl leading-tight">{name}</span>
+          {isOngoing && <span className="rounded bg-six px-1.5 py-0.5 text-sm font-semibold text-on-six">Ongoing</span>}
         </span>
-      )}
-      <span className="mt-2 block text-sm text-muted">
-        {league.matches ? `${plural(league.matches, 'scorecard')} to look back on` : 'Scorecards are being added'}
-      </span>
-    </a>
+        {next && (
+          <span className="block text-sm">
+            Next: {next.teams ? next.teams.join(' v ') : next.stage}, {fixtureDay(next)}
+            {next.hasTime && `, ${timeOf(next.startsAt)}`}
+          </span>
+        )}
+        <span className="block text-sm text-muted">
+          {matches > 0 ? `${matches.toLocaleString()} ${matches === 1 ? 'scorecard' : 'scorecards'}` : hasSchedule(phase) ? 'Schedule only' : 'Scorecards are being added'}
+          {!next && season && `, latest season ${season}`}
+        </span>
+      </a>
+    </li>
   );
 }
+
+const hasSchedule = (phase: LeagueSummary['phase']) => phase !== 'finished';
 
 function Results({ query }: { query: string }) {
   const loaded = useLoad<SearchResults>(`/api/search?q=${encodeURIComponent(query)}`);
@@ -101,8 +145,8 @@ function Results({ query }: { query: string }) {
       </p>
     );
   }
-  const { leagues, teams, players, matches } = loaded.data;
-  const total = leagues.length + teams.length + players.length + matches.length;
+  const { leagues, teams, series, players, matches } = loaded.data;
+  const total = leagues.length + teams.length + series.length + players.length + matches.length;
   return (
     <>
       <p role="status" className={total ? 'sr-only' : 'px-4 py-10 text-center text-muted'}>
@@ -112,7 +156,7 @@ function Results({ query }: { query: string }) {
         <Panel title="Players">
           <ul className="divide-y divide-line">
             {players.map((player) => (
-              <SearchRow key={player.id} href={playerLink(player.id)} title={player.name} note={`${player.team}, ${player.matches} ${player.matches === 1 ? 'match' : 'matches'}`} />
+              <SearchRow key={player.id} href={playerLink(player.id)} title={player.name} note={`${player.team}, ${matchCount(player.matches)}`} />
             ))}
           </ul>
         </Panel>
@@ -121,10 +165,19 @@ function Results({ query }: { query: string }) {
         <Panel title="Teams and leagues">
           <ul className="divide-y divide-line">
             {leagues.map((league) => (
-              <SearchRow key={league.id} href={leagueLink(league.id)} title={league.name} note="League" />
+              <SearchRow key={league.id} href={leagueLink(league.id)} title={league.name} note="All seasons" />
             ))}
             {teams.map((team) => (
-              <SearchRow key={`${team.league} ${team.name}`} href={leagueLink(team.league, { team: team.name })} title={team.name} note={team.leagueName} />
+              <SearchRow key={`${team.leagueName} ${team.name}`} href={team.league ? leagueLink(team.league, { team: team.name }) : seriesLink({ team: team.name, women: team.isWomens })} title={team.name} note={team.leagueName} />
+            ))}
+          </ul>
+        </Panel>
+      )}
+      {series.length > 0 && (
+        <Panel title="Series">
+          <ul className="divide-y divide-line">
+            {series.map(({ name, season }) => (
+              <SearchRow key={`${name} ${season}`} href={leagueLink('series', { series: name, season })} title={`${name} ${season}`} note="International series" />
             ))}
           </ul>
         </Panel>
@@ -133,7 +186,7 @@ function Results({ query }: { query: string }) {
         <Panel title="Latest matches">
           <ul className="divide-y divide-line">
             {matches.map((match) => (
-              <ResultRow key={match.id} match={match} />
+              <ResultRow key={match.id} match={match} withContest />
             ))}
           </ul>
         </Panel>

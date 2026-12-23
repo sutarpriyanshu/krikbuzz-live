@@ -17,7 +17,7 @@ import {
 import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
-import type { Card } from '../leagues/types.js';
+import type { Card, Format } from '../leagues/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
 
@@ -207,14 +207,23 @@ export const alertKeys = pgTable('alert_keys', {
   privateKey: text('private_key').notNull(),
 });
 
-/** Finished matches of real leagues, read from Cricsheet. */
+/**
+ * Finished real matches, read from Cricsheet. This table and the four below are "unlogged": loading
+ * them can't fill the small disk with Postgres's log. After a crash they are empty, and load again.
+ */
 export const leagueMatches = pgTable(
   'league_matches',
   {
     /** Cricsheet's own number for the match. */
     id: text('id').primaryKey(),
+    /** The file it came from. */
+    source: text('source').notNull(),
     league: text('league').notNull(),
+    /** The series or tournament, in Cricsheet's words. */
+    event: text('event').notNull(),
     season: text('season').notNull(),
+    format: text('format').$type<Format>().notNull(),
+    isWomens: boolean('is_womens').notNull(),
     playedOn: date('played_on').notNull(),
     stage: text('stage'),
     teams: text('teams').array().notNull(),
@@ -224,10 +233,10 @@ export const leagueMatches = pgTable(
     /** Changes when Cricsheet corrects the match. */
     checksum: bigint('checksum', { mode: 'number' }).notNull(),
   },
-  (t) => [index().on(t.league, t.season, t.playedOn)],
+  (t) => [index().on(t.league, t.season, t.playedOn), index().on(t.format, t.isWomens, t.playedOn), index().on(t.event)],
 );
 
-/** What each player did in each match, for adding up. */
+/** What each player did, for adding up. A match with two innings a side can have two rows for a player. */
 export const leaguePerformances = pgTable(
   'league_performances',
   {
@@ -235,8 +244,10 @@ export const leaguePerformances = pgTable(
       .notNull()
       .references(() => leagueMatches.id, { onDelete: 'cascade' }),
     playerId: text('player_id').notNull(),
-    name: text('name').notNull(),
-    team: text('team').notNull(),
+    /** Everyone in the team has a row for turn 0, so counting those counts matches. */
+    turn: smallint('turn').notNull(),
+    /** Which of the match's two teams. */
+    side: smallint('side').notNull(),
     runs: smallint('runs'),
     ballsFaced: smallint('balls_faced'),
     fours: smallint('fours'),
@@ -247,8 +258,14 @@ export const leaguePerformances = pgTable(
     wickets: smallint('wickets'),
     catches: smallint('catches').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.matchId, t.playerId] }), index().on(t.playerId)],
+  (t) => [primaryKey({ columns: [t.matchId, t.playerId, t.turn] }), index().on(t.playerId)],
 );
+
+/** How scorecards write each player's name. */
+export const leaguePlayers = pgTable('league_players', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+});
 
 /** Other ways to write a player's name, such as "Virat Kohli" for "V Kohli", for the search. */
 export const playerNames = pgTable(
@@ -262,8 +279,8 @@ export const playerNames = pgTable(
 
 /** When each file was last read, so that an unchanged file isn't downloaded again. */
 export const leagueLoads = pgTable('league_loads', {
-  /** The league's id, or `names` for the list of names. */
-  league: text('league').primaryKey(),
+  /** The source's id, or `names` for the list of names. */
+  source: text('source').primaryKey(),
   etag: text('etag'),
   lastModified: text('last_modified'),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),

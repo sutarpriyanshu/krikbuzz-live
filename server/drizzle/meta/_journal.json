@@ -71,6 +71,20 @@
       "when": 1798054603532,
       "tag": "0009_leagues",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798056526336,
+      "tag": "0010_reload_leagues",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798056526903,
+      "tag": "0011_all_cricket",
+      "breakpoints": true
     }
   ]
 }

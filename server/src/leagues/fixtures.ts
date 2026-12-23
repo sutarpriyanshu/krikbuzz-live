@@ -1,13 +1,20 @@
-/** Start in Indian time, the home and away teams (null until known), the venue, and the stage of a knockout. */
+import { FANCODE, JIOHOTSTAR } from './leagues.js';
+import type { Format, Watch } from './types.js';
+
+/**
+ * Start in Indian time (only the date if the time isn't known), the home and away teams (null until
+ * known), the venue, and the stage of a knockout.
+ */
 type Row = [starts: string, home: string | null, away: string | null, venue: string, stage?: string];
 
 /**
  * The schedules of the seasons being played now or next, as the leagues published them in 2026.
  * No free source offers these as data, so a new season has to be added here by hand.
  */
-export const SCHEDULES: Record<string, { season: string; rows: Row[] }> = {
+export const SCHEDULES: Record<string, { season: string; format: Format; rows: Row[] }> = {
   bbl: {
     season: '2026/27',
+    format: 'T20',
     rows: [
       ['2026-12-12 14:40', 'Melbourne Renegades', 'Perth Scorchers', 'Chennai'],
       ['2026-12-15 13:45', 'Brisbane Heat', 'Sydney Sixers', 'Brisbane'],
@@ -57,6 +64,7 @@ export const SCHEDULES: Record<string, { season: string; rows: Row[] }> = {
   },
   wpl: {
     season: '2027',
+    format: 'T20',
     rows: [
       ['2027-01-14 19:30', 'Royal Challengers Bengaluru', 'Mumbai Indians', 'BCA Stadium, Vadodara'],
       ['2027-01-15 19:30', 'Gujarat Giants', 'UP Warriorz', 'BCA Stadium, Vadodara'],
@@ -84,6 +92,7 @@ export const SCHEDULES: Record<string, { season: string; rows: Row[] }> = {
   },
   sa20: {
     season: '2026/27',
+    format: 'T20',
     rows: [
       ['2027-01-17 19:00', 'Sunrisers Eastern Cape', 'Pretoria Capitals', "St George's Park, Gqeberha"],
       ['2027-01-18 21:00', 'Paarl Royals', 'Joburg Super Kings', 'Boland Park, Paarl'],
@@ -121,4 +130,169 @@ export const SCHEDULES: Record<string, { season: string; rows: Row[] }> = {
       ['2027-02-21 19:00', null, null, 'Newlands, Cape Town', 'Final'],
     ],
   },
+  'vijay-hazare': {
+    season: '2026/27',
+    format: 'One-day',
+    rows: [
+      ['2026-12-24', 'Uttarakhand', 'Bihar', 'Rajkot'],
+      ['2026-12-24', 'Andhra', 'Vidarbha', 'Rajkot'],
+      ['2026-12-24', 'Madhya Pradesh', 'Baroda', 'Rajkot'],
+      ['2026-12-24', 'Railways', 'Tamil Nadu', 'Rajkot'],
+      ['2026-12-24', 'Gujarat', 'Jharkhand', 'Bengaluru'],
+      ['2026-12-24', 'Mumbai', 'Hyderabad', 'Bengaluru'],
+      ['2026-12-24', 'Services', 'Haryana', 'Bengaluru'],
+      ['2026-12-24', 'Jammu and Kashmir', 'Saurashtra', 'Bengaluru'],
+      ['2026-12-24', 'Delhi', 'Chhattisgarh', 'Ahmedabad'],
+      ['2026-12-24', 'Goa', 'Maharashtra', 'Ahmedabad'],
+      ['2026-12-24', 'Punjab', 'Chandigarh', 'Ahmedabad'],
+      ['2026-12-24', 'Himachal Pradesh', 'Rajasthan', 'Ahmedabad'],
+      ['2026-12-24', 'Tripura', 'Odisha', 'Ranchi'],
+      ['2026-12-24', 'Bengal', 'Kerala', 'Ranchi'],
+      ['2026-12-24', 'Uttar Pradesh', 'Assam', 'Ranchi'],
+      ['2026-12-24', 'Karnataka', 'Puducherry', 'Ranchi'],
+      ['2026-12-24', 'Meghalaya', 'Manipur', 'Indore'],
+      ['2026-12-24', 'Arunachal Pradesh', 'Sikkim', 'Indore'],
+      ['2026-12-24', 'Nagaland', 'Mizoram', 'Indore'],
+      ['2026-12-27', 'Tamil Nadu', 'Baroda', 'Rajkot'],
+      ['2026-12-27', 'Vidarbha', 'Bihar', 'Rajkot'],
+      ['2026-12-27', 'Uttarakhand', 'Andhra', 'Rajkot'],
+      ['2026-12-27', 'Railways', 'Madhya Pradesh', 'Rajkot'],
+      ['2026-12-27', 'Saurashtra', 'Haryana', 'Bengaluru'],
+      ['2026-12-27', 'Hyderabad', 'Jharkhand', 'Bengaluru'],
+      ['2026-12-27', 'Gujarat', 'Mumbai', 'Bengaluru'],
+      ['2026-12-27', 'Jammu and Kashmir', 'Services', 'Bengaluru'],
+      ['2026-12-27', 'Chhattisgarh', 'Rajasthan', 'Ahmedabad'],
+      ['2026-12-27', 'Himachal Pradesh', 'Delhi', 'Ahmedabad'],
+      ['2026-12-27', 'Punjab', 'Goa', 'Ahmedabad'],
+      ['2026-12-27', 'Chandigarh', 'Maharashtra', 'Ahmedabad'],
+      ['2026-12-27', 'Puducherry', 'Assam', 'Ranchi'],
+      ['2026-12-27', 'Kerala', 'Odisha', 'Ranchi'],
+      ['2026-12-27', 'Tripura', 'Bengal', 'Ranchi'],
+      ['2026-12-27', 'Karnataka', 'Uttar Pradesh', 'Ranchi'],
+      ['2026-12-27', null, null, 'Indore', 'Plate final'],
+      ['2026-12-29', 'Baroda', 'Andhra', 'Rajkot'],
+      ['2026-12-29', 'Railways', 'Bihar', 'Rajkot'],
+      ['2026-12-29', 'Tamil Nadu', 'Vidarbha', 'Rajkot'],
+      ['2026-12-29', 'Uttarakhand', 'Madhya Pradesh', 'Rajkot'],
+      ['2026-12-29', 'Gujarat', 'Services', 'Bengaluru'],
+      ['2026-12-29', 'Haryana', 'Mumbai', 'Bengaluru'],
+      ['2026-12-29', 'Jammu and Kashmir', 'Jharkhand', 'Bengaluru'],
+      ['2026-12-29', 'Saurashtra', 'Hyderabad', 'Bengaluru'],
+      ['2026-12-29', 'Chandigarh', 'Chhattisgarh', 'Ahmedabad'],
+      ['2026-12-29', 'Himachal Pradesh', 'Goa', 'Ahmedabad'],
+      ['2026-12-29', 'Maharashtra', 'Delhi', 'Ahmedabad'],
+      ['2026-12-29', 'Punjab', 'Rajasthan', 'Ahmedabad'],
+      ['2026-12-29', 'Assam', 'Bengal', 'Ranchi'],
+      ['2026-12-29', 'Karnataka', 'Odisha', 'Ranchi'],
+      ['2026-12-29', 'Puducherry', 'Kerala', 'Ranchi'],
+      ['2026-12-29', 'Tripura', 'Uttar Pradesh', 'Ranchi'],
+      ['2027-01-02', null, null, 'Vizianagaram', 'Quarter-final 1'],
+      ['2027-01-02', null, null, 'Visakhapatnam', 'Quarter-final 2'],
+      ['2027-01-03', null, null, 'To be decided', 'Quarter-final 3'],
+      ['2027-01-03', null, null, 'To be decided', 'Quarter-final 4'],
+      ['2027-01-05', null, null, 'Visakhapatnam', 'Semi-final 1'],
+      ['2027-01-06', null, null, 'Visakhapatnam', 'Semi-final 2'],
+      ['2027-01-08', null, null, 'Visakhapatnam', 'Final'],
+    ],
+  },
 };
+
+/** The name and season are the ones Cricsheet uses, so that results find their series. */
+export interface PlannedSeries {
+  name: string;
+  season: string;
+  isWomens?: true;
+  watch: Watch | null;
+  teams: [home: string, away: string];
+  matches: [starts: string, format: Format, venue: string, title: string][];
+}
+
+/** International series being played now or next. */
+export const PLANNED_SERIES: PlannedSeries[] = [
+  {
+    name: 'Sri Lanka tour of India',
+    season: '2026/27',
+    watch: JIOHOTSTAR,
+    teams: ['India', 'Sri Lanka'],
+    matches: [
+      ['2026-12-24 19:00', 'T20I', 'Barabati Stadium, Cuttack', '2nd T20I'],
+      ['2026-12-27 19:00', 'T20I', 'MCA Stadium, Pune', '3rd T20I'],
+    ],
+  },
+  {
+    name: 'New Zealand tour of Australia',
+    season: '2026/27',
+    watch: FANCODE,
+    teams: ['Australia', 'New Zealand'],
+    matches: [
+      ['2026-12-26 05:00', 'Test', 'MCG, Melbourne', '3rd Test'],
+      ['2027-01-04 05:00', 'Test', 'SCG, Sydney', '4th Test'],
+    ],
+  },
+  {
+    name: 'England tour of South Africa',
+    season: '2026/27',
+    watch: FANCODE,
+    teams: ['South Africa', 'England'],
+    matches: [
+      ['2026-12-26 13:30', 'Test', 'SuperSport Park, Centurion', '2nd Test'],
+      ['2027-01-03 14:00', 'Test', 'Newlands, Cape Town', '3rd Test'],
+      ['2027-01-10 13:30', 'ODI', 'Boland Park, Paarl', '1st ODI'],
+      ['2027-01-13 17:00', 'ODI', 'Mangaung Oval, Bloemfontein', '2nd ODI'],
+      ['2027-01-15 13:30', 'ODI', 'Mangaung Oval, Bloemfontein', '3rd ODI'],
+    ],
+  },
+  {
+    name: 'India Women tour of South Africa',
+    season: '2026/27',
+    isWomens: true,
+    watch: JIOHOTSTAR,
+    teams: ['South Africa', 'India'],
+    matches: [
+      ['2026-12-26 21:30', 'T20I', 'Willowmoore Park, Benoni', '1st T20I'],
+      ['2026-12-29 21:30', 'T20I', 'NWU Oval, Potchefstroom', '2nd T20I'],
+      ['2026-12-30 21:30', 'T20I', 'NWU Oval, Potchefstroom', '3rd T20I'],
+    ],
+  },
+  {
+    name: 'Zimbabwe tour of India',
+    season: '2026/27',
+    watch: JIOHOTSTAR,
+    teams: ['India', 'Zimbabwe'],
+    matches: [
+      ['2027-01-03 14:00', 'ODI', 'Eden Gardens, Kolkata', '1st ODI'],
+      ['2027-01-06 14:00', 'ODI', 'Rajiv Gandhi International Stadium, Hyderabad', '2nd ODI'],
+      ['2027-01-09 14:00', 'ODI', 'Wankhede Stadium, Mumbai', '3rd ODI'],
+    ],
+  },
+  {
+    name: 'Sri Lanka tour of New Zealand',
+    season: '2026/27',
+    watch: null,
+    teams: ['New Zealand', 'Sri Lanka'],
+    // Sources disagree on when the shorter matches start.
+    matches: [
+      ['2027-01-16', 'ODI', 'McLean Park, Napier', '1st ODI'],
+      ['2027-01-19', 'ODI', 'Wellington', '2nd ODI'],
+      ['2027-01-22', 'ODI', 'University Oval, Dunedin', '3rd ODI'],
+      ['2027-01-26', 'T20I', 'Hagley Oval, Christchurch', '1st T20I'],
+      ['2027-01-29', 'T20I', 'Saxton Oval, Nelson', '2nd T20I'],
+      ['2027-01-31', 'T20I', 'Saxton Oval, Nelson', '3rd T20I'],
+      ['2027-02-04 03:30', 'Test', 'Bay Oval, Mount Maunganui', '1st Test'],
+      ['2027-02-12 03:30', 'Test', 'Seddon Park, Hamilton', '2nd Test'],
+    ],
+  },
+  {
+    name: 'Australia tour of India',
+    season: '2026/27',
+    watch: JIOHOTSTAR,
+    teams: ['India', 'Australia'],
+    matches: [
+      ['2027-01-21 09:30', 'Test', 'VCA Stadium, Nagpur', '1st Test'],
+      ['2027-01-29 09:30', 'Test', 'MA Chidambaram Stadium, Chennai', '2nd Test'],
+      ['2027-02-11 09:00', 'Test', 'ACA Stadium, Guwahati', '3rd Test'],
+      ['2027-02-19 09:30', 'Test', 'JSCA Stadium, Ranchi', '4th Test'],
+      ['2027-02-27 09:30', 'Test', 'Narendra Modi Stadium, Ahmedabad', '5th Test'],
+    ],
+  },
+];

@@ -7,6 +7,8 @@ const MAX_SEEN = 40;
 
 export interface Loaded<T> {
   data: T | null;
+  /** What was shown before, to keep on the screen while something else on the same page loads. */
+  previous: T | null;
   error: string;
   retry: () => void;
 }
@@ -35,5 +37,5 @@ export function useLoad<T>(path: string): Loaded<T> {
 
   const isFresh = state.path === path;
   const data = (isFresh && state.data) || (seen.get(path) as T | undefined) || null;
-  return { data, error: isFresh ? state.error : '', retry };
+  return { data, previous: state.data, error: isFresh ? state.error : '', retry };
 }

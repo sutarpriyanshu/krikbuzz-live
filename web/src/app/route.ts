@@ -1,9 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
+export interface LeagueOptions {
+  /** The name of the series, when the league's id is `series`. */
+  series: string | null;
+  season: string | null;
+  team: string | null;
+  format: string | null;
+}
+
 export type Route =
   | { page: 'live' }
   | { page: 'leagues' }
-  | { page: 'league'; id: string; season: string | null; team: string | null }
+  | ({ page: 'league'; id: string } & LeagueOptions)
+  | { page: 'series'; team: string | null; year: string | null; women: boolean }
   | { page: 'match'; id: string }
   | { page: 'player'; id: string };
 
@@ -13,7 +22,12 @@ export function readRoute(hash: string): Route {
   const [page, part] = path.split('/');
   const id = part ? safeDecode(part) : '';
   const options = new URLSearchParams(query);
-  if (page === 'leagues') return id ? { page: 'league', id, season: options.get('season'), team: options.get('team') } : { page: 'leagues' };
+  const chosen = { season: options.get('season'), team: options.get('team'), format: options.get('format') };
+  if (page === 'leagues') return id ? { page: 'league', id, series: null, ...chosen } : { page: 'leagues' };
+  if (page === 'series') {
+    if (id) return { page: 'league', id: 'series', series: id, ...chosen };
+    return { page: 'series', team: chosen.team, year: options.get('year'), women: options.get('women') === '1' };
+  }
   if ((page === 'match' || page === 'player') && id) return { page, id };
   return { page: 'live' };
 }
@@ -26,10 +40,16 @@ function safeDecode(text: string): string {
   }
 }
 
-export function leagueLink(id: string, options: { season?: string | null; team?: string | null } = {}): string {
+export function leagueLink(id: string, { series, ...options }: Partial<LeagueOptions> = {}): string {
+  const path = series ? `series/${encodeURIComponent(series)}` : `leagues/${encodeURIComponent(id)}`;
+  return `#/${path}${queryOf(options)}`;
+}
+export const seriesLink = (options: { team?: string; year?: string; women?: boolean } = {}) => `#/series${queryOf({ ...options, women: options.women ? '1' : '' })}`;
+
+export function queryOf(options: Record<string, string | null | undefined>): string {
   const chosen = Object.entries(options).filter((entry): entry is [string, string] => Boolean(entry[1]));
   const query = new URLSearchParams(chosen).toString();
-  return `#/leagues/${encodeURIComponent(id)}${query && `?${query}`}`;
+  return query && `?${query}`;
 }
 export const matchLink = (id: string) => `#/match/${encodeURIComponent(id)}`;
 export const playerLink = (id: string) => `#/player/${encodeURIComponent(id)}`;

@@ -1,7 +1,8 @@
-import type { Fixture, ResultSummary, Watch } from '@leagues/types';
+import type { Fixture, Format, ResultSummary, SeriesSummary } from '@leagues/types';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { matchLink } from '../app/route';
-import { dateOf, dayOf, timeOf } from './format';
+import { leagueLink, matchLink } from '../app/route';
+import { plural } from '../feed/describe';
+import { dateOf, fixtureDay, fixtureTime, timeOf } from './format';
 import type { Loaded } from './useLoad';
 
 /** The band at the top of every league page. */
@@ -48,9 +49,9 @@ export function PageBody({ children }: { children: ReactNode }) {
   );
 }
 
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+export function Panel({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="bg-surface md:rounded-xl">
+    <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className="scroll-mt-3 bg-surface outline-none! md:rounded-xl">
       <h3 className="title px-4 pt-4 pb-2">{title}</h3>
       {children}
     </section>
@@ -86,16 +87,17 @@ export function Waiting({ of, loaded }: { of: string; loaded: Loaded<unknown> })
 const sidesOf = ({ teams, stage }: Fixture) => (teams ? teams.join(' v ') : (stage ?? 'Teams to be decided'));
 
 /** A match that is on now. Krikbuzz doesn't follow it, so the whole card opens the service that shows it. */
-export function LiveFixture({ fixture, watch, league }: { fixture: Fixture; watch: Watch | null; league?: string }) {
+export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: string | null }) {
+  const { watch } = fixture;
   const content = (
     <>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
           <span className="rounded bg-white px-1.5 text-wicket">On now</span>
-          {[league, fixture.teams && fixture.stage, fixture.venue].filter(Boolean).join(', ')}
+          {[contest, fixture.teams && fixture.stage, fixture.venue].filter(Boolean).join(', ')}
         </span>
         <span className="mt-1 block font-display text-2xl leading-tight md:text-3xl md:leading-tight">{sidesOf(fixture)}</span>
-        <span className="mt-1 block text-sm">Started {timeOf(fixture.startsAt)}, by the schedule</span>
+        <span className="mt-1 block text-sm">{fixture.day && `Day ${fixture.day}. `}Started {timeOf(fixture.startsAt)}, by the schedule</span>
       </span>
       {watch && (
         <span className="flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-white px-5 font-semibold text-[#141518]">
@@ -114,36 +116,88 @@ export function LiveFixture({ fixture, watch, league }: { fixture: Fixture; watc
   );
 }
 
-export function FixtureRow({ fixture }: { fixture: Fixture }) {
+/** `withContest` names the series, for lists that mix several. */
+export function FixtureRow({ fixture, withContest }: { fixture: Fixture; withContest?: boolean }) {
+  const { teams, stage, venue, phase, day, series } = fixture;
   return (
     <li className="flex gap-4 px-4 py-3">
       <p className="w-20 shrink-0 font-score text-lg leading-snug font-semibold">
-        {dayOf(fixture.startsAt)}
-        <span className="block text-base font-medium text-muted">{timeOf(fixture.startsAt)}</span>
+        {fixtureDay(fixture)}
+        <span className="block text-base leading-tight font-medium text-muted">{fixtureTime(fixture)}</span>
       </p>
       <p className="min-w-0 flex-1 font-semibold">
         {sidesOf(fixture)}
         <span className="block text-sm font-normal text-muted">
-          {[fixture.teams ? fixture.stage : 'Teams to be decided', fixture.teams && fixture.venue].filter(Boolean).join(', ')}
+          {[teams ? stage : 'Teams to be decided', phase === 'upcoming' && day && day > 1 && `day ${day}`, venue].filter(Boolean).join(', ')}
         </span>
-        {fixture.phase === 'awaited' && <span className="block text-sm font-normal text-muted">Finished. The scorecard is on its way.</span>}
+        {withContest && series && <span className="block text-sm font-normal text-muted">{series}</span>}
+        {phase === 'awaited' && <span className="block text-sm font-normal text-muted">Finished. The scorecard arrives in a day or two.</span>}
       </p>
     </li>
   );
 }
 
-export function ResultRow({ match, league }: { match: ResultSummary; league?: string }) {
+const INTERNATIONAL: Format[] = ['Test', 'ODI', 'T20I'];
+export const isInternational = (format: Format) => INTERNATIONAL.includes(format);
+
+/** `withContest` names the league or series, for lists that mix several. */
+export function ResultRow({ match, withContest }: { match: ResultSummary; withContest?: boolean }) {
+  const { playedOn, contest, season, format, stage, venue, teams, result } = match;
   return (
     <li>
       <a href={matchLink(match.id)} className="block px-4 py-3 -outline-offset-3! hover:bg-page">
-        <span className="block text-sm text-muted">{[dateOf(match.playedOn), league && `${league} ${match.season}`, match.stage, match.venue].filter(Boolean).join(', ')}</span>
-        {match.teams.map(({ team, score }) => (
+        <span className="block text-sm text-muted">
+          {[isInternational(format) && format, dateOf(playedOn), withContest && `${contest} ${season}`, stage, venue].filter(Boolean).join(', ')}
+        </span>
+        {teams.map(({ team, score }) => (
           <span key={team} className="flex justify-between gap-3 font-score text-xl leading-snug font-semibold">
             <span className="min-w-0 truncate">{team}</span>
             <span className="shrink-0 tabular-nums">{score ?? ''}</span>
           </span>
         ))}
-        <span className="mt-0.5 block text-sm">{match.result}</span>
+        <span className="mt-0.5 block text-sm">{result}</span>
+      </a>
+    </li>
+  );
+}
+
+export function Choice({ label, value, options, all, onChoose }: { label: string; value: string; options: string[]; all?: [value: string, name: string]; onChoose: (value: string) => void }) {
+  return (
+    <label className="min-w-0 text-sm font-medium">
+      {label}
+      <select
+        value={value}
+        onChange={(event) => onChoose(event.target.value)}
+        className="mt-1 block min-h-11 max-w-full rounded-lg bg-white px-3 text-base font-semibold text-[#141518]"
+      >
+        {all && <option value={all[0]}>{all[1]}</option>}
+        {options.map((option) => (
+          <option key={option}>{option}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Why sums can differ from the ones on television. */
+export const MISSING_NOTE =
+  "Cricsheet leaves out all men's matches of Afghanistan, and some older matches are missing. So men's international figures can be lower than the official ones.";
+
+export function SeriesRow({ series }: { series: SeriesSummary }) {
+  const { name, season, formats, live, next, last, matches } = series;
+  return (
+    <li>
+      <a href={leagueLink('series', { series: name, season })} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-page">
+        {live.length > 0 && <span className="mr-2 rounded bg-wicket px-1.5 text-sm font-semibold text-white">On now</span>}
+        <span className="font-semibold">
+          {name} {season}
+        </span>
+        <span className="block text-sm text-muted">
+          {[formats.map((format) => `${format}s`).join(', '), matches > 0 && plural(matches, 'scorecard')].filter(Boolean).join(' · ')}
+        </span>
+        <span className="block text-sm text-muted">
+          {next ? `Next: ${next.stage}, ${fixtureDay(next)}${next.hasTime ? `, ${timeOf(next.startsAt)}` : ''}` : last && `Last match on ${dateOf(last)}`}
+        </span>
       </a>
     </li>
   );

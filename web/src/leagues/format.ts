@@ -1,9 +1,15 @@
-import type { Figures } from '@leagues/types';
+import type { CardInnings, Figures, Fixture } from '@leagues/types';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** A date without a time, which is the date at the ground and stays the same in every time zone. */
 export const dateOf = (playedOn: string) => day.format(new Date(playedOn));
+
+/** For a match without a start time, only the date in India is known. */
+const plannedDay = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+
+export const fixtureDay = ({ startsAt, hasTime }: Fixture) => (hasTime ? dayOf(startsAt) : plannedDay.format(new Date(startsAt)));
+export const fixtureTime = ({ startsAt, hasTime }: Fixture) => (hasTime ? timeOf(startsAt) : 'Time not known yet');
 
 /** Such as "Today", "Tomorrow" or "Sat 26 Dec", in the fan's own time zone. */
 export function dayOf(startsAt: string, now = new Date()): string {
@@ -28,3 +34,9 @@ export const economy = (f: { conceded: number; ballsBowled: number }) => ratio(f
 export const bowlingAverage = (f: Figures) => ratio(f.conceded, f.wickets);
 export const highest = (f: Figures) => (f.highest === null ? '–' : `${f.highest}${f.highestNotOut ? '*' : ''}`);
 export const best = (f: Figures) => (f.bestWickets === null ? '–' : `${f.bestWickets}/${f.bestRuns}`);
+
+/** Such as "245", "156/3" or "300/7 dec". */
+export const totalOf = ({ runs, wickets, declared }: CardInnings) => `${runs}${wickets === 10 ? '' : `/${wickets}`}${declared ? ' dec' : ''}`;
+/** Overs, or just balls where an over doesn't have six. */
+export const lengthOf = (balls: number, perOver = 6) => (perOver === 6 ? oversOf(balls) : `${balls} balls`);
+export const matchCount = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'match' : 'matches'}`;
