@@ -2,10 +2,12 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connect, runMigrations } from '../src/db/client.js';
-import { leagueLoads, leagueMatches, playerNames } from '../src/db/schema.js';
+import { leagueLoads, leagueMatches, playerNames, playerPhotos } from '../src/db/schema.js';
 import { PLANNED_SERIES, SCHEDULES } from '../src/leagues/fixtures.js';
 import { SOURCES } from '../src/leagues/leagues.js';
 import { loadMatches, loadNames } from '../src/leagues/loader.js';
+import { loadPhotos, plainText, readRegister } from '../src/leagues/photos.js';
+import { RANKED_PLAYERS, RANKINGS } from '../src/leagues/rankings.js';
 import { openFixtures, openSeriesFixtures } from '../src/leagues/schedule.js';
 import { readMatch, scoreText } from '../src/leagues/scorecard.js';
 import { fullName, isNamed, LeagueService, wordsOf } from '../src/leagues/service.js';
@@ -225,6 +227,28 @@ describe('searching by name', () => {
   });
 });
 
+describe('rankings', () => {
+  it('cover every category the ICC has, best first', () => {
+    // Three formats for men, two for women, each with teams, batters, bowlers and all-rounders.
+    expect(new Set(RANKINGS.map(({ isWomens, format, kind }) => `${isWomens} ${format} ${kind}`)).size).toBe(20);
+    for (const { kind, rows } of RANKINGS) {
+      const ratings = rows.map(([, rating]) => rating);
+      expect(ratings).toHaveLength(5);
+      expect(ratings).toEqual([...ratings].sort((a, b) => b - a));
+      if (kind !== 'teams') for (const [name] of rows) expect(RANKED_PLAYERS[name]).toBeDefined();
+    }
+  });
+});
+
+it('reads the numbers of players from a list with quoted names', () => {
+  const csv = 'identifier,name,unique_name,key_bcci,key_cricinfo,key_cricinfo_2\nabc,"Smith, J","Smith, J",7,11,12\ndef,A,A,,,\n';
+  expect(readRegister(csv).slice(0, 2)).toEqual([
+    { playerId: 'abc', numbers: ['11', '12'] },
+    { playerId: 'def', numbers: [] },
+  ]);
+  expect(plainText('<a href="x">Tom &amp; Co</a>\n')).toBe('Tom & Co');
+});
+
 it('shows a first name only when it surely belongs to the player', () => {
   expect(fullName('V Kohli', ['Kohli', 'Virat Kohli'])).toBe('Virat Kohli');
   expect(fullName('MS Dhoni', ['Mahi', 'Rahul Dhoni'])).toBe('MS Dhoni');
@@ -285,9 +309,48 @@ describe('stored leagues', () => {
   it('finds a player by another name', async () => {
     await load();
     expect(await loadNames(db, url, { force: true })).toBe(2);
-    for (const query of ['hari', 'skipper']) expect((await service().search(query)).players).toEqual([{ id: id(H[0]), name: 'Hari PlayerA', team: 'Perth Scorchers', matches: 2 }]);
+    for (const query of ['hari', 'skipper']) expect((await service().search(query)).players).toEqual([{ id: id(H[0]), name: 'Hari PlayerA', team: 'Perth Scorchers', matches: 2, photo: null }]);
     expect((await service().player(id(H[0]))).name).toBe('Hari PlayerA');
     await db.delete(playerNames);
+  });
+
+  it('shows free photos with their author, and waits when Wikimedia is busy', async () => {
+    await load();
+    let isBusy = true;
+    let height = 600;
+    const wiki = createServer((request, response) => {
+      const send = (body: unknown) => response.end(JSON.stringify(body));
+      if (request.url === '/register/people.csv') return response.end(`identifier,name,key_cricinfo\n${id(H[0])},A,11\n${id(H[1]!)},B,12\n`);
+      if (request.url!.startsWith('/sparql')) return send({ results: { bindings: [{ id: { value: '11' }, image: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/One%20player.jpg' } }] } });
+      if (isBusy) {
+        isBusy = false;
+        return response.writeHead(429, { 'retry-after': '0.01' }).end();
+      }
+      const extmetadata = { Artist: { value: '<b>Ann</b>' }, LicenseShortName: { value: 'CC BY 4.0' }, LicenseUrl: { value: 'javascript:alert(1)' } };
+      const picture = { thumburl: 'https://thumb.example/a/b/500px-One.jpg?from=api', thumbwidth: 500, thumbheight: height, descriptionurl: 'https://commons.example/One', extmetadata };
+      send({ query: { pages: [{ title: 'File:One player.jpg', imageinfo: [picture] }, { title: 'File:Odd.jpg', imageinfo: [{ ...picture, extmetadata: [] }] }] } });
+    });
+    await new Promise<void>((resolve) => wiki.listen(0, '127.0.0.1', resolve));
+    const at = `http://127.0.0.1:${(wiki.address() as AddressInfo).port}`;
+    const loadAll = () => loadPhotos(db, { url: at, wikidata: `${at}/sparql`, commons: `${at}/api`, force: true });
+
+    expect(await loadAll()).toBe(1);
+    expect((await service().player(id(H[0]))).photo).toEqual({
+      url: 'https://upload.wikimedia.org/a/b/500px-One.jpg',
+      small: 'https://upload.wikimedia.org/a/b/250px-One.jpg',
+      ratio: 0.83,
+      author: 'Ann',
+      licence: 'CC BY 4.0',
+      licenceUrl: null,
+      page: 'https://commons.example/One',
+    });
+    expect((await service().player(id(H[1]!))).photo).toBeNull();
+    // A small square of a wide photo could miss the player.
+    height = 300;
+    await loadAll();
+    expect((await service().detail('bbl')).leaders.runs[0]!.photo).toBeNull();
+    wiki.close();
+    await db.delete(playerPhotos);
   });
 
   it('calls a season by its year where fans do', async () => {
@@ -306,7 +369,7 @@ describe('stored leagues', () => {
     expect(detail.teams).toHaveLength(8);
     expect(detail.fixtures.some(({ startsAt }) => startsAt === '2026-12-20T08:15:00.000Z')).toBe(false);
     expect(detail.results).toMatchObject([{ id: '1', teams: [{ team: 'Perth Scorchers', score: '10/0 (0.2)' }, { score: '0/1 (0.1)' }], result: 'Perth Scorchers won by 10 runs' }]);
-    expect(detail.leaders.runs).toEqual([{ playerId: id(H[0]), name: H[0], team: 'Perth Scorchers', matches: 1, value: 10 }]);
+    expect(detail.leaders.runs).toEqual([{ playerId: id(H[0]), photo: null, name: H[0], team: 'Perth Scorchers', matches: 1, value: 10 }]);
     expect(detail.leaders.wickets).toMatchObject([{ name: H[10], value: 1 }]);
 
     const before = await service().detail('bbl', { season: '2025/26' });

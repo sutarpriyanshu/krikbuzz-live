@@ -1,9 +1,10 @@
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { leagueLoads, leagueMatches, leaguePerformances as line, leaguePlayers, playerNames } from '../db/schema.js';
+import { leagueLoads, leagueMatches, leaguePerformances as line, leaguePlayers, playerNames, playerPhotos } from '../db/schema.js';
 import { ApiError } from '../errors.js';
 import { PLANNED_SERIES } from './fixtures.js';
 import { FORMATS, hasCards, leagueById, LEAGUES, MAIN_TEAMS, SERIES } from './leagues.js';
+import { RANKED_PLAYERS, RANKINGS, RANKINGS_AS_OF, RANKINGS_URL } from './rankings.js';
 import { openFixtures, openSeriesFixtures, plannedSeries, scheduledTeams, seasonAhead } from './schedule.js';
 import { scoreText, type InningsTotal } from './scorecard.js';
 import {
@@ -17,6 +18,8 @@ import {
   type LeagueMatch,
   type LeagueSummary,
   type Player,
+  type RankingBoard,
+  type Rankings,
   type ResultSummary,
   type SearchResults,
   type SeriesList,
@@ -45,7 +48,7 @@ interface PlayedMatch {
 }
 interface SearchIndex {
   teams: SearchResults['teams'];
-  players: (SearchResults['players'][number] & { names: string[][] })[];
+  players: (Omit<SearchResults['players'][number], 'photo'> & { names: string[][] })[];
 }
 interface DetailOptions {
   /** The name of the series, if `id` is `series`. */
@@ -219,6 +222,23 @@ export class LeagueService {
     return { ...toResult(match), card: match.card };
   }
 
+  /** The ICC's rankings, with a link and a photo for each player who has them here. */
+  rankings(): Promise<Rankings> {
+    return this.keep('rankings', async () => {
+      const ids = Object.values(RANKED_PLAYERS).map(({ id }) => id);
+      const [stored, photos] = await Promise.all([this.db.select({ id: leaguePlayers.id }).from(leaguePlayers).where(inArray(leaguePlayers.id, ids)), this.photosOf(ids)]);
+      const known = new Set(stored.map(({ id }) => id));
+      const boards = RANKED.map((board) => ({
+        ...board,
+        rows: board.rows.map((row) => {
+          const player = RANKED_PLAYERS[row.name];
+          return { ...row, player: player ? { ...player, id: known.has(player.id) ? player.id : null, photo: photos.get(player.id) ?? null } : null };
+        }),
+      }));
+      return { asOf: RANKINGS_AS_OF, url: RANKINGS_URL, boards };
+    });
+  }
+
   player(id: string): Promise<Player> {
     return this.keep(`player ${id}`, () => this.loadPlayer(id));
   }
@@ -243,6 +263,8 @@ export class LeagueService {
     // "India" means India before Mumbai Indians, and never their matches.
     const teams = [...new Set([...sides.flatMap(({ exact }) => exact), ...sides.flatMap(({ found }) => found)])];
     const named = sides.map(({ exact, found }) => [...new Set((exact.length > 0 ? exact : found).map(({ name }) => name))]);
+    const players = index.players.filter((player) => player.names.some((name) => isNamed(name, words))).slice(0, 12);
+    const photos = await this.photosOf(players.map(({ id }) => id));
     const isMeeting = named.length > 1;
     const isBetween = (item: SeriesSummary) => item.teams.length === 2 && named.every((names) => names.some((name) => item.teams.includes(name)));
     return {
@@ -252,12 +274,15 @@ export class LeagueService {
         .filter((item) => (isMeeting ? isBetween(item) : allMatch(words, wordsOf(`${item.name} ${item.season}`))))
         .slice(0, 6)
         .map(({ name, season: played }) => ({ name, season: played })),
-      players: index.players
-        .filter((player) => player.names.some((name) => isNamed(name, words)))
-        .slice(0, 12)
-        .map(({ names: _, ...player }) => player),
+      players: players.map(({ names: _, ...player }) => ({ ...player, photo: photos.get(player.id) ?? null })),
       matches: named.every((names) => names.length > 0) ? await this.matchesOf(named.slice(0, 2)) : [],
     };
+  }
+
+  /** Small photos, by player. */
+  private async photosOf(ids: string[]): Promise<Map<string, string | null>> {
+    const rows = await this.db.select().from(playerPhotos).where(inArray(playerPhotos.playerId, ids));
+    return new Map(rows.map(({ playerId, photo }) => [playerId, photo.small]));
   }
 
   private find(id: string, seriesName = ''): Contest {
@@ -412,7 +437,8 @@ export class LeagueService {
     const boards = { runs: top('runs'), wickets: top('wickets'), sixes: top('sixes'), hundreds: top('hundreds') };
     const ids = [...new Set(Object.values(boards).flatMap((board) => board.map(({ playerId }) => playerId)))];
     const names = new Map((await this.db.select().from(leaguePlayers).where(inArray(leaguePlayers.id, ids))).map(({ id, name }) => [id, name]));
-    const named = (board: Omit<Leader, 'name'>[]) => board.map((leader): Leader => ({ ...leader, name: names.get(leader.playerId) ?? '' }));
+    const photos = await this.photosOf(ids);
+    const named = (board: Omit<Leader, 'name' | 'photo'>[]) => board.map((leader): Leader => ({ ...leader, name: names.get(leader.playerId) ?? '', photo: photos.get(leader.playerId) ?? null }));
     return { runs: named(boards.runs), wickets: named(boards.wickets), sixes: named(boards.sixes), hundreds: named(boards.hundreds) };
   }
 
@@ -427,7 +453,7 @@ export class LeagueService {
       .where(and(ofPlayer, eq(line.turn, 0)))
       .orderBy(...newestFirst)
       .limit(RECENT);
-    const [[player], [total], byFormat, byLeague, playedFor, rows, names] = await Promise.all([
+    const [[player], [total], byFormat, byLeague, playedFor, rows, names, [picture]] = await Promise.all([
       this.db.select().from(leaguePlayers).where(eq(leaguePlayers.id, id)),
       this.db.select(figureColumns).from(line).where(ofPlayer),
       this.db.select({ format, ...span, ...figureColumns }).from(line).innerJoin(leagueMatches, withMatch).where(ofPlayer).groupBy(format),
@@ -446,6 +472,7 @@ export class LeagueService {
         .where(and(ofPlayer, inArray(line.matchId, latest)))
         .orderBy(...newestFirst, line.turn),
       this.db.select({ name: playerNames.name }).from(playerNames).where(eq(playerNames.playerId, id)),
+      this.db.select().from(playerPhotos).where(eq(playerPhotos.playerId, id)),
     ]);
     if (!player || !total?.matches) throw new ApiError(404, 'player_not_found', 'There is no such player.');
 
@@ -468,6 +495,8 @@ export class LeagueService {
     return {
       id,
       name: fullName(player.name, names.map(({ name }) => name)),
+      photo: picture?.photo ?? null,
+      rankings: RANKED.flatMap(({ format, kind, rows }) => rows.filter(({ name }) => RANKED_PLAYERS[name]?.id === id).map(({ rank, rating }) => ({ rank, format, kind, rating }))),
       teams: playedFor.map(({ team }) => team),
       total: total satisfies Figures,
       career: [
@@ -543,6 +572,12 @@ export class LeagueService {
     return answer as Promise<T>;
   }
 }
+
+/** Equal ratings share the better rank, as the ICC does. */
+const RANKED: (Omit<RankingBoard, 'rows'> & { rows: { rank: number; name: string; rating: number }[] })[] = RANKINGS.map(({ rows, ...board }) => ({
+  ...board,
+  rows: rows.map(([name, rating]) => ({ rank: rows.findIndex((row) => row[1] === rating) + 1, name, rating })),
+}));
 
 const contestName = (match: { league: string; event: string }) => leagueById(match.league)?.name ?? match.event;
 

@@ -32,6 +32,12 @@ export function leagueRoutes(app: FastifyInstance, { leagues }: { leagues: Leagu
     return list;
   });
 
+  app.get('/api/rankings', { config }, async (_request, reply) => {
+    const rankings = await leagues.rankings();
+    brief(reply);
+    return rankings;
+  });
+
   app.get('/api/league-matches/:id', { config }, async (request, reply) => {
     const match = await leagues.match(params.parse(request.params).id);
     brief(reply);

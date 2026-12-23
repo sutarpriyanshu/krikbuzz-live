@@ -25,7 +25,9 @@ export function App() {
           <AccountMenu {...account} />
         </div>
       </header>
-      <main>{isLive ? <MatchScreen matchId="demo" account={account} /> : <Leagues route={route} />}</main>
+      <main className={isLive ? '' : 'retro min-h-dvh bg-page text-ink'}>
+        {isLive ? <MatchScreen matchId="demo" account={account} /> : <Leagues route={route} />}
+      </main>
     </>
   );
 }

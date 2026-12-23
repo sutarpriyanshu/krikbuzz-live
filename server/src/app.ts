@@ -76,7 +76,9 @@ export async function buildApp({ config, db, matches, predictions, chat, ask, su
     return reply.code(status).send({ error: { code, message: error.message } });
   });
 
-  await app.register(helmet);
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'https://upload.wikimedia.org'] } },
+  });
   await app.register(compress);
   await app.register(rateLimit, {
     global: false,

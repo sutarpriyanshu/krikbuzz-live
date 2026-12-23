@@ -35,7 +35,7 @@ export function MatchPage({ id }: { id: string }) {
       </PageHead>
       <PageBody>
         {(card.toss || card.playerOfMatch.length > 0 || card.superOvers.length > 0) && (
-          <div className="space-y-1 bg-surface p-4 md:rounded-xl">
+          <div className="card space-y-1 p-4">
             {card.playerOfMatch.length > 0 && (
               <p>
                 <span className="font-semibold">Player of the match:</span> {card.playerOfMatch.join(', ')}
@@ -78,9 +78,9 @@ function Innings({ inn, turn, against }: { inn: CardInnings; turn: number; again
     penalty && plural(penalty, 'penalty run'),
   ].filter(Boolean);
   return (
-    <section aria-label={turn ? title : `${inn.team} innings`} className="bg-surface pb-4 md:rounded-xl">
+    <section aria-label={turn ? title : `${inn.team} innings`} className="card overflow-hidden pb-4">
       <h3 className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
-        <span className="title">{title}</span>
+        <span className="title-striped">{title}</span>
         <span className="shrink-0 font-display text-3xl tabular-nums">
           {totalOf(inn)} <span className="text-lg text-muted">({lengthOf(inn.balls, perOver)})</span>
         </span>

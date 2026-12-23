@@ -6,6 +6,7 @@ import yauzl from 'yauzl';
 import type { Db } from '../db/client.js';
 import { leagueLoads, leagueMatches, leaguePerformances, leaguePlayers, playerNames } from '../db/schema.js';
 import { SOURCES, leagueById, type Source } from './leagues.js';
+import { loadPhotos } from './photos.js';
 import { readMatch } from './scorecard.js';
 
 const LOAD_LOCK = 727_003;
@@ -44,6 +45,7 @@ export function startLeagueLoads(options: { pool: pg.Pool; db: Db; url: string; 
       const jobs = [
         ...SOURCES.map((source) => ({ what: `matches from ${source.file}`, load: () => loadMatches(db, source, url, { signal }) })),
         { what: 'names of players', load: () => loadNames(db, url, { signal }) },
+        { what: 'photos of players', load: () => loadPhotos(db, { url, signal }) },
       ];
       for (const { what, load } of jobs) {
         if (signal.aborted) return;

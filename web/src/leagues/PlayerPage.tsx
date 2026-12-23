@@ -1,22 +1,33 @@
-import type { CareerRow, Format, Player } from '@leagues/types';
+import type { CareerRow, Format, Photo, Player } from '@leagues/types';
 import { leagueLink, matchLink } from '../app/route';
 import { usePageColours } from '../app/teams';
 import { battingAverage, best, bowlingAverage, dateOf, economy, highest, lengthOf, oversOf, strikeRate } from './format';
 import { isInternational, MISSING_NOTE, PageBody, PageHead, Panel, Waiting } from './parts';
+import { PlayerPhoto } from './PlayerPhoto';
+import { roleOf } from './RankingsPage';
 import { useLoad } from './useLoad';
 
 export function PlayerPage({ id }: { id: string }) {
   usePageColours();
   const loaded = useLoad<{ player: Player }>(`/api/players/${encodeURIComponent(id)}`);
   if (!loaded.data) return <Waiting of="The player" loaded={loaded} />;
-  const { name, teams, total, career, recent } = loaded.data.player;
+  const { name, teams, total, career, recent, photo, rankings } = loaded.data.player;
   const bats = total.innings > 0;
   const bowls = total.ballsBowled > 0;
   return (
     <>
-      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title={name}>
+      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title={name} aside={<PlayerCard name={name} team={teams[0] ?? ''} photo={photo} />}>
+        {rankings.length > 0 && (
+          <ul aria-label="ICC rankings" className="mt-3 mb-3 flex flex-wrap gap-2">
+            {rankings.map((ranking) => (
+              <li key={roleOf(ranking)} className="rounded-md bg-mustard px-2.5 py-1 font-score text-lg font-semibold text-[#1f1811]">
+                No. {ranking.rank} {roleOf(ranking)}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="mt-1 text-muted">Has played for {teams.join(', ')}</p>
-        <dl className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4 md:grid-cols-6">
+        <dl className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4">
           <Stat name="Matches" value={total.matches} />
           {bats && <Stat name="Runs" value={total.runs} />}
           {bats && <Stat name="Highest" value={highest(total)} />}
@@ -79,6 +90,42 @@ export function PlayerPage({ id }: { id: string }) {
         </Panel>
       </PageBody>
     </>
+  );
+}
+
+/** Looks like an old trading card. */
+function PlayerCard({ name, team, photo }: { name: string; team: string; photo: Photo | null }) {
+  // A wide photo is shown whole, because the player can stand anywhere in it.
+  const isWide = photo !== null && photo.ratio > 1;
+  return (
+    <figure className={`mx-auto shrink-0 sm:mx-0 ${isWide ? 'w-64 md:w-80' : 'w-48 md:w-60'}`}>
+      <div className="-rotate-2 rounded-xl border-2 border-[#1f1811] bg-[#fffaf0] p-2.5 text-[#1f1811] shadow-[5px_5px_0_#1f1811]">
+        <PlayerPhoto
+          name={name}
+          src={photo?.url ?? null}
+          ratio={isWide ? photo.ratio : 4 / 5}
+          className="w-full rounded-md border-2 border-[#1f1811]"
+          initialsSize="text-8xl"
+        />
+        <span className="block truncate pt-2 text-center font-score text-xl leading-tight font-semibold uppercase">{team}</span>
+      </div>
+      {photo && (
+        <figcaption className="mt-4 text-sm text-muted">
+          Photo:{' '}
+          <a href={photo.page} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2">
+            {photo.author}
+          </a>
+          ,{' '}
+          {photo.licenceUrl ? (
+            <a href={photo.licenceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              {photo.licence}
+            </a>
+          ) : (
+            photo.licence
+          )}
+        </figcaption>
+      )}
+    </figure>
   );
 }
 

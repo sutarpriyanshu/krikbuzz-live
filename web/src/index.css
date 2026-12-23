@@ -33,6 +33,30 @@
   --line: rgb(255 255 255 / 0.45);
 }
 
+/* The pages about real cricket look like old programmes and trading cards: cream paper, thick edges, stripes. */
+.retro {
+  --page: #f6ead0;
+  --surface: #fffaf0;
+  --ink: #1f1811;
+  --muted: #645644;
+  --line: #e2d3b4;
+  --edge: #1f1811;
+  --mustard: #f2b632;
+  --rust: #d9502e;
+  --teal: #1d7f78;
+}
+
+@media (prefers-color-scheme: dark) {
+  .retro {
+    --page: #17120d;
+    --surface: #241d16;
+    --ink: #fbf1dc;
+    --muted: #c2b294;
+    --line: #423627;
+    --edge: #6b5840;
+  }
+}
+
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -42,6 +66,8 @@
   --color-danger: var(--danger);
   --color-team: var(--team);
   --color-team-deep: var(--team-deep);
+  --color-edge: var(--edge);
+  --color-mustard: var(--mustard);
   --color-six: #ffd02e;
   --color-on-six: #141518;
   --color-wicket: #cf1427;
@@ -134,7 +160,38 @@
     @apply min-h-12 min-w-0 rounded-lg border-2 border-line bg-surface px-3 text-base placeholder:text-muted focus:border-ink;
   }
 
+  .card {
+    @apply rounded-xl border-2 border-edge bg-surface shadow-[4px_4px_0_var(--edge)];
+  }
+
+  /* Faint enough for text on top. */
+  .rays {
+    background-image: repeating-conic-gradient(from 0deg at 88% 0%, rgb(255 255 255 / 0.07) 0deg 7deg, transparent 7deg 14deg);
+  }
+
+  .rays-card {
+    background-image: repeating-conic-gradient(from 0deg at 50% 60%, #f2b632 0deg 12deg, #f7cf6e 12deg 24deg);
+  }
+
+  .stripes {
+    height: 18px;
+    background: linear-gradient(var(--mustard) 0 33.4%, var(--rust) 33.4% 66.7%, var(--teal) 66.7%);
+  }
+
   .title {
     @apply font-display text-2xl leading-tight font-normal;
+  }
+
+  .title-striped {
+    @apply flex items-center gap-2.5 font-display text-2xl leading-tight font-normal;
+  }
+
+  .title-striped::before {
+    content: '';
+    width: 18px;
+    height: 0.95em;
+    flex: none;
+    transform: skewX(-12deg);
+    background: linear-gradient(90deg, var(--mustard) 0 33.4%, var(--rust) 33.4% 66.7%, var(--teal) 66.7%);
   }
 }

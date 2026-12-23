@@ -6,7 +6,7 @@ import { dateOf, fixtureDay, fixtureTime, timeOf } from './format';
 import type { Loaded } from './useLoad';
 
 /** The band at the top of every league page. */
-export function PageHead({ back, title, children }: { back?: { href: string; label: string }; title: string; children?: ReactNode }) {
+export function PageHead({ back, title, aside, children }: { back?: { href: string; label: string }; title: string; aside?: ReactNode; children?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = `${title} | Krikbuzz Live`;
@@ -14,27 +14,37 @@ export function PageHead({ back, title, children }: { back?: { href: string; lab
     heading.current?.focus({ preventScroll: true });
   }, [title]);
   return (
-    <div className="on-team bg-team text-ink">
+    <div className="on-team rays bg-team text-ink">
       <div className="mx-auto max-w-5xl px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-9">
         {back && (
           <a href={back.href} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
             {back.label}
           </a>
         )}
-        <h2 ref={heading} tabIndex={-1} className="font-display text-4xl leading-tight text-balance uppercase outline-none! md:text-6xl md:leading-tight">
-          {title}
-        </h2>
-        {children}
+        <div className={aside ? 'flex flex-col gap-6 pt-2 sm:flex-row md:gap-10' : ''}>
+          {aside}
+          <div className="min-w-0 flex-1">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="font-display text-4xl leading-tight text-balance uppercase outline-none! [text-shadow:3px_3px_0_var(--team-deep)] md:text-6xl md:leading-tight"
+            >
+              {title}
+            </h2>
+            {children}
+          </div>
+        </div>
       </div>
+      <div className="stripes" />
     </div>
   );
 }
 
 export function PageBody({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-5 pt-3 pb-10 md:px-8 md:pt-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-3 pt-5 pb-10 md:px-8 md:pt-8">
       {children}
-      <p className="px-4 text-sm text-muted md:px-0">
+      <p className="px-1 text-sm text-muted md:px-0">
         Results and figures contain information from{' '}
         <a href="https://cricsheet.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">
           Cricsheet
@@ -43,7 +53,11 @@ export function PageBody({ children }: { children: ReactNode }) {
         <a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noreferrer" className="underline underline-offset-4">
           ODC Attribution License
         </a>
-        . They arrive a day or two after a match. Schedules can change, and streaming services are the ones for India.
+        . They arrive a day or two after a match. Schedules can change, and streaming services are the ones for India. Photos are from{' '}
+        <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+          Wikimedia Commons
+        </a>
+        , and each player's page names the photographer.
       </p>
     </div>
   );
@@ -51,8 +65,8 @@ export function PageBody({ children }: { children: ReactNode }) {
 
 export function Panel({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className="scroll-mt-3 bg-surface outline-none! md:rounded-xl">
-      <h3 className="title px-4 pt-4 pb-2">{title}</h3>
+    <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className="card scroll-mt-3 outline-none!">
+      <h3 className="title-striped px-4 pt-4 pb-2">{title}</h3>
       {children}
     </section>
   );
@@ -75,7 +89,7 @@ export function Waiting({ of, loaded }: { of: string; loaded: Loaded<unknown> })
     <div role="status">
       <span className="sr-only">Loading</span>
       <div className="h-44 animate-pulse bg-team" />
-      <div className="mx-auto max-w-5xl space-y-3 px-4 py-6 md:px-8">
+      <div className="mx-auto max-w-5xl space-y-3 px-3 py-6 md:px-8">
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="h-16 animate-pulse rounded-lg bg-surface" />
         ))}
@@ -106,7 +120,7 @@ export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: s
       )}
     </>
   );
-  const look = 'flex flex-col gap-4 bg-wicket p-4 text-white md:flex-row md:items-center md:rounded-xl md:p-6';
+  const look = 'flex flex-col gap-4 rounded-xl border-2 border-edge bg-wicket p-4 text-white shadow-[4px_4px_0_var(--edge)] md:flex-row md:items-center md:p-6';
   if (!watch) return <div className={look}>{content}</div>;
   return (
     <a href={watch.url} target="_blank" rel="noreferrer" className={`${look} hover:brightness-110`}>

@@ -88,8 +88,49 @@ export interface ResultSummary {
   result: string;
 }
 
+/** From Wikimedia Commons, whose licences ask for the author's name. */
+export interface Photo {
+  /** About 500 pixels wide. */
+  url: string;
+  /** About 250 pixels wide, for lists. Null if a small one wouldn't show the player. */
+  small: string | null;
+  /** Width divided by height. */
+  ratio: number;
+  author: string;
+  licence: string;
+  licenceUrl: string | null;
+  /** The photo's own page. */
+  page: string;
+}
+
+export type RankingKind = 'teams' | 'batters' | 'bowlers' | 'allRounders';
+
+export interface RankingRow {
+  /** Equal ratings share a rank. */
+  rank: number;
+  name: string;
+  rating: number;
+  /** Null for a team. */
+  player: { id: string | null; country: string; photo: string | null } | null;
+}
+
+export interface RankingBoard {
+  isWomens: boolean;
+  format: Format;
+  kind: RankingKind;
+  rows: RankingRow[];
+}
+
+export interface Rankings {
+  asOf: string;
+  /** The ICC's page with the full lists. */
+  url: string;
+  boards: RankingBoard[];
+}
+
 export interface Leader {
   playerId: string;
+  photo: string | null;
   name: string;
   team: string;
   matches: number;
@@ -200,6 +241,9 @@ export interface CareerRow extends Figures {
 export interface Player {
   id: string;
   name: string;
+  photo: Photo | null;
+  /** Places among the first five of the ICC's rankings. */
+  rankings: { rank: number; format: Format; kind: RankingKind; rating: number }[];
   /** Latest first. */
   teams: string[];
   total: Figures;
@@ -224,7 +268,7 @@ export interface SearchResults {
   /** `league` is null for a national team. */
   teams: { name: string; league: string | null; leagueName: string; isWomens: boolean }[];
   series: { name: string; season: string }[];
-  players: { id: string; name: string; team: string; matches: number }[];
+  players: { id: string; name: string; team: string; matches: number; photo: string | null }[];
   /** Filled in when the search names teams. */
   matches: ResultSummary[];
 }

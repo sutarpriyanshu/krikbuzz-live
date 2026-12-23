@@ -1,10 +1,12 @@
 import type { LeagueSummary, SearchResults, Section, SeriesSummary } from '@leagues/types';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { leagueLink, playerLink, seriesLink } from '../app/route';
 import { usePageColours } from '../app/teams';
 import { plural } from '../feed/describe';
 import { fixtureDay, matchCount, timeOf } from './format';
 import { LiveFixture, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
+import { Avatar } from './PlayerPhoto';
+import { NumberOnes } from './RankingsPage';
 import { useLoad } from './useLoad';
 
 const TYPING_PAUSE_MS = 250;
@@ -66,9 +68,9 @@ function Dashboard() {
   ];
   return (
     <>
-      <nav aria-label="On this page" className="flex gap-2 overflow-x-auto px-4 py-1 md:px-0">
-        {[{ id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
-          <button key={id} onClick={() => goTo(id)} className="min-h-11 shrink-0 rounded-full bg-surface px-4 font-semibold hover:brightness-95">
+      <nav aria-label="On this page" className="flex gap-2 overflow-x-auto py-1">
+        {[{ id: 'rankings', short: 'ICC rankings' }, { id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
+          <button key={id} onClick={() => goTo(id)} className="min-h-11 shrink-0 rounded-lg border-2 border-edge bg-mustard px-4 font-score text-lg font-semibold text-[#1f1811] hover:brightness-95">
             {short}
           </button>
         ))}
@@ -76,6 +78,7 @@ function Dashboard() {
       {live.map(({ fixture, contest }) => (
         <LiveFixture key={fixture.id} fixture={fixture} contest={contest} />
       ))}
+      <NumberOnes />
       <Panel id="series" title="International series">
         <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
           {series.map((item) => (
@@ -156,7 +159,7 @@ function Results({ query }: { query: string }) {
         <Panel title="Players">
           <ul className="divide-y divide-line">
             {players.map((player) => (
-              <SearchRow key={player.id} href={playerLink(player.id)} title={player.name} note={`${player.team}, ${matchCount(player.matches)}`} />
+              <SearchRow key={player.id} href={playerLink(player.id)} title={player.name} picture={<Avatar name={player.name} src={player.photo} />} note={`${player.team}, ${matchCount(player.matches)}`} />
             ))}
           </ul>
         </Panel>
@@ -195,12 +198,15 @@ function Results({ query }: { query: string }) {
   );
 }
 
-function SearchRow({ href, title, note }: { href: string; title: string; note: string }) {
+function SearchRow({ href, title, note, picture }: { href: string; title: string; note: string; picture?: ReactNode }) {
   return (
     <li>
-      <a href={href} className="block px-4 py-3 -outline-offset-3! hover:bg-page">
-        <span className="block font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{note}</span>
+      <a href={href} className="flex items-center gap-3 px-4 py-3 -outline-offset-3! hover:bg-page">
+        {picture}
+        <span className="min-w-0">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-muted">{note}</span>
+        </span>
       </a>
     </li>
   );

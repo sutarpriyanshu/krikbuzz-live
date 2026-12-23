@@ -13,6 +13,7 @@ export type Route =
   | { page: 'leagues' }
   | ({ page: 'league'; id: string } & LeagueOptions)
   | { page: 'series'; team: string | null; year: string | null; women: boolean }
+  | { page: 'rankings'; women: boolean; format: string | null }
   | { page: 'match'; id: string }
   | { page: 'player'; id: string };
 
@@ -28,6 +29,7 @@ export function readRoute(hash: string): Route {
     if (id) return { page: 'league', id: 'series', series: id, ...chosen };
     return { page: 'series', team: chosen.team, year: options.get('year'), women: options.get('women') === '1' };
   }
+  if (page === 'rankings') return { page: 'rankings', women: options.get('women') === '1', format: chosen.format };
   if ((page === 'match' || page === 'player') && id) return { page, id };
   return { page: 'live' };
 }
@@ -45,6 +47,8 @@ export function leagueLink(id: string, { series, ...options }: Partial<LeagueOpt
   return `#/${path}${queryOf(options)}`;
 }
 export const seriesLink = (options: { team?: string; year?: string; women?: boolean } = {}) => `#/series${queryOf({ ...options, women: options.women ? '1' : '' })}`;
+
+export const rankingsLink = ({ women, format }: { women?: boolean; format?: string } = {}) => `#/rankings${queryOf({ format, women: women ? '1' : '' })}`;
 
 export function queryOf(options: Record<string, string | null | undefined>): string {
   const chosen = Object.entries(options).filter((entry): entry is [string, string] => Boolean(entry[1]));

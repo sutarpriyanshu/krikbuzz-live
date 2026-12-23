@@ -1,6 +1,6 @@
 import type { CardInnings, Figures, Fixture } from '@leagues/types';
 import { describe, expect, it } from 'vitest';
-import { leagueLink, readRoute, seriesLink } from '../src/app/route';
+import { leagueLink, rankingsLink, readRoute, seriesLink } from '../src/app/route';
 import { battingAverage, best, dayOf, economy, fixtureDay, fixtureTime, highest, lengthOf, oversOf, strikeRate, totalOf } from '../src/leagues/format';
 
 describe('addresses', () => {
@@ -17,6 +17,7 @@ describe('addresses', () => {
     const series = { series: 'Sri Lanka tour of India', season: '2026/27', format: 'T20I', team: null };
     expect(readRoute(leagueLink('series', series))).toEqual({ page: 'league', id: 'series', ...series });
     expect(readRoute(seriesLink({ team: 'India', women: true }))).toEqual({ page: 'series', team: 'India', year: null, women: true });
+    expect(readRoute(rankingsLink({ women: true, format: 'ODI' }))).toEqual({ page: 'rankings', women: true, format: 'ODI' });
     expect(readRoute(seriesLink())).toEqual({ page: 'series', team: null, year: null, women: false });
   });
 

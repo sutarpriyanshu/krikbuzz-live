@@ -79,6 +79,7 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/leagues/series?series=<name>` | Anyone | The same for an international series |
 | `GET /api/series?team=&year=&women=1` | Anyone | International `series`, by default the latest ones of the main men's teams |
 | `GET /api/league-matches/:id` | Anyone | `match` with its full scorecard |
+| `GET /api/rankings` | Anyone | The first five of all 20 ICC `boards`, and the date they are from |
 | `GET /api/players/:id` | Anyone | `player` with figures for each format, tournament and league, and the latest matches |
 | `GET /api/search?q=<text>` | Anyone | `players`, `teams`, `series`, `leagues` and `matches`, such as "virat kohli", "csk" or "stars v heat" |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
@@ -175,6 +176,8 @@ The "All cricket" pages cover real cricket, apart from the live demo match: men'
 - **Live matches are not followed.** By the schedule, the server knows when a match is on, and its card opens the service that streams it in India. New scorecards arrive a day or two after a match.
 - **What is missing:** Cricsheet leaves out Afghanistan's men's matches and some older ones, so international figures can be lower than the official ones, and the pages say so. It has no scorecards of the Vijay Hazare or Ranji Trophy. The Vijay Hazare Trophy is here with its schedule only.
 - **It fits a small free database.** Everything takes about 150 MB. The tables are "unlogged", so that loading them can't fill the disk with Postgres's log. After a database crash they are empty, and load again within an hour. Loading stops if the database grows past 280 MB.
+- **Photos come from [Wikimedia Commons](https://commons.wikimedia.org),** where they are free to use with the author's name, which each player's page shows. Wikidata says which photo belongs to which ESPNcricinfo number, and Cricsheet lists those numbers. `server/src/leagues/photos.ts` looks every three days, slowly, as Wikimedia asks. Players without a free photo get a card with their initials.
+- **ICC rankings are typed in** in `server/src/leagues/rankings.ts`, with their date, because nobody offers them as free data. The ICC changes them once a week.
 - **Schedules are typed in** in `server/src/leagues/fixtures.ts`, because no free source offers them as data. A match leaves the schedule once its result is stored. Add new seasons there, and check for changed dates now and then.
 
 ## How the offline app works

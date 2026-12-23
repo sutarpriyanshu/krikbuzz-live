@@ -5,6 +5,7 @@ import { leagueColours, usePageColours } from '../app/teams';
 import { Tabs } from '../components/Tabs';
 import { matchCount } from './format';
 import { Choice, FixtureRow, isInternational, LiveFixture, MISSING_NOTE, PageBody, PageHead, ResultRow, Waiting } from './parts';
+import { Avatar } from './PlayerPhoto';
 import { useLoad } from './useLoad';
 
 /** The tab last open in each season, for going back to it from a scorecard. */
@@ -63,8 +64,8 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
         {live.map((fixture) => (
           <LiveFixture key={fixture.id} fixture={fixture} contest={isSeries ? null : fixture.series} />
         ))}
-        {!detail.hasCards && <p className="px-4 text-muted md:px-0">Only the schedule is here. No free source publishes scorecards of the {name}.</p>}
-        <div className="bg-surface md:rounded-xl">
+        {!detail.hasCards && <p className="px-1 text-muted md:px-0">Only the schedule is here. No free source publishes scorecards of the {name}.</p>}
+        <div className="card">
           <Tabs key={tabKey} label={name} tabs={tabs} startAt={openTabs.get(tabKey)} onOpen={(tab) => openTabs.set(tabKey, tab)} />
         </div>
       </PageBody>
@@ -87,18 +88,19 @@ function Leaders({ detail: { leaders, formats, results } }: { detail: LeagueDeta
   if (leaders.runs.length === 0) return <p className="px-4 py-10 text-center text-muted">Nobody has figures here yet.</p>;
   const isMensInternational = isInternational(formats[0]!) && !results[0]?.isWomens;
   return (
-    <div className="grid md:grid-cols-2 md:gap-x-6 md:px-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6 md:px-4">
       {isMensInternational && <p className="px-4 pt-4 text-sm text-muted md:col-span-2 md:px-0">{MISSING_NOTE}</p>}
       {boards
         .filter(([, board]) => board.length > 0)
         .map(([title, board]) => (
         <section key={title} aria-label={title} className="pt-4 pb-2">
-          <h3 className="title px-4 pb-1 md:px-0">{title}</h3>
+          <h3 className="title-striped px-4 pb-1 md:px-0">{title}</h3>
           <ol className="divide-y divide-line">
             {board.map((leader, i) => (
               <li key={leader.playerId}>
                 <a href={playerLink(leader.playerId)} className="flex items-center gap-3 px-4 py-2 -outline-offset-3! hover:bg-page md:px-1">
                   <span className={`w-7 shrink-0 text-center font-display ${i === 0 ? 'text-3xl' : 'text-lg text-muted'}`}>{i + 1}</span>
+                  <Avatar name={leader.name} src={leader.photo} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{leader.name}</span>
                     <span className="block truncate text-sm text-muted">

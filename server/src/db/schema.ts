@@ -17,7 +17,7 @@ import {
 import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
-import type { Card, Format } from '../leagues/types.js';
+import type { Card, Format, Photo } from '../leagues/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
 
@@ -265,6 +265,12 @@ export const leaguePerformances = pgTable(
 export const leaguePlayers = pgTable('league_players', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+});
+
+/** Free photos of players, kept as links to Wikimedia Commons. */
+export const playerPhotos = pgTable('player_photos', {
+  playerId: text('player_id').primaryKey(),
+  photo: jsonb('photo').$type<Photo>().notNull(),
 });
 
 /** Other ways to write a player's name, such as "Virat Kohli" for "V Kohli", for the search. */
