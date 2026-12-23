@@ -42,7 +42,7 @@ export function Tabs({ label, tabs, startAt, onOpen }: Props) {
 
   return (
     <div>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto md:gap-1 border-b-2 border-ink bg-surface px-1 pt-2 md:rounded-t-xl md:px-4 md:pt-3">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto md:gap-1 border-b-2 border-ink bg-surface px-1 pt-2 md:px-4 md:pt-3">
         {tabs.map(({ name }, i) => (
           <button
             key={name}

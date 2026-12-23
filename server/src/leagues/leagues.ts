@@ -58,6 +58,9 @@ export const LEAGUES: League[] = [
   domestic('csa-t20', 'CSA T20 Challenge', 'South Africa'),
 ];
 
+/** All leagues for women have it in their name. */
+export const isWomensLeague = ({ name }: Pick<League, 'name'>) => name.includes("Women's");
+
 export const leagueById = (id: string) => LEAGUES.find((item) => item.id === id);
 
 /** International matches outside the tournaments above are stored as this league, and found by the name of their series. */

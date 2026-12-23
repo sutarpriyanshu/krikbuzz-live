@@ -32,7 +32,7 @@ function Picture({ name, src, className, initialsSize = 'text-lg', ratio }: Prop
   }, [failures, waiting]);
 
   return (
-    <span aria-hidden="true" style={{ aspectRatio: ratio }} className={`rays-card flex shrink-0 items-center justify-center overflow-hidden ${className}`}>
+    <span aria-hidden="true" style={{ aspectRatio: ratio }} className={`mown flex shrink-0 items-center justify-center overflow-hidden ${className}`}>
       {src && !waiting ? (
         <img
           src={src}
@@ -43,7 +43,7 @@ function Picture({ name, src, className, initialsSize = 'text-lg', ratio }: Prop
           className="size-full object-cover object-[50%_15%]"
         />
       ) : (
-        <span className={`font-display text-[#1f1811] ${initialsSize}`}>{initialsOf(name)}</span>
+        <span className={`font-display text-white ${initialsSize}`}>{initialsOf(name)}</span>
       )}
     </span>
   );
@@ -51,5 +51,5 @@ function Picture({ name, src, className, initialsSize = 'text-lg', ratio }: Prop
 
 /** The small one in lists. */
 export const Avatar = ({ name, src }: { name: string; src: string | null }) => (
-  <PlayerPhoto name={name} src={src} className="size-12 rounded-lg border-2 border-edge" />
+  <PlayerPhoto name={name} src={src} className="size-12 rounded-lg" />
 );

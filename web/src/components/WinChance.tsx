@@ -40,7 +40,7 @@ export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances
   const [first, second] = sides(fixture);
   const leader = !chances || percent(chances.now) === 50 ? null : chances.now > 0.5 ? first : second;
   return (
-    <section aria-labelledby="chance-heading" className="bg-surface p-4 md:rounded-xl md:p-5">
+    <section aria-labelledby="chance-heading" className="card p-4 md:p-5">
       <h2 id="chance-heading" className="title">
         {data.state.result ? 'How the match turned' : leader ? `${leader.name} are ahead` : 'Nothing between them'}
       </h2>

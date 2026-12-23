@@ -10,6 +10,7 @@ import { loadPhotos, plainText, readRegister } from '../src/leagues/photos.js';
 import { RANKED_PLAYERS, RANKINGS } from '../src/leagues/rankings.js';
 import { openFixtures, openSeriesFixtures } from '../src/leagues/schedule.js';
 import { readMatch, scoreText } from '../src/leagues/scorecard.js';
+import { outcomeFor } from '../src/leagues/teams.js';
 import { fullName, isNamed, LeagueService, wordsOf } from '../src/leagues/service.js';
 import { ball, matchFile, squad, zip } from './cricsheet.js';
 
@@ -227,6 +228,16 @@ describe('searching by name', () => {
   });
 });
 
+it.each([
+  ['India won by 5 wickets', 'won'],
+  ['West Indies won by an innings and 3 runs', 'lost'],
+  ['Tied. India won the super over', 'won'],
+  ['Tied. Oman won the super over', 'lost'],
+  ['Tied', 'tied'],
+  ['Drawn', 'drawn'],
+  ['No result', 'noResult'],
+])('knows how India did when the result was "%s"', (result, outcome) => expect(outcomeFor(['India'], result)).toBe(outcome));
+
 describe('rankings', () => {
   it('cover every category the ICC has, best first', () => {
     // Three formats for men, two for women, each with teams, batters, bowlers and all-rounders.
@@ -422,10 +433,39 @@ describe('stored leagues', () => {
 
     const found = await service().search('india');
     // Mumbai Indians come after them.
-    expect(found.teams).toMatchObject([{ league: null, isWomens: false }, { league: null, isWomens: true }, { league: 'wpl' }]);
+    expect(found.teams).toMatchObject([{ name: 'India', isWomens: false }, { name: 'India', isWomens: true }, { name: 'Mumbai Indians', contests: "Women's Premier League" }]);
     expect(found.series[0]).toEqual({ name: 'Sri Lanka tour of India', season: '2026/27' });
     expect((await service().search('sri lanka v india')).series[0]).toEqual({ name: 'Sri Lanka tour of India', season: '2026/27' });
     expect((await service().search('icc')).leagues).toHaveLength(6);
+  });
+
+  it('adds up a team, also over its earlier names', async () => {
+    files = {
+      '40.json': matchFile({ teams: ['Royal Challengers Bangalore', 'Delhi Daredevils'], season: '2016', date: '2016-05-01' }),
+      '41.json': matchFile({ teams: ['Delhi Capitals', 'Royal Challengers Bengaluru'], season: '2026', date: '2026-05-01', info: { event: { name: 'Indian Premier League', stage: 'Final' } } }),
+    };
+    await loadMatches(db, sourceOf('ipl'), url, { force: true });
+    const team = await service().team('Delhi Daredevils');
+    expect(team).toMatchObject({
+      name: 'Delhi Capitals',
+      formerNames: ['Delhi Daredevils'],
+      isNational: false,
+      years: ['2026', '2016'],
+      record: { matches: 2, won: 1, lost: 1 },
+      byContest: [{ id: 'ipl', isLeague: true, matches: 2, highest: { runs: 10, matchId: '41' }, lowest: null }],
+      opponents: [{ team: 'Royal Challengers Bengaluru', matches: 2, won: 1 }],
+      titles: [{ id: 'ipl', years: ['2026'] }],
+      bestScores: [{ figures: '10*', matchId: '41', opponent: 'Royal Challengers Bengaluru' }],
+      bestHauls: [{ figures: '1/0', matchId: '41' }],
+      results: [{ id: '41', outcome: 'won' }, { id: '40', outcome: 'lost' }],
+    });
+    expect(await service().team('Delhi Capitals', { year: '2016', contest: 'nothing' })).toMatchObject({ contest: '', year: '2016', record: { matches: 1, lost: 1 }, results: [{ id: '40' }] });
+    expect((await service().detail('ipl', { season: 'all' })).standings).toMatchObject([{ matches: 2, won: 1 }, { matches: 2, won: 1 }]);
+    expect((await service().teamList()).find(({ name }) => name === 'Indian Premier League')!.teams).toEqual(['Delhi Capitals', 'Royal Challengers Bengaluru']);
+    expect((await service().search('daredevils')).teams).toMatchObject([{ name: 'Delhi Capitals' }]);
+    // Not a match yet, but a schedule.
+    expect(await service().team('Perth Scorchers')).toMatchObject({ record: { matches: 0 }, fixtures: expect.arrayContaining([expect.objectContaining({ league: 'bbl' })]) });
+    await expect(service().team('Nobody')).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it('lists the ongoing league first, even before any result is stored', async () => {
@@ -456,7 +496,7 @@ describe('stored leagues', () => {
     await load();
     const search = (query: string) => service().search(query);
     expect((await search('big bash')).leagues).toMatchObject([{ id: 'bbl' }, { id: 'wbbl' }]);
-    expect(await search('scorch')).toMatchObject({ teams: [{ name: 'Perth Scorchers', leagueName: 'Big Bash League' }], matches: [{ id: '1' }, { id: '2' }] });
+    expect(await search('scorch')).toMatchObject({ teams: [{ name: 'Perth Scorchers', contests: 'Big Bash League' }], matches: [{ id: '1' }, { id: '2' }] });
     expect((await search('hh v ps')).matches).toHaveLength(2);
     expect((await search('hurricanes vs scorchers')).matches).toHaveLength(2);
     expect((await search('hurricanes vs heat')).matches).toHaveLength(0);

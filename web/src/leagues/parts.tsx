@@ -1,6 +1,7 @@
 import type { Fixture, Format, ResultSummary, SeriesSummary } from '@leagues/types';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { leagueLink, matchLink } from '../app/route';
+import { Hero } from '../components/Hero';
 import { plural } from '../feed/describe';
 import { dateOf, fixtureDay, fixtureTime, timeOf } from './format';
 import type { Loaded } from './useLoad';
@@ -14,35 +15,30 @@ export function PageHead({ back, title, aside, children }: { back?: { href: stri
     heading.current?.focus({ preventScroll: true });
   }, [title]);
   return (
-    <div className="on-team rays bg-team text-ink">
-      <div className="mx-auto max-w-5xl px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-9">
+    <Hero lightsAt={aside ? 70 : 240}>
+      <div className="mx-auto max-w-7xl px-4 pt-3 pb-7 md:px-8 md:pt-6 md:pb-10">
         {back && (
           <a href={back.href} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
             {back.label}
           </a>
         )}
-        <div className={aside ? 'flex flex-col gap-6 pt-2 sm:flex-row md:gap-10' : ''}>
+        <div className={aside ? 'flex flex-col gap-5 pt-2 sm:flex-row md:gap-10' : ''}>
           {aside}
           <div className="min-w-0 flex-1">
-            <h2
-              ref={heading}
-              tabIndex={-1}
-              className="font-display text-4xl leading-tight text-balance uppercase outline-none! [text-shadow:3px_3px_0_var(--team-deep)] md:text-6xl md:leading-tight"
-            >
+            <h2 ref={heading} tabIndex={-1} className="font-display text-4xl leading-tight text-balance outline-none! md:text-6xl md:leading-tight">
               {title}
             </h2>
             {children}
           </div>
         </div>
       </div>
-      <div className="stripes" />
-    </div>
+    </Hero>
   );
 }
 
 export function PageBody({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-3 pt-5 pb-10 md:px-8 md:pt-8">
+    <div className="mx-auto max-w-7xl space-y-4 px-3 pt-4 pb-10 md:space-y-6 md:px-8 md:pt-6">
       {children}
       <p className="px-1 text-sm text-muted md:px-0">
         Results and figures contain information from{' '}
@@ -66,7 +62,7 @@ export function PageBody({ children }: { children: ReactNode }) {
 export function Panel({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className="card scroll-mt-3 outline-none!">
-      <h3 className="title-striped px-4 pt-4 pb-2">{title}</h3>
+      <h3 className="title px-4 pt-4 pb-2">{title}</h3>
       {children}
     </section>
   );
@@ -89,7 +85,7 @@ export function Waiting({ of, loaded }: { of: string; loaded: Loaded<unknown> })
     <div role="status">
       <span className="sr-only">Loading</span>
       <div className="h-44 animate-pulse bg-team" />
-      <div className="mx-auto max-w-5xl space-y-3 px-3 py-6 md:px-8">
+      <div className="mx-auto max-w-7xl space-y-3 px-3 py-6 md:px-8">
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="h-16 animate-pulse rounded-lg bg-surface" />
         ))}
@@ -120,7 +116,7 @@ export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: s
       )}
     </>
   );
-  const look = 'flex flex-col gap-4 rounded-xl border-2 border-edge bg-wicket p-4 text-white shadow-[4px_4px_0_var(--edge)] md:flex-row md:items-center md:p-6';
+  const look = 'flex flex-col gap-4 rounded-2xl bg-wicket p-4 text-white md:flex-row md:items-center md:p-6';
   if (!watch) return <div className={look}>{content}</div>;
   return (
     <a href={watch.url} target="_blank" rel="noreferrer" className={`${look} hover:brightness-110`}>
@@ -152,6 +148,13 @@ export function FixtureRow({ fixture, withContest }: { fixture: Fixture; withCon
 }
 
 const INTERNATIONAL: Format[] = ['Test', 'ODI', 'T20I'];
+/** Goes under a list, to a page with more. */
+export const MoreLink = ({ href, children }: { href: string; children: string }) => (
+  <a href={href} className="flex min-h-12 items-center border-t border-line px-4 font-semibold underline underline-offset-4 -outline-offset-3!">
+    {children}
+  </a>
+);
+
 export const isInternational = (format: Format) => INTERNATIONAL.includes(format);
 
 /** `withContest` names the league or series, for lists that mix several. */
@@ -182,7 +185,7 @@ export function Choice({ label, value, options, all, onChoose }: { label: string
       <select
         value={value}
         onChange={(event) => onChoose(event.target.value)}
-        className="mt-1 block min-h-11 max-w-full rounded-lg bg-white px-3 text-base font-semibold text-[#141518]"
+        className="mt-1 block min-h-11 max-w-44 rounded-lg md:max-w-full bg-white px-3 text-base font-semibold text-[#141518]"
       >
         {all && <option value={all[0]}>{all[1]}</option>}
         {options.map((option) => (
@@ -216,3 +219,64 @@ export function SeriesRow({ series }: { series: SeriesSummary }) {
     </li>
   );
 }
+
+interface TableRow {
+  key: string;
+  title: ReactNode;
+  note?: string;
+  cells: ReactNode[];
+}
+
+/** A table with more columns than a phone has room for. */
+export function WideTable({ label, columns, groups }: { label: string; columns: string[]; groups: { title?: string; rows: TableRow[] }[] }) {
+  const [first, ...others] = columns;
+  return (
+    // Focusable, so that the keyboard can scroll it on a narrow screen.
+    <div className="overflow-x-auto pb-3 -outline-offset-2!" tabIndex={0} role="region" aria-label={label}>
+      <table className="w-full text-sm">
+        <thead className="border-y border-line bg-page text-muted">
+          <tr>
+            <th scope="col" className="py-2 pl-4 text-left font-medium">
+              {first}
+            </th>
+            {others.map((name) => (
+              <th key={name} scope="col" className="px-2 py-2 text-right font-medium last:pr-4">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {groups.map(({ title, rows }, i) => (
+          <tbody key={title ?? i} className="divide-y divide-line border-b border-line">
+            {title && (
+              <tr>
+                <th scope="rowgroup" colSpan={columns.length} className="pt-4 pb-1 pl-4 text-left font-score text-lg font-semibold">
+                  {title}
+                </th>
+              </tr>
+            )}
+            {rows.map((row) => (
+              <tr key={row.key}>
+                <th scope="row" className="min-w-36 py-2 pl-4 text-left font-medium">
+                  {row.title}
+                  {row.note && <span className="block font-normal text-muted">{row.note}</span>}
+                </th>
+                {row.cells.map((cell, column) => (
+                  <td key={others[column]} className="px-2 py-2 text-right tabular-nums last:pr-4">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
+export const TextLink = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} className="underline decoration-line underline-offset-4 hover:decoration-ink">
+    {children}
+  </a>
+);

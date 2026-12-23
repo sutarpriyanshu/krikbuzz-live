@@ -3,17 +3,20 @@ import type { Db } from '../db/client.js';
 import { leagueLoads, leagueMatches, leaguePerformances as line, leaguePlayers, playerNames, playerPhotos } from '../db/schema.js';
 import { ApiError } from '../errors.js';
 import { PLANNED_SERIES } from './fixtures.js';
-import { FORMATS, hasCards, leagueById, LEAGUES, MAIN_TEAMS, SERIES } from './leagues.js';
+import { FORMATS, hasCards, isWomensLeague, leagueById, LEAGUES, MAIN_TEAMS, SERIES } from './leagues.js';
 import { RANKED_PLAYERS, RANKINGS, RANKINGS_AS_OF, RANKINGS_URL } from './rankings.js';
 import { openFixtures, openSeriesFixtures, plannedSeries, scheduledTeams, seasonAhead } from './schedule.js';
 import { scoreText, type InningsTotal } from './scorecard.js';
+import { currentName, extremesOf, groupBy, namesOfTeam, outcomeFor, recordOf, standingsOf } from './teams.js';
 import {
   ALL_SEASONS,
   type CareerRow,
   type Figures,
+  type Feat,
   type Fixture,
   type Format,
   type Leader,
+  type Leaders,
   type LeagueDetail,
   type LeagueMatch,
   type LeagueSummary,
@@ -24,6 +27,8 @@ import {
   type SearchResults,
   type SeriesList,
   type SeriesSummary,
+  type Team,
+  type TeamGroup,
 } from './types.js';
 
 /** New results arrive at most every few hours, so a short memory saves nearly all the work. */
@@ -35,6 +40,12 @@ const TOP = 10;
 const RECENT = 10;
 const MAX_RESULTS = 100;
 const LATEST_SERIES = 40;
+/** Results and best performances on a team's page. */
+const TEAM_RESULTS = 20;
+const TEAM_FEATS = 5;
+/** A league's teams are those who played in the last part of its latest season. */
+const CURRENT_MS = 200 * 86_400_000;
+const INTERNATIONAL: Format[] = ['Test', 'ODI', 'T20I'];
 /** A season with no schedule here counts as ongoing until this long after its last result. */
 const ONGOING_MS = 6 * 86_400_000;
 
@@ -47,7 +58,7 @@ interface PlayedMatch {
   teams: string[];
 }
 interface SearchIndex {
-  teams: SearchResults['teams'];
+  teams: (SearchResults['teams'][number] & { names: string[] })[];
   players: (Omit<SearchResults['players'][number], 'photo'> & { names: string[][] })[];
 }
 interface DetailOptions {
@@ -67,6 +78,7 @@ interface Contest {
   /** The season with scheduled matches, if there is one. */
   ahead?: string;
   scheduled: string[];
+  isWomens?: boolean;
 }
 
 const { league, event, season, format, isWomens, playedOn, teams } = leagueMatches;
@@ -193,12 +205,13 @@ export class LeagueService {
 
     const where = and(inSeason, team ? sql`${team} = any(${teams})` : undefined, chosen ? eq(format, chosen) : undefined)!;
     const stored = await this.keep(`detail ${key} ${wanted} ${team} ${chosen}`, async () => {
-      const [results, [count], leaders] = await Promise.all([
+      const [results, [count], leaders, played] = await Promise.all([
         this.db.select(matchColumns).from(leagueMatches).where(where).orderBy(...newestFirst).limit(MAX_RESULTS),
         this.db.select({ matches: sql<number>`count(*)::int` }).from(leagueMatches).where(where),
         this.leaders(team ? and(where, sql`${teamOf} = ${team}`)! : where),
+        team ? [] : this.db.select({ teams, result: leagueMatches.result }).from(leagueMatches).where(where),
       ]);
-      return { results: results.map(toResult), matches: count!.matches, leaders };
+      return { results: results.map(toResult), matches: count!.matches, leaders, standings: standingsOf(played) };
     });
     return {
       id,
@@ -211,6 +224,7 @@ export class LeagueService {
       format: chosen,
       teams: names,
       formats,
+      isWomens: contest.isWomens ?? stored.results[0]?.isWomens ?? false,
       fixtures: all.filter((fixture) => (!team || fixture.teams?.includes(team)) && (!chosen || fixture.format === chosen)),
       ...stored,
     };
@@ -239,6 +253,36 @@ export class LeagueService {
     });
   }
 
+  /** Everything a team did, or only in one format, tournament, league or year. */
+  async team(name: string, { women = false, contest = '', year = '' }: { women?: boolean; contest?: string; year?: string } = {}): Promise<Team> {
+    const names = namesOfTeam(name);
+    const [stored, played] = await Promise.all([this.keep(`team ${names[0]} ${women} ${contest} ${year}`, () => this.loadTeam(names, women, contest, year)), this.played()]);
+    const fixtures = this.teamFixtures(names, women, played).filter((fixture) => !stored.contest || fixture.format === stored.contest || fixture.league === stored.contest);
+    if (stored.years.length === 0 && fixtures.length === 0) throw new ApiError(404, 'team_not_found', 'There is no such team.');
+    return { ...stored, fixtures };
+  }
+
+  /** The national teams, then the teams of every league that is still played. */
+  async teamList(): Promise<TeamGroup[]> {
+    return this.keep('teams', async () => {
+      const rows = await this.sidesPlayed();
+      const nations = [false, true].map((isWomen): TeamGroup => {
+        const known = new Set(rows.filter((row) => row.league === SERIES && row.isWomens === isWomen).map((row) => row.name));
+        const others = [...known].filter((name) => !MAIN_TEAMS.includes(name)).sort();
+        return { name: 'National teams', isNational: true, isWomens: isWomen, teams: MAIN_TEAMS.filter((name) => known.has(name)), others };
+      });
+      const clubs = LEAGUES.filter(({ section }) => section !== 'tournaments').map(({ id, name }): TeamGroup => {
+        const ofLeague = rows.filter((row) => row.league === id);
+        const newest = Math.max(...ofLeague.map((row) => Date.parse(row.last)));
+        const current = ofLeague.filter((row) => newest - Date.parse(row.last) < CURRENT_MS).map((row) => row.name);
+        return { name, isNational: false, isWomens: isWomensLeague({ name }), others: [], teams: [...new Set([...scheduledTeams(id), ...current].map(currentName))].sort() };
+      });
+      // The counties and states play in several competitions, and are listed once.
+      const merged = groupBy(clubs, ({ isWomens: women, teams: names }) => `${women} ${names.join()}`).map(([, same]) => ({ ...same[0]!, name: same.map(({ name }) => name).join(', ') }));
+      return [...nations, ...merged].filter((group) => group.teams.length > 0);
+    });
+  }
+
   player(id: string): Promise<Player> {
     return this.keep(`player ${id}`, () => this.loadPlayer(id));
   }
@@ -256,20 +300,20 @@ export class LeagueService {
       .split(/\s+(?:v|vs|versus)\.?\s+/i)
       .map(wordsOf)
       .map((side) => {
-        const found = index.teams.filter(({ name }) => allMatch(side, teamWords(name)));
-        const exact = found.filter(({ name }) => wordsOf(name).join(' ') === side.join(' '));
+        const found = index.teams.filter(({ names }) => names.some((name) => allMatch(side, teamWords(name))));
+        const exact = found.filter(({ names }) => names.some((name) => wordsOf(name).join(' ') === side.join(' ')));
         return { exact, found };
       });
     // "India" means India before Mumbai Indians, and never their matches.
     const teams = [...new Set([...sides.flatMap(({ exact }) => exact), ...sides.flatMap(({ found }) => found)])];
-    const named = sides.map(({ exact, found }) => [...new Set((exact.length > 0 ? exact : found).map(({ name }) => name))]);
+    const named = sides.map(({ exact, found }) => [...new Set((exact.length > 0 ? exact : found).flatMap(({ names }) => names))]);
     const players = index.players.filter((player) => player.names.some((name) => isNamed(name, words))).slice(0, 12);
     const photos = await this.photosOf(players.map(({ id }) => id));
     const isMeeting = named.length > 1;
     const isBetween = (item: SeriesSummary) => item.teams.length === 2 && named.every((names) => names.some((name) => item.teams.includes(name)));
     return {
       leagues: leagues.slice(0, 8),
-      teams: teams.slice(0, 8),
+      teams: teams.slice(0, 8).map(({ names: _, ...team }) => team),
       series: series
         .filter((item) => (isMeeting ? isBetween(item) : allMatch(words, wordsOf(`${item.name} ${item.season}`))))
         .slice(0, 6)
@@ -277,6 +321,109 @@ export class LeagueService {
       players: players.map(({ names: _, ...player }) => ({ ...player, photo: photos.get(player.id) ?? null })),
       matches: named.every((names) => names.length > 0) ? await this.matchesOf(named.slice(0, 2)) : [],
     };
+  }
+
+  private teamFixtures(names: string[], women: boolean, played: PlayedMatch[]): Fixture[] {
+    const series = PLANNED_SERIES.filter((item) => Boolean(item.isWomens) === women).flatMap((item) => this.seriesFixtures(item.name, item.season, played));
+    const leagues = LEAGUES.filter((item) => isWomensLeague(item) === women).flatMap(({ id }) => this.leagueFixtures(id, played));
+    return [...series, ...leagues].filter((fixture) => fixture.teams?.some((team) => names.includes(team))).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  }
+
+  private async loadTeam(names: string[], women: boolean, wantedContest: string, wantedYear: string): Promise<Omit<Team, 'fixtures'>> {
+    const isTeams = sql`${teams} && ${sql.param(names)}::text[]`;
+    const [rows, [other]] = await Promise.all([
+      this.db.select(matchColumns).from(leagueMatches).where(and(isTeams, eq(isWomens, women))).orderBy(...newestFirst),
+      this.db.select({ id: leagueMatches.id }).from(leagueMatches).where(and(isTeams, eq(isWomens, !women))).limit(1),
+    ]);
+    const all = rows.map((row) => ({ ...row, year: row.playedOn.slice(0, 4), outcome: outcomeFor(names, row.result) }));
+    const isNational = all.some((row) => INTERNATIONAL.includes(row.format));
+    const formats = isNational ? INTERNATIONAL.filter((name) => all.some((row) => row.format === name)).map((name) => ({ id: name as string, name: `${name}s` })) : [];
+    const leagues = LEAGUES.filter(({ id }) => all.some((row) => row.league === id)).map(({ id, name }) => ({ id, name }));
+    const contests = [...formats, ...leagues];
+    const years = [...new Set(all.map((row) => row.year))];
+    // What this team never played can't be chosen.
+    const contest = contests.find(({ id }) => id === wantedContest)?.id ?? '';
+    const year = years.find((name) => name === wantedYear) ?? '';
+    const isIn = (row: (typeof all)[number], id: string) => row.format === id || row.league === id;
+    const inYear = all.filter((row) => !year || row.year === year);
+    const shown = inYear.filter((row) => !contest || isIn(row, contest));
+
+    const ofTeam = and(
+      isTeams,
+      eq(isWomens, women),
+      sql`${teamOf} = any(${sql.param(names)}::text[])`,
+      contest ? or(eq(sql`${format}::text`, contest), eq(league, contest)) : undefined,
+      year ? sql`left(${playedOn}::text, 4) = ${year}` : undefined,
+    )!;
+    const [leaders, bestScores, bestHauls] = await Promise.all([
+      this.leaders(ofTeam),
+      this.feats(ofTeam, 'batting'),
+      this.feats(ofTeam, 'bowling'),
+    ]);
+    const opponentOf = (row: (typeof all)[number]) => currentName(row.teams.find((side) => !names.includes(side))!);
+    const finals = all.filter((row) => row.stage === 'Final' && row.outcome === 'won');
+    return {
+      name: names[0]!,
+      formerNames: names.slice(1).filter((name) => all.some((row) => row.teams.includes(name))),
+      isWomens: women,
+      isNational,
+      hasBoth: other !== undefined && all.length > 0,
+      rankings: RANKED.filter((board) => isNational && board.kind === 'teams' && board.isWomens === women).flatMap(({ format: kind, rows: ranked }) =>
+        ranked.filter((row) => row.name === names[0]).map(({ rank, rating }) => ({ rank, format: kind, rating })),
+      ),
+      contests,
+      years,
+      contest,
+      year,
+      record: recordOf(shown.map(({ outcome }) => outcome)),
+      byContest: contests.flatMap(({ id, name }) => {
+        const matches = inYear.filter((row) => isIn(row, id));
+        const totals = matches.flatMap((row) => row.totals.filter(({ team }) => names.includes(team)).map(({ runs, wickets }) => ({ runs, wickets, matchId: row.id })));
+        return matches.length > 0 ? [{ id, name, isLeague: leagueById(id) !== undefined, ...recordOf(matches.map(({ outcome }) => outcome)), ...extremesOf(totals) }] : [];
+      }),
+      opponents: groupBy(shown, opponentOf)
+        .map(([team, matches]) => ({ team, ...recordOf(matches.map(({ outcome }) => outcome)) }))
+        .sort((a, b) => b.matches - a.matches || a.team.localeCompare(b.team)),
+      titles: leagues.flatMap(({ id, name }) => {
+        const won = finals.filter((row) => row.league === id).map((row) => row.season);
+        return won.length > 0 ? [{ id, name, years: [...new Set(won)].reverse() }] : [];
+      }),
+      bestScores,
+      bestHauls,
+      leaders,
+      results: shown.slice(0, TEAM_RESULTS).map(({ year: _, outcome, ...row }) => ({ ...toResult(row), outcome })),
+    };
+  }
+
+  private async feats(where: SQL, kind: 'batting' | 'bowling'): Promise<Feat[]> {
+    const isBatting = kind === 'batting';
+    const rows = await this.db
+      .select({ line, playedOn, teams, name: leaguePlayers.name })
+      .from(line)
+      .innerJoin(leagueMatches, eq(line.matchId, leagueMatches.id))
+      .innerJoin(leaguePlayers, eq(leaguePlayers.id, line.playerId))
+      .where(and(where, isBatting ? sql`${line.runs} > 0` : sql`${line.wickets} > 0`))
+      .orderBy(isBatting ? sql`${line.runs} desc, ${line.isOut}, ${line.ballsFaced}` : sql`${line.wickets} desc, ${line.conceded}, ${line.ballsBowled}`, playedOn)
+      .limit(TEAM_FEATS);
+    return rows.map(({ line: figures, playedOn: day, teams: sides, name }) => ({
+      matchId: figures.matchId,
+      playerId: figures.playerId,
+      name,
+      figures: isBatting ? `${figures.runs}${figures.isOut ? '' : '*'}` : `${figures.wickets}/${figures.conceded}`,
+      opponent: currentName(sides[1 - figures.side]!),
+      playedOn: day,
+    }));
+  }
+
+  /** Every team in every league, with its last match there. The latest come first. */
+  private sidesPlayed() {
+    const last = sql<string>`max(${playedOn})::text`;
+    return this.db
+      .select({ name: sql<string>`side`, league, isWomens, last })
+      .from(leagueMatches)
+      .innerJoin(sql`unnest(${teams}) as side`, sql`true`)
+      .groupBy(sql`side`, league, isWomens)
+      .orderBy(desc(last), sql`side`);
   }
 
   /** Small photos, by player. */
@@ -288,16 +435,16 @@ export class LeagueService {
   private find(id: string, seriesName = ''): Contest {
     if (id === SERIES && seriesName) {
       const planned = PLANNED_SERIES.find(({ name }) => name === seriesName);
-      return { id, name: seriesName, where: and(eq(league, SERIES), eq(event, seriesName))!, season: sql`${season}`, ahead: planned?.season, scheduled: [] };
+      return { id, name: seriesName, where: and(eq(league, SERIES), eq(event, seriesName))!, season: sql`${season}`, ahead: planned?.season, scheduled: [], isWomens: planned && Boolean(planned.isWomens) };
     }
     const byFormat = FORMATS.find((item) => item.id === id);
     if (byFormat) {
       const where = and(eq(format, byFormat.format), eq(isWomens, byFormat.isWomens))!;
-      return { id, name: byFormat.name, where, season: sql`left(${playedOn}::text, 4)`, scheduled: [] };
+      return { id, name: byFormat.name, where, season: sql`left(${playedOn}::text, 4)`, scheduled: [], isWomens: byFormat.isWomens };
     }
     const found = leagueById(id);
     if (!found) throw new ApiError(404, 'league_not_found', 'There is no such league.');
-    return { id, name: found.name, where: eq(league, id), season: sql`${season}`, ahead: seasonAhead(id), scheduled: scheduledTeams(id) };
+    return { id, name: found.name, where: eq(league, id), season: sql`${season}`, ahead: seasonAhead(id), scheduled: scheduledTeams(id), isWomens: isWomensLeague(found) };
   }
 
   /** The results that the schedules need, to know which matches are over. */
@@ -419,7 +566,7 @@ export class LeagueService {
     return rows.map(toResult);
   }
 
-  private async leaders(where: SQL): Promise<LeagueDetail['leaders']> {
+  private async leaders(where: SQL): Promise<Leaders> {
     const { matches, runs, ballsFaced, sixes, hundreds, wickets, conceded } = figureColumns;
     const players = await this.db
       .select({ playerId: line.playerId, team: latestTeam, matches, runs, ballsFaced, sixes, hundreds, wickets, conceded })
@@ -459,7 +606,7 @@ export class LeagueService {
       this.db.select({ format, ...span, ...figureColumns }).from(line).innerJoin(leagueMatches, withMatch).where(ofPlayer).groupBy(format),
       this.db.select({ league, ...span, ...figureColumns }).from(line).innerJoin(leagueMatches, withMatch).where(ofPlayer).groupBy(league).orderBy(desc(figureColumns.matches)),
       this.db
-        .select({ team: teamOf })
+        .select({ team: teamOf, isWomens: sql<boolean>`bool_or(${isWomens})` })
         .from(line)
         .innerJoin(leagueMatches, withMatch)
         .where(ofPlayer)
@@ -497,7 +644,8 @@ export class LeagueService {
       name: fullName(player.name, names.map(({ name }) => name)),
       photo: picture?.photo ?? null,
       rankings: RANKED.flatMap(({ format, kind, rows }) => rows.filter(({ name }) => RANKED_PLAYERS[name]?.id === id).map(({ rank, rating }) => ({ rank, format, kind, rating }))),
-      teams: playedFor.map(({ team }) => team),
+      isWomens: playedFor.some((row) => row.isWomens),
+      teams: [...new Set(playedFor.map(({ team }) => currentName(team)))],
       total: total satisfies Figures,
       career: [
         { title: 'International', rows: internationals },
@@ -511,12 +659,7 @@ export class LeagueService {
 
   private async searchIndex(): Promise<SearchIndex> {
     const [sides, players, stored, names] = await Promise.all([
-      this.db
-        .select({ name: sql<string>`side`, league, isWomens })
-        .from(leagueMatches)
-        .innerJoin(sql`unnest(${teams}) as side`, sql`true`)
-        .groupBy(sql`side`, league, isWomens)
-        .orderBy(desc(sql`max(${playedOn})`), sql`side`),
+      this.sidesPlayed(),
       this.db
         .select({ id: line.playerId, team: latestTeam, matches: figureColumns.matches })
         .from(line)
@@ -534,18 +677,23 @@ export class LeagueService {
       if (others) others.push(name);
       else namesOf.set(playerId, [name]);
     }
-    const known = new Set(sides.map(({ name, league: id }) => `${id} ${name}`));
-    const scheduled = LEAGUES.flatMap(({ id }) => scheduledTeams(id).map((name) => ({ name, league: id, isWomens: false }))).filter(({ name, league: id }) => !known.has(`${id} ${name}`));
-    const nations = sides
-      .filter((side) => side.league === SERIES)
-      .map((side) => ({ ...side, league: null, leagueName: side.isWomens ? "Women's internationals" : "Men's internationals" }));
-    const clubs = [...sides, ...scheduled].flatMap((side) => {
-      const home = leagueById(side.league);
-      // The tournaments have the same national teams as the series.
-      return home && home.section !== 'tournaments' ? [{ ...side, leagueName: home.name }] : [];
-    });
+    const scheduled = LEAGUES.flatMap((item) => scheduledTeams(item.id).map((name) => ({ name, league: item.id, isWomens: isWomensLeague(item) })));
+    // National teams are in the series and the tournaments, which is one entry here. A county is in three leagues.
+    const placeOf = ({ league: id, isWomens: women }: { league: string; isWomens: boolean }) => {
+      const home = leagueById(id);
+      return home && home.section !== 'tournaments' ? home.name : `${women ? "Women's" : "Men's"} internationals`;
+    };
+    const everywhere = groupBy([...sides, ...scheduled], (side) => `${side.isWomens} ${currentName(side.name)}`).map(([, group]) => ({
+      name: currentName(group[0]!.name),
+      isWomens: group[0]!.isWomens,
+      contests: [...new Set(group.map(placeOf))].sort().join(', '),
+      names: namesOfTeam(group[0]!.name),
+      isNational: group.some((side) => side.league === SERIES || leagueById(side.league)?.section === 'tournaments'),
+    }));
+    // The nations first, and otherwise those who played last.
+    const found = everywhere.sort((a, b) => Number(b.isNational) - Number(a.isNational)).map(({ isNational: _, ...team }) => team);
     return {
-      teams: [...nations, ...clubs],
+      teams: found,
       players: players.map((player) => {
         const others = namesOf.get(player.id) ?? [];
         const name = nameOf.get(player.id) ?? '';

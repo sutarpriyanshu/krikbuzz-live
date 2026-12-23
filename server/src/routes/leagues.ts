@@ -6,6 +6,7 @@ const params = z.object({ id: z.string().min(1).max(64) });
 const text = z.string().max(120).optional();
 const detailQuery = z.object({ series: text, season: text, team: text, format: text });
 const seriesQuery = z.object({ team: text, year: text, women: z.literal('1').optional() });
+const teamQuery = z.object({ contest: text, year: text, women: z.literal('1').optional() });
 const searchQuery = z.object({ q: z.string().trim().min(2, 'Type at least 2 letters.').max(60) });
 
 export function leagueRoutes(app: FastifyInstance, { leagues }: { leagues: LeagueService }) {
@@ -30,6 +31,19 @@ export function leagueRoutes(app: FastifyInstance, { leagues }: { leagues: Leagu
     const list = await leagues.seriesList({ ...query, women: women === '1' });
     brief(reply);
     return list;
+  });
+
+  app.get('/api/teams', { config }, async (_request, reply) => {
+    const groups = await leagues.teamList();
+    brief(reply);
+    return { groups };
+  });
+
+  app.get('/api/teams/:id', { config }, async (request, reply) => {
+    const { women, ...query } = teamQuery.parse(request.query);
+    const team = await leagues.team(params.parse(request.params).id, { ...query, women: women === '1' });
+    brief(reply);
+    return { team };
   });
 
   app.get('/api/rankings', { config }, async (_request, reply) => {

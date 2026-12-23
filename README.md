@@ -80,6 +80,8 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/series?team=&year=&women=1` | Anyone | International `series`, by default the latest ones of the main men's teams |
 | `GET /api/league-matches/:id` | Anyone | `match` with its full scorecard |
 | `GET /api/rankings` | Anyone | The first five of all 20 ICC `boards`, and the date they are from |
+| `GET /api/teams` | Anyone | `groups` of national and league teams, men and women |
+| `GET /api/teams/:name?women=1&contest=&year=` | Anyone | `team` with its record by format or league and against each opponent, finals won, best performances, top players and matches |
 | `GET /api/players/:id` | Anyone | `player` with figures for each format, tournament and league, and the latest matches |
 | `GET /api/search?q=<text>` | Anyone | `players`, `teams`, `series`, `leagues` and `matches`, such as "virat kohli", "csk" or "stars v heat" |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
@@ -177,6 +179,7 @@ The "All cricket" pages cover real cricket, apart from the live demo match: men'
 - **What is missing:** Cricsheet leaves out Afghanistan's men's matches and some older ones, so international figures can be lower than the official ones, and the pages say so. It has no scorecards of the Vijay Hazare or Ranji Trophy. The Vijay Hazare Trophy is here with its schedule only.
 - **It fits a small free database.** Everything takes about 150 MB. The tables are "unlogged", so that loading them can't fill the disk with Postgres's log. After a database crash they are empty, and load again within an hour. Loading stops if the database grows past 280 MB.
 - **Photos come from [Wikimedia Commons](https://commons.wikimedia.org),** where they are free to use with the author's name, which each player's page shows. Wikidata says which photo belongs to which ESPNcricinfo number, and Cricsheet lists those numbers. `server/src/leagues/photos.ts` looks every three days, slowly, as Wikimedia asks. Players without a free photo get a card with their initials.
+- **Teams keep their history when they are renamed.** `server/src/leagues/teams.ts` lists the earlier names, so Delhi Capitals includes the Delhi Daredevils years. Wins and losses are read from the result, and a super over counts as a win.
 - **ICC rankings are typed in** in `server/src/leagues/rankings.ts`, with their date, because nobody offers them as free data. The ICC changes them once a week.
 - **Schedules are typed in** in `server/src/leagues/fixtures.ts`, because no free source offers them as data. A match leaves the schedule once its result is stored. Add new seasons there, and check for changed dates now and then.
 

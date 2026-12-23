@@ -5,6 +5,8 @@ import { MatchPage } from './MatchPage';
 import { PlayerPage } from './PlayerPage';
 import { RankingsPage } from './RankingsPage';
 import { SeriesPage } from './SeriesPage';
+import { TeamPage } from './TeamPage';
+import { TeamsPage } from './TeamsPage';
 
 /** Schedules, scorecards and figures of real leagues, apart from the live match. */
 export function Leagues({ route }: { route: Exclude<Route, { page: 'live' }> }) {
@@ -17,6 +19,10 @@ export function Leagues({ route }: { route: Exclude<Route, { page: 'live' }> }) 
       return <RankingsPage {...route} />;
     case 'series':
       return <SeriesPage {...route} />;
+    case 'teams':
+      return <TeamsPage {...route} />;
+    case 'team':
+      return <TeamPage key={`${route.id} ${route.women}`} {...route} />;
     case 'match':
       return <MatchPage id={route.id} />;
     case 'player':

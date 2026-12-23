@@ -59,15 +59,15 @@ function Live({ matchId, account, feed, data }: { matchId: string; account: Acco
       <ConnectionNote connection={connection} lastBallAt={data.balls.at(-1)?.bowledAt} />
       <Scoreboard data={data} chances={chances} />
       {catchUp && <CatchUpCard catchUp={catchUp} onDismiss={feed.dismissCatchUp} />}
-      <div className="mx-auto grid max-w-7xl gap-2 pt-2 pb-10 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-start md:gap-5 md:px-8 md:pt-5">
-        <div className="contents md:order-2 md:grid md:gap-5">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 pt-4 pb-10 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-start md:gap-6 md:px-8 md:pt-6">
+        <div className="contents md:order-2 md:grid md:gap-6">
           <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} isOffline={connection === 'offline'} />
           <WinChance data={data} chances={chances} onWhatIf={showWhatIf} />
           <div className="order-last empty:hidden">
             <AppExtras matchId={matchId} />
           </div>
         </div>
-        <div className="min-w-0 bg-surface md:rounded-xl">
+        <div className="card min-w-0">
           <Tabs
             label="Match details"
             tabs={[

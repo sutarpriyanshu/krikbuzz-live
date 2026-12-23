@@ -1,17 +1,21 @@
 import type { CareerRow, Format, Photo, Player } from '@leagues/types';
-import { leagueLink, matchLink } from '../app/route';
-import { usePageColours } from '../app/teams';
+import { Fragment } from 'react';
+import { leagueLink, matchLink, teamLink } from '../app/route';
+import { coloursOf, usePageColours } from '../app/teams';
+import { Crest } from '../components/Crest';
+import { Figure } from '../components/Hero';
 import { battingAverage, best, bowlingAverage, dateOf, economy, highest, lengthOf, oversOf, strikeRate } from './format';
-import { isInternational, MISSING_NOTE, PageBody, PageHead, Panel, Waiting } from './parts';
+import { isInternational, MISSING_NOTE, PageBody, PageHead, Panel, TextLink, Waiting, WideTable } from './parts';
 import { PlayerPhoto } from './PlayerPhoto';
 import { roleOf } from './RankingsPage';
 import { useLoad } from './useLoad';
 
 export function PlayerPage({ id }: { id: string }) {
-  usePageColours();
   const loaded = useLoad<{ player: Player }>(`/api/players/${encodeURIComponent(id)}`);
+  const latest = loaded.data?.player.teams[0];
+  usePageColours(latest ? coloursOf(latest) : undefined);
   if (!loaded.data) return <Waiting of="The player" loaded={loaded} />;
-  const { name, teams, total, career, recent, photo, rankings } = loaded.data.player;
+  const { name, teams, total, career, recent, photo, rankings, isWomens } = loaded.data.player;
   const bats = total.innings > 0;
   const bowls = total.ballsBowled > 0;
   return (
@@ -20,21 +24,45 @@ export function PlayerPage({ id }: { id: string }) {
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 mb-3 flex flex-wrap gap-2">
             {rankings.map((ranking) => (
-              <li key={roleOf(ranking)} className="rounded-md bg-mustard px-2.5 py-1 font-score text-lg font-semibold text-[#1f1811]">
+              <li key={roleOf(ranking)} className="rounded-md bg-six px-2.5 py-1 font-score text-lg font-semibold text-on-six">
                 No. {ranking.rank} {roleOf(ranking)}
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-1 text-muted">Has played for {teams.join(', ')}</p>
-        <dl className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4">
-          <Stat name="Matches" value={total.matches} />
-          {bats && <Stat name="Runs" value={total.runs} />}
-          {bats && <Stat name="Highest" value={highest(total)} />}
-          {bats && <Stat name="Hundreds" value={total.hundreds} />}
-          {bowls && <Stat name="Wickets" value={total.wickets} />}
-          {bowls && <Stat name="Best bowling" value={best(total)} />}
-          {!bowls && <Stat name="Catches" value={total.catches} />}
+        <p className="mt-1 text-muted">
+          Has played for{' '}
+          {teams.map((team, i) => (
+            <Fragment key={team}>
+              {i > 0 && ', '}
+              <a href={teamLink(team, { women: isWomens })} className="whitespace-nowrap underline underline-offset-4">
+                {team}
+              </a>
+            </Fragment>
+          ))}
+        </p>
+        <dl className="mt-4 grid max-w-2xl grid-cols-3 gap-4 rounded-xl bg-team-deep p-4">
+          <Figure name="Matches" isSmall>
+              {total.matches}
+            </Figure>
+          {bats && <Figure name="Runs" isSmall>
+              {total.runs}
+            </Figure>}
+          {bats && <Figure name="Highest" isSmall>
+              {highest(total)}
+            </Figure>}
+          {bats && <Figure name="Hundreds" isSmall>
+              {total.hundreds}
+            </Figure>}
+          {bowls && <Figure name="Wickets" isSmall>
+              {total.wickets}
+            </Figure>}
+          {bowls && <Figure name="Best bowling" isSmall>
+              {best(total)}
+            </Figure>}
+          {!bowls && <Figure name="Catches" isSmall>
+              {total.catches}
+            </Figure>}
         </dl>
       </PageHead>
       <PageBody>
@@ -93,24 +121,20 @@ export function PlayerPage({ id }: { id: string }) {
   );
 }
 
-/** Looks like an old trading card. */
 function PlayerCard({ name, team, photo }: { name: string; team: string; photo: Photo | null }) {
   // A wide photo is shown whole, because the player can stand anywhere in it.
   const isWide = photo !== null && photo.ratio > 1;
   return (
-    <figure className={`mx-auto shrink-0 sm:mx-0 ${isWide ? 'w-64 md:w-80' : 'w-48 md:w-60'}`}>
-      <div className="-rotate-2 rounded-xl border-2 border-[#1f1811] bg-[#fffaf0] p-2.5 text-[#1f1811] shadow-[5px_5px_0_#1f1811]">
-        <PlayerPhoto
-          name={name}
-          src={photo?.url ?? null}
-          ratio={isWide ? photo.ratio : 4 / 5}
-          className="w-full rounded-md border-2 border-[#1f1811]"
-          initialsSize="text-8xl"
-        />
-        <span className="block truncate pt-2 text-center font-score text-xl leading-tight font-semibold uppercase">{team}</span>
+    <figure className={`mx-auto shrink-0 sm:mx-0 ${isWide ? 'w-64 md:w-80' : 'w-44 md:w-60'}`}>
+      <div className="overflow-hidden rounded-2xl border-3 border-white bg-team-deep">
+        <PlayerPhoto name={name} src={photo?.url ?? null} ratio={isWide ? photo.ratio : 4 / 5} className="w-full" initialsSize="text-8xl" />
+        <span className="flex items-center gap-2 border-t-3 border-white p-2.5">
+          <Crest team={team} className="h-8 w-7" />
+          <span className="min-w-0 truncate font-score text-xl leading-tight font-semibold">{team}</span>
+        </span>
       </div>
       {photo && (
-        <figcaption className="mt-4 text-sm text-muted">
+        <figcaption className="mt-2 text-sm text-muted">
           Photo:{' '}
           <a href={photo.page} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2">
             {photo.author}
@@ -136,15 +160,6 @@ const yearsOf = ({ first, last }: CareerRow) => {
   return from === to ? from : `${from} to ${to}`;
 };
 
-function Stat({ name, value }: { name: string; value: string | number }) {
-  return (
-    <div className="flex flex-col-reverse justify-end">
-      <dt className="text-sm">{name}</dt>
-      <dd className="font-display text-4xl tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
 interface CareerTableProps {
   label: string;
   columns: string[];
@@ -156,50 +171,18 @@ interface CareerTableProps {
 function CareerTable({ label, columns, career, isShown, cellsOf }: CareerTableProps) {
   const groups = career.map(({ title, rows }) => ({ title, rows: rows.filter(isShown) })).filter(({ rows }) => rows.length > 0);
   return (
-    // Focusable, so that the keyboard can scroll it on a narrow screen.
-    <div className="overflow-x-auto pb-3 -outline-offset-2!" tabIndex={0} role="region" aria-label={label}>
-      <table className="w-full text-sm">
-        <thead className="border-y border-line bg-page text-muted">
-          <tr>
-            <th scope="col" className="py-2 pl-4 text-left font-medium">
-              Competition
-            </th>
-            {columns.map((name) => (
-              <th key={name} scope="col" className="px-2 py-2 text-right font-medium last:pr-4">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.map(({ title, rows }) => (
-          <tbody key={title} className="divide-y divide-line border-b border-line">
-            <tr>
-              <th scope="rowgroup" colSpan={columns.length + 1} className="pt-4 pb-1 pl-4 text-left font-score text-lg font-semibold">
-                {title}
-              </th>
-            </tr>
-            {rows.map((row) => (
-              <tr key={row.name}>
-                <th scope="row" className="min-w-36 py-2 pl-4 text-left font-medium">
-                  {row.league ? (
-                    <a href={leagueLink(row.league)} className="underline decoration-line underline-offset-4 hover:decoration-ink">
-                      {row.name}
-                    </a>
-                  ) : (
-                    row.name
-                  )}
-                  <span className="block font-normal text-muted">{yearsOf(row)}</span>
-                </th>
-                {cellsOf(row).map((cell, i) => (
-                  <td key={columns[i]} className="px-2 py-2 text-right align-top tabular-nums last:pr-4">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
+    <WideTable
+      label={label}
+      columns={['Competition', ...columns]}
+      groups={groups.map(({ title, rows }) => ({
+        title,
+        rows: rows.map((row) => ({
+          key: row.name,
+          title: row.league ? <TextLink href={leagueLink(row.league)}>{row.name}</TextLink> : row.name,
+          note: yearsOf(row),
+          cells: cellsOf(row),
+        })),
+      }))}
+    />
   );
 }

@@ -26,7 +26,7 @@ export function SeriesPage({ team, year, women }: { team: string | null; year: s
           {list.series.length === 0 ? (
             <p className="px-4 py-10 text-center text-muted">No series found. Try another year or team.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
               {list.series.map((series) => (
                 <SeriesRow key={`${series.name} ${series.season}`} series={series} />
               ))}

@@ -2,24 +2,24 @@
 
 :root {
   color-scheme: light dark;
-  --page: #f0f0ed;
+  --page: #eef2ec;
   --surface: #ffffff;
-  --ink: #141518;
-  --muted: #5a5c61;
-  --line: #dcdcd7;
+  --ink: #101a14;
+  --muted: #526058;
+  --line: #d6ddd3;
   --danger: #b5121f;
   /* Set from the side that is batting, see app/teams.ts. */
-  --team: #2b2d31;
-  --team-deep: #141518;
+  --team: #0f5c3a;
+  --team-deep: #083c25;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0f1012;
-    --surface: #1a1b1e;
-    --ink: #f4f4f1;
-    --muted: #a9abb0;
-    --line: #313338;
+    --page: #0a100c;
+    --surface: #141c17;
+    --ink: #f1f5f0;
+    --muted: #a3b1a8;
+    --line: #2a362e;
     --danger: #ff8089;
   }
 }
@@ -33,30 +33,6 @@
   --line: rgb(255 255 255 / 0.45);
 }
 
-/* The pages about real cricket look like old programmes and trading cards: cream paper, thick edges, stripes. */
-.retro {
-  --page: #f6ead0;
-  --surface: #fffaf0;
-  --ink: #1f1811;
-  --muted: #645644;
-  --line: #e2d3b4;
-  --edge: #1f1811;
-  --mustard: #f2b632;
-  --rust: #d9502e;
-  --teal: #1d7f78;
-}
-
-@media (prefers-color-scheme: dark) {
-  .retro {
-    --page: #17120d;
-    --surface: #241d16;
-    --ink: #fbf1dc;
-    --muted: #c2b294;
-    --line: #423627;
-    --edge: #6b5840;
-  }
-}
-
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -66,8 +42,6 @@
   --color-danger: var(--danger);
   --color-team: var(--team);
   --color-team-deep: var(--team-deep);
-  --color-edge: var(--edge);
-  --color-mustard: var(--mustard);
   --color-six: #ffd02e;
   --color-on-six: #141518;
   --color-wicket: #cf1427;
@@ -160,38 +134,35 @@
     @apply min-h-12 min-w-0 rounded-lg border-2 border-line bg-surface px-3 text-base placeholder:text-muted focus:border-ink;
   }
 
+  /* Clipped rather than hidden, so that tabs can still stick to the top of the screen. */
   .card {
-    @apply rounded-xl border-2 border-edge bg-surface shadow-[4px_4px_0_var(--edge)];
+    @apply rounded-2xl border border-line bg-surface;
+    overflow: clip;
   }
 
-  /* Faint enough for text on top. */
-  .rays {
-    background-image: repeating-conic-gradient(from 0deg at 88% 0%, rgb(255 255 255 / 0.07) 0deg 7deg, transparent 7deg 14deg);
-  }
-
-  .rays-card {
-    background-image: repeating-conic-gradient(from 0deg at 50% 60%, #f2b632 0deg 12deg, #f7cf6e 12deg 24deg);
-  }
-
-  .stripes {
-    height: 18px;
-    background: linear-gradient(var(--mustard) 0 33.4%, var(--rust) 33.4% 66.7%, var(--teal) 66.7%);
-  }
-
+  /* Three stumps and two bails stand beside every title. */
   .title {
-    @apply font-display text-2xl leading-tight font-normal;
+    @apply flex items-start gap-2.5 font-display text-2xl leading-tight font-normal;
   }
 
-  .title-striped {
-    @apply flex items-center gap-2.5 font-display text-2xl leading-tight font-normal;
-  }
-
-  .title-striped::before {
+  .title::before {
     content: '';
-    width: 18px;
-    height: 0.95em;
+    width: 0.8em;
+    height: 0.9em;
+    margin-top: 0.12em;
     flex: none;
-    transform: skewX(-12deg);
-    background: linear-gradient(90deg, var(--mustard) 0 33.4%, var(--rust) 33.4% 66.7%, var(--teal) 66.7%);
+    background: #c1862b;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M2 5h3v17H2zM8.500 5h3v17h-3zM15 5h3v17h-3zM2.500 1.500h6.500v2.200H2.500zM11 1.500h6.500v2.200H11z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  /* The stitched seam of a cricket ball, under the ground at the top of every page. */
+  .seam {
+    height: 14px;
+    background: #a5161d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='14'%3E%3Cpath d='M0 7h12' stroke='%23680a10' stroke-width='1.500'/%3E%3Cpath d='M3 2l4 3.200M3 12l4-3.200' stroke='%23fff3dc' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x center;
+  }
+
+  /* Grass as it is mown, in the colour of the page. */
+  .mown {
+    background: repeating-linear-gradient(105deg, var(--team) 0 14px, var(--team-deep) 14px 28px);
   }
 }

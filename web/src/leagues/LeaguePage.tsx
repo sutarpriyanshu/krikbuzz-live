@@ -1,11 +1,11 @@
-import { ALL_SEASONS, type Fixture, type Leader, type LeagueDetail } from '@leagues/types';
+import { ALL_SEASONS, type Fixture, type LeagueDetail } from '@leagues/types';
 import type { ReactNode } from 'react';
-import { leagueLink, playerLink, queryOf, type LeagueOptions } from '../app/route';
-import { leagueColours, usePageColours } from '../app/teams';
+import { leagueLink, queryOf, type LeagueOptions } from '../app/route';
+import { coloursOf, leagueColours, usePageColours } from '../app/teams';
 import { Tabs } from '../components/Tabs';
-import { matchCount } from './format';
-import { Choice, FixtureRow, isInternational, LiveFixture, MISSING_NOTE, PageBody, PageHead, ResultRow, Waiting } from './parts';
-import { Avatar } from './PlayerPhoto';
+import { Choice, FixtureRow, isInternational, LiveFixture, MISSING_NOTE, PageBody, PageHead, ResultRow, Waiting, WideTable } from './parts';
+import { LeaderBoards } from './LeaderBoards';
+import { RECORD_COLUMNS, recordCells, TeamName } from './TeamParts';
 import { useLoad } from './useLoad';
 
 /** The tab last open in each season, for going back to it from a scorecard. */
@@ -15,7 +15,7 @@ const openTabs = new Map<string, string>();
 export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOptions) {
   const loaded = useLoad<LeagueDetail>(`/api/leagues/${encodeURIComponent(id)}${queryOf({ series, season: wanted.season, team: wanted.team, format: wanted.format })}`);
   const detail = loaded.data ?? (loaded.error ? null : loaded.previous);
-  usePageColours(leagueColours(id, detail?.formats[0]));
+  usePageColours(detail?.team ? coloursOf(detail.team) : leagueColours(id, detail?.formats[0]));
   if (!detail) return <Waiting of="The page" loaded={loaded} />;
   const { name, isSeries, seasons, season, team, format, fixtures, results, matches } = detail;
   const live = fixtures.filter(({ phase }) => phase === 'live');
@@ -46,7 +46,8 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
               </>
             ),
           },
-          { name: 'Top players', content: <Leaders detail={detail} /> },
+          { name: 'Top players', content: <LeaderBoards leaders={detail.leaders} note={isInternational(detail.formats[0]!) && !detail.isWomens ? MISSING_NOTE : undefined} /> },
+          ...(detail.standings.length > 2 ? [{ name: 'Teams', content: <Standings detail={detail} /> }] : []),
         ]
       : []),
   ];
@@ -75,45 +76,27 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
 
 function List({ children, empty }: { children: ReactNode[]; empty: string }) {
   if (children.length === 0) return <p className="px-4 py-10 text-center text-muted">{empty}</p>;
-  return <ul className="divide-y divide-line">{children}</ul>;
+  return <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 [&>li]:border-b [&>li]:border-line">{children}</ul>;
 }
 
-function Leaders({ detail: { leaders, formats, results } }: { detail: LeagueDetail }) {
-  const boards: [string, Leader[]][] = [
-    ['Most runs', leaders.runs],
-    ['Most wickets', leaders.wickets],
-    ['Most hundreds', leaders.hundreds],
-    ['Most sixes', leaders.sixes],
-  ];
-  if (leaders.runs.length === 0) return <p className="px-4 py-10 text-center text-muted">Nobody has figures here yet.</p>;
-  const isMensInternational = isInternational(formats[0]!) && !results[0]?.isWomens;
+/** Wins and losses. Not a points table, because every league counts points in its own way. */
+function Standings({ detail: { standings, isWomens, name } }: { detail: LeagueDetail }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6 md:px-4">
-      {isMensInternational && <p className="px-4 pt-4 text-sm text-muted md:col-span-2 md:px-0">{MISSING_NOTE}</p>}
-      {boards
-        .filter(([, board]) => board.length > 0)
-        .map(([title, board]) => (
-        <section key={title} aria-label={title} className="pt-4 pb-2">
-          <h3 className="title-striped px-4 pb-1 md:px-0">{title}</h3>
-          <ol className="divide-y divide-line">
-            {board.map((leader, i) => (
-              <li key={leader.playerId}>
-                <a href={playerLink(leader.playerId)} className="flex items-center gap-3 px-4 py-2 -outline-offset-3! hover:bg-page md:px-1">
-                  <span className={`w-7 shrink-0 text-center font-display ${i === 0 ? 'text-3xl' : 'text-lg text-muted'}`}>{i + 1}</span>
-                  <Avatar name={leader.name} src={leader.photo} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{leader.name}</span>
-                    <span className="block truncate text-sm text-muted">
-                      {leader.team}, {matchCount(leader.matches)}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-display text-2xl tabular-nums">{leader.value}</span>
-                </a>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
+    <div className="pt-4">
+      <WideTable
+        label={`Teams of ${name}`}
+        columns={['Team', ...RECORD_COLUMNS]}
+        groups={[
+          {
+            rows: standings.map(({ team, ...record }) => ({
+              key: team,
+              title: <TeamName team={team} isWomens={isWomens} />,
+              cells: recordCells(record),
+            })),
+          },
+        ]}
+      />
+      <p className="px-4 pb-4 text-sm text-muted">Counts every match with a scorecard here, with knockouts. A super over counts as a win.</p>
     </div>
   );
 }

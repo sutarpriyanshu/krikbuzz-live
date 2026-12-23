@@ -1,5 +1,6 @@
-/** A full ground at night, drawn in shades of the batting side's colour. Never lighter than white text needs. */
-export function Stadium() {
+/** A full ground at night, drawn in shades of the batting side's colour. Never lighter than white text needs. `lightsAt` moves the floodlights down, because a short header shows only the lower part. */
+export function Stadium({ lightsAt = 0 }: { lightsAt?: number }) {
+  const lights = `translate(0 ${lightsAt})`;
   return (
     <svg aria-hidden="true" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 size-full">
       <defs>
@@ -18,7 +19,7 @@ export function Stadium() {
           <path d="M-80 520V420Q720 318 1520 420V520Z" />
         </clipPath>
       </defs>
-      <path d="M1040 50 760 520H1260ZM1330 50 1090 520H1560Z" fill="url(#beam)" />
+      <path d="M1040 50 760 520H1260ZM1330 50 1090 520H1560Z" transform={lights} className={lightsAt ? 'hidden md:block' : undefined} fill="url(#beam)" />
       {/* Two tiers of stands under a roof, curving round the ground. */}
       <path d="M-20 262Q720 150 1460 262V430H-20Z" fill="var(--team-deep)" opacity=".55" />
       <path d="M-20 262Q720 150 1460 262V330Q720 218-20 330Z" fill="url(#crowd)" />
@@ -31,7 +32,7 @@ export function Stadium() {
         <path d="M-80 520V420Q720 318 1520 420V520Z" fill="url(#mown)" />
       </g>
       {[1040, 1330].map((x) => (
-        <g key={x} className="hidden md:block">
+        <g key={x} transform={lights} className="hidden md:block">
           <path d={`M${x - 4} 90h8l5 180h-18z`} fill="#000" opacity=".45" />
           <rect x={x - 62} y="22" width="124" height="70" rx="6" fill="#000" opacity=".5" />
           {[0, 1, 2].map((row) =>

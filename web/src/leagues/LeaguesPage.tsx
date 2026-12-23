@@ -1,12 +1,14 @@
 import type { LeagueSummary, SearchResults, Section, SeriesSummary } from '@leagues/types';
 import { useEffect, useState, type ReactNode } from 'react';
-import { leagueLink, playerLink, seriesLink } from '../app/route';
+import { leagueLink, playerLink, seriesLink, teamLink } from '../app/route';
 import { usePageColours } from '../app/teams';
+import { Crest } from '../components/Crest';
 import { plural } from '../feed/describe';
 import { fixtureDay, matchCount, timeOf } from './format';
-import { LiveFixture, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
+import { LiveFixture, MoreLink, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
 import { Avatar } from './PlayerPhoto';
 import { NumberOnes } from './RankingsPage';
+import { MainTeams } from './TeamsPage';
 import { useLoad } from './useLoad';
 
 const TYPING_PAUSE_MS = 250;
@@ -69,8 +71,8 @@ function Dashboard() {
   return (
     <>
       <nav aria-label="On this page" className="flex gap-2 overflow-x-auto py-1">
-        {[{ id: 'rankings', short: 'ICC rankings' }, { id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
-          <button key={id} onClick={() => goTo(id)} className="min-h-11 shrink-0 rounded-lg border-2 border-edge bg-mustard px-4 font-score text-lg font-semibold text-[#1f1811] hover:brightness-95">
+        {[{ id: 'teams', short: 'Teams' }, { id: 'rankings', short: 'ICC rankings' }, { id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
+          <button key={id} onClick={() => goTo(id)} className="button-quiet shrink-0 bg-surface">
             {short}
           </button>
         ))}
@@ -78,20 +80,19 @@ function Dashboard() {
       {live.map(({ fixture, contest }) => (
         <LiveFixture key={fixture.id} fixture={fixture} contest={contest} />
       ))}
+      <MainTeams />
       <NumberOnes />
       <Panel id="series" title="International series">
-        <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
+        <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
           {series.map((item) => (
             <SeriesRow key={`${item.name} ${item.season}`} series={item} />
           ))}
         </ul>
-        <a href={seriesLink()} className="flex min-h-12 items-center border-t border-line px-4 font-semibold underline underline-offset-4 -outline-offset-3!">
-          All series, men and women
-        </a>
+        <MoreLink href={seriesLink()}>All series, men and women</MoreLink>
       </Panel>
       {SECTIONS.map(({ id, title }) => (
         <Panel key={id} id={id} title={title}>
-          <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
+          <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
             {leagues
               .filter(({ section }) => section === id)
               .map((league) => (
@@ -171,7 +172,7 @@ function Results({ query }: { query: string }) {
               <SearchRow key={league.id} href={leagueLink(league.id)} title={league.name} note="All seasons" />
             ))}
             {teams.map((team) => (
-              <SearchRow key={`${team.leagueName} ${team.name}`} href={team.league ? leagueLink(team.league, { team: team.name }) : seriesLink({ team: team.name, women: team.isWomens })} title={team.name} note={team.leagueName} />
+              <SearchRow key={`${team.name} ${team.isWomens}`} href={teamLink(team.name, { women: team.isWomens })} title={team.name} picture={<Crest team={team.name} className="h-11 w-10" />} note={team.contests} />
             ))}
           </ul>
         </Panel>

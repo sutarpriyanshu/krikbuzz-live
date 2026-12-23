@@ -159,7 +159,73 @@ export interface LeagueDetail {
   results: ResultSummary[];
   /** How many there are in all. */
   matches: number;
-  leaders: Record<'runs' | 'wickets' | 'sixes' | 'hundreds', Leader[]>;
+  leaders: Leaders;
+  /** How the teams did, the one with the most wins first. Empty when one team is chosen. */
+  standings: ({ team: string } & TeamRecord)[];
+  isWomens: boolean;
+}
+
+export type Leaders = Record<'runs' | 'wickets' | 'sixes' | 'hundreds', Leader[]>;
+
+/** From the side of one team. */
+export type Outcome = 'won' | 'lost' | 'tied' | 'drawn' | 'noResult';
+
+export type TeamRecord = { matches: number } & Record<Outcome, number>;
+
+export interface TeamTotal {
+  matchId: string;
+  runs: number;
+  wickets: number;
+}
+
+/** A single performance, with the match it was in. */
+export interface Feat {
+  matchId: string;
+  playerId: string;
+  name: string;
+  /** Such as "264" or "6/19". */
+  figures: string;
+  opponent: string;
+  playedOn: string;
+}
+
+export interface Team {
+  name: string;
+  /** What it was called before. */
+  formerNames: string[];
+  isWomens: boolean;
+  isNational: boolean;
+  /** Set if there is a men's and a women's team of this name. */
+  hasBoth: boolean;
+  /** Places among the first five of the ICC's rankings. */
+  rankings: { rank: number; format: Format; rating: number }[];
+  /** What can be chosen: formats for a national team, then tournaments and leagues. */
+  contests: { id: string; name: string }[];
+  years: string[];
+  /** What is shown here. Empty means all. */
+  contest: string;
+  year: string;
+  record: TeamRecord;
+  byContest: ({ id: string; name: string; isLeague: boolean; highest: TeamTotal | null; lowest: TeamTotal | null } & TeamRecord)[];
+  opponents: ({ team: string } & TeamRecord)[];
+  /** Finals won, over all years. */
+  titles: { id: string; name: string; years: string[] }[];
+  bestScores: Feat[];
+  bestHauls: Feat[];
+  leaders: Leaders;
+  fixtures: Fixture[];
+  /** The newest ones, newest first. */
+  results: (ResultSummary & { outcome: Outcome })[];
+}
+
+export interface TeamGroup {
+  /** The league, or all of them that have these same teams. */
+  name: string;
+  isNational: boolean;
+  isWomens: boolean;
+  teams: string[];
+  /** National teams that play fewer matches. */
+  others: string[];
 }
 
 export interface BattingLine {
@@ -244,6 +310,7 @@ export interface Player {
   photo: Photo | null;
   /** Places among the first five of the ICC's rankings. */
   rankings: { rank: number; format: Format; kind: RankingKind; rating: number }[];
+  isWomens: boolean;
   /** Latest first. */
   teams: string[];
   total: Figures;
@@ -265,8 +332,8 @@ export interface Player {
 
 export interface SearchResults {
   leagues: { id: string; name: string }[];
-  /** `league` is null for a national team. */
-  teams: { name: string; league: string | null; leagueName: string; isWomens: boolean }[];
+  /** `contests` says where they play, such as "Indian Premier League". */
+  teams: { name: string; contests: string; isWomens: boolean }[];
   series: { name: string; season: string }[];
   players: { id: string; name: string; team: string; matches: number; photo: string | null }[];
   /** Filled in when the search names teams. */

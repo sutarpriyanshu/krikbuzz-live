@@ -22,7 +22,7 @@ export function PredictionCard({ matchId, loop, state, account, isOffline }: Pro
   const { points, news, inProgress } = summarise(state, predictions);
 
   return (
-    <section aria-labelledby={heading} className="bg-surface p-4 md:rounded-xl md:p-5">
+    <section aria-labelledby={heading} className="card p-4 md:p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id={heading} className="title">
           {over ? `How many runs in ${overName(over)}?` : 'Last over of the match'}

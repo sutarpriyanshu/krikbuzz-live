@@ -12,7 +12,7 @@ export function AppExtras({ matchId }: { matchId: string }) {
   if (support === 'no' && !canInstall) return null;
 
   return (
-    <section aria-label="App" className="divide-y divide-line bg-surface px-4 py-1 md:rounded-xl md:px-5">
+    <section aria-label="App" className="card divide-y divide-line px-4 py-1 md:px-5">
       {support === 'yes' && (
         <Row
           title="Wicket alerts"

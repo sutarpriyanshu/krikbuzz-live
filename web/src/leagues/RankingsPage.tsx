@@ -1,8 +1,9 @@
 import type { RankingBoard, RankingKind, RankingRow, Rankings } from '@leagues/types';
-import { playerLink, rankingsLink } from '../app/route';
+import { playerLink, rankingsLink, teamLink } from '../app/route';
 import { leagueColours, usePageColours } from '../app/teams';
+import { Crest } from '../components/Crest';
 import { dateOf } from './format';
-import { Choice, PageBody, PageHead, Panel, Waiting } from './parts';
+import { Choice, MoreLink, PageBody, PageHead, Panel, Waiting } from './parts';
 import { Avatar, PlayerPhoto } from './PlayerPhoto';
 import { useLoad } from './useLoad';
 
@@ -43,14 +44,14 @@ export function RankingsPage({ women, format }: { women: boolean; format: string
           </a>{' '}
           has the full lists, and changes them once a week.
         </p>
-        <div className="grid items-start gap-6 md:grid-cols-2">
+        <div className="grid items-start gap-4 md:grid-cols-2 md:gap-6">
           {ofGender
             .filter((board) => board.format === chosen)
             .map((board) => (
               <Panel key={board.kind} title={TITLES[board.kind]}>
                 <ol className="divide-y divide-line">
                   {board.rows.map((row) => (
-                    <Ranked key={row.name} row={row} />
+                    <Ranked key={row.name} row={row} isWomens={women} />
                   ))}
                 </ol>
               </Panel>
@@ -61,13 +62,13 @@ export function RankingsPage({ women, format }: { women: boolean; format: string
   );
 }
 
-function Ranked({ row: { rank, name, rating, player } }: { row: RankingRow }) {
+function Ranked({ row: { rank, name, rating, player }, isWomens }: { row: RankingRow; isWomens: boolean }) {
   const isFirst = rank === 1;
   const content = (
     <>
       <span className={`w-7 shrink-0 text-center font-display ${isFirst ? 'text-4xl' : 'text-xl text-muted'}`}>{rank}</span>
-      {!player && <TeamCode name={name} />}
-      {player && isFirst && <PlayerPhoto name={name} src={player.photo} className="size-20 rounded-lg border-2 border-edge" initialsSize="text-3xl" />}
+      {!player && <Crest team={name} className={isFirst ? 'h-16 w-15' : 'h-11 w-10'} />}
+      {player && isFirst && <PlayerPhoto name={name} src={player.photo} className="size-20 rounded-xl" initialsSize="text-3xl" />}
       {player && !isFirst && <Avatar name={name} src={player.photo} />}
       <span className="min-w-0 flex-1">
         <span className={`block ${isFirst ? 'font-display text-2xl leading-tight' : 'truncate font-semibold'}`}>{name}</span>
@@ -77,10 +78,11 @@ function Ranked({ row: { rank, name, rating, player } }: { row: RankingRow }) {
     </>
   );
   const look = 'flex items-center gap-3 px-4 py-2.5';
+  const href = player ? player.id && playerLink(player.id) : teamLink(name, { women: isWomens });
   return (
     <li>
-      {player?.id ? (
-        <a href={playerLink(player.id)} className={`${look} -outline-offset-3! hover:bg-page`}>
+      {href ? (
+        <a href={href} className={`${look} -outline-offset-3! hover:bg-page`}>
           {content}
         </a>
       ) : (
@@ -90,21 +92,7 @@ function Ranked({ row: { rank, name, rating, player } }: { row: RankingRow }) {
   );
 }
 
-/** Such as IND or NZ. */
-function TeamCode({ name }: { name: string }) {
-  const words = name.split(' ');
-  const code = words.length > 1 ? words.map((word) => word[0]).join('') : name.slice(0, 3);
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-12 shrink-0 items-center justify-center rounded-lg border-2 border-edge bg-mustard font-score text-lg font-semibold text-[#1f1811] uppercase"
-    >
-      {code}
-    </span>
-  );
-}
-
-/** Trading cards of the best batters and bowlers in the world. */
+/** The best batters and bowlers in the world. */
 export function NumberOnes() {
   const { data } = useLoad<Rankings>('/api/rankings');
   if (!data) return null;
@@ -121,9 +109,9 @@ export function NumberOnes() {
           <li key={`${roleOf(board)} ${board.isWomens}`} className="w-36 shrink-0">
             <a
               href={player.id ? playerLink(player.id) : rankingsLink({ women: board.isWomens, format: board.format })}
-              className="block h-full overflow-hidden rounded-lg border-2 border-edge bg-page hover:brightness-95"
+              className="block h-full overflow-hidden rounded-xl bg-page hover:outline-2 hover:outline-ink"
             >
-              <PlayerPhoto name={row.name} src={player.photo} className="h-36 w-full border-b-2 border-edge" initialsSize="text-6xl" />
+              <PlayerPhoto name={row.name} src={player.photo} className="h-36 w-full" initialsSize="text-6xl" />
               <span className="block px-2.5 py-2">
                 <span className="block font-display text-lg leading-tight">{row.name}</span>
                 <span className="mt-1 block text-sm leading-snug text-muted">
@@ -134,9 +122,7 @@ export function NumberOnes() {
           </li>
         ))}
       </ul>
-      <a href={rankingsLink()} className="flex min-h-12 items-center border-t border-line px-4 font-semibold underline underline-offset-4 -outline-offset-3!">
-        All ICC rankings, teams and players
-      </a>
+      <MoreLink href={rankingsLink()}>All ICC rankings, teams and players</MoreLink>
     </Panel>
   );
 }

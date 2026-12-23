@@ -6,8 +6,8 @@ import { plural } from '../feed/describe';
 import type { LiveData } from '../feed/types';
 import { BallChip } from './BallChip';
 import { Crest } from './Crest';
+import { Figure, Hero } from './Hero';
 import { Moment } from './Moment';
-import { Stadium } from './Stadium';
 import { ChanceBar } from './WinChance';
 
 export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances | null }) {
@@ -23,10 +23,7 @@ export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances
   }, [thisOver.length]);
 
   return (
-    <section aria-label="Scoreboard" className="on-team relative isolate overflow-hidden bg-team text-ink">
-      <div className="absolute inset-0 -z-10">
-        <Stadium />
-      </div>
+    <Hero label="Scoreboard">
       <Moment ball={latest} />
       <div className="mx-auto grid max-w-7xl gap-x-10 px-4 pt-3 pb-6 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-end md:px-8 md:pt-8 md:pb-10">
         <div>
@@ -70,16 +67,7 @@ export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances
         </div>
       </div>
       <ChanceBar fixture={state.fixture} chance={chances?.now ?? null} />
-    </section>
-  );
-}
-
-function Figure({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-sm text-muted">{name}</dt>
-      <dd className="font-display text-[1.75rem] leading-none tabular-nums md:text-5xl">{children}</dd>
-    </div>
+    </Hero>
   );
 }
 

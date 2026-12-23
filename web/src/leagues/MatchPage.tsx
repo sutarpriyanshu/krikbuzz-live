@@ -1,10 +1,11 @@
 import type { CardInnings, LeagueMatch } from '@leagues/types';
-import { leagueLink, playerLink } from '../app/route';
+import { leagueLink, playerLink, teamLink } from '../app/route';
 import { leagueColours, usePageColours } from '../app/teams';
+import { Crest } from '../components/Crest';
 import { ScoreRow, ScoreTable } from '../components/ScoreTable';
 import { plural } from '../feed/describe';
 import { dateOf, economy, lengthOf, oversOf, strikeRate, totalOf } from './format';
-import { PageBody, PageHead, Waiting } from './parts';
+import { PageBody, PageHead, TextLink, Waiting } from './parts';
 import { useLoad } from './useLoad';
 
 export function MatchPage({ id }: { id: string }) {
@@ -20,10 +21,15 @@ export function MatchPage({ id }: { id: string }) {
   return (
     <>
       <PageHead back={{ href: leagueLink(match.league, { series: isSeries ? match.contest : null, season: match.season }), label: `${match.contest} ${match.season}` }} title={teams.map(({ team }) => team).join(' v ')}>
-        <dl className="mt-4 max-w-2xl space-y-1">
+        <dl className="mt-4 max-w-2xl space-y-1 rounded-xl bg-team-deep p-4">
           {teams.map(({ team, score }) => (
-            <div key={team} className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <dt className="min-w-0 truncate font-score text-2xl font-semibold">{team}</dt>
+            <div key={team} className="flex flex-wrap items-center justify-between gap-x-4">
+              <dt className="min-w-0 font-score text-2xl font-semibold">
+                <a href={teamLink(team, { women: match.isWomens })} className="flex items-center gap-3 hover:underline">
+                  <Crest team={team} className="h-9 w-8" />
+                  {team}
+                </a>
+              </dt>
               <dd className="shrink-0 font-display text-3xl tabular-nums">{score ?? 'Did not bat'}</dd>
             </div>
           ))}
@@ -50,19 +56,15 @@ export function MatchPage({ id }: { id: string }) {
           </div>
         )}
         {card.innings.length === 0 && <p className="px-4 py-10 text-center text-muted">Not a ball was bowled.</p>}
-        {card.innings.map((inn, i) => (
-          <Innings key={i} inn={inn} turn={turnOf(inn)} against={teams.find(({ team }) => team !== inn.team)!.team} />
-        ))}
+        <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-2">
+          {card.innings.map((inn, i) => (
+            <Innings key={i} inn={inn} turn={turnOf(inn)} against={teams.find(({ team }) => team !== inn.team)!.team} />
+          ))}
+        </div>
       </PageBody>
     </>
   );
 }
-
-const PlayerLink = ({ id, name }: { id: string; name: string }) => (
-  <a href={playerLink(id)} className="underline decoration-line underline-offset-4 hover:decoration-ink">
-    {name}
-  </a>
-);
 
 const TURNS = ['', ', 1st innings', ', 2nd innings'];
 
@@ -78,9 +80,9 @@ function Innings({ inn, turn, against }: { inn: CardInnings; turn: number; again
     penalty && plural(penalty, 'penalty run'),
   ].filter(Boolean);
   return (
-    <section aria-label={turn ? title : `${inn.team} innings`} className="card overflow-hidden pb-4">
-      <h3 className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
-        <span className="title-striped">{title}</span>
+    <section aria-label={turn ? title : `${inn.team} innings`} className="card pb-4">
+      <h3 className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
+        <span className="title">{title}</span>
         <span className="shrink-0 font-display text-3xl tabular-nums">
           {totalOf(inn)} <span className="text-lg text-muted">({lengthOf(inn.balls, perOver)})</span>
         </span>
@@ -89,7 +91,7 @@ function Innings({ inn, turn, against }: { inn: CardInnings; turn: number; again
         {inn.batting.map((b) => (
           <ScoreRow
             key={b.playerId}
-            title={<PlayerLink id={b.playerId} name={b.name} />}
+            title={<TextLink href={playerLink(b.playerId)}>{b.name}</TextLink>}
             note={b.howOut}
             cells={[b.runs, b.balls, b.fours, b.sixes, strikeRate({ runs: b.runs, ballsFaced: b.balls }).replace(/\.\d$/, '')]}
           />
@@ -110,7 +112,7 @@ function Innings({ inn, turn, against }: { inn: CardInnings; turn: number; again
           {inn.bowling.map((b) => (
             <ScoreRow
               key={b.playerId}
-              title={<PlayerLink id={b.playerId} name={b.name} />}
+              title={<TextLink href={playerLink(b.playerId)}>{b.name}</TextLink>}
               cells={[perOver ? b.balls : oversOf(b.balls), b.maidens, b.runs, b.wickets, economy({ conceded: b.runs, ballsBowled: b.balls }).replace(/\d$/, '')]}
             />
           ))}
