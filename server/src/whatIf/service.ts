@@ -14,6 +14,9 @@ import type { MatchService } from '../match/service.js';
 const TIMEOUT_MS = 9000;
 const MAX_LENGTH = 260;
 const KEPT = 500;
+/** The fast models have a small free limit, which fan questions and the chat checks need too. */
+const QUICK_PER_DAY = 150;
+const DAY_MS = 86_400_000;
 
 const INSTRUCTIONS = `You tell cricket fans how one ball could have changed a match, using only the facts in the input.
 - Write one or two lively sentences, at most 40 words in all: what the other result would have done, and why it matters at that stage.
@@ -44,7 +47,8 @@ export interface WhatIfAnswer {
 }
 
 export class WhatIfService {
-  readonly counts = { byAi: 0, byRules: 0 };
+  readonly counts = { byAi: 0, byRules: 0, rejected: 0 };
+  private quick = { used: 0, since: Date.now() };
   /** Many fans ask about the same wicket, and the answer never changes. */
   private known = new Map<string, Promise<WhatIfAnswer>>();
 
@@ -78,18 +82,26 @@ export class WhatIfService {
       actual: versionOf(before, ball),
       instead: versionOf(before, other),
     };
-    const facts = factsOf(before, ball, result);
-    const text = await this.askAi(facts).catch(() => null);
+    // With nothing to explain, the plain sentence says it all.
+    const text = change(result) === 0 ? null : await this.askAi(factsOf(before, ball, result)).catch(() => null);
     this.counts[text ? 'byAi' : 'byRules'] += 1;
     return { ...result, explanation: text ?? plainText(result), writtenBy: text ? 'ai' : 'rules' };
   }
 
   private async askAi(facts: object): Promise<string | null> {
-    const request = { instructions: INSTRUCTIONS, input: facts, output, maxTokens: 160 };
-    const { text } = await this.ai.ask({ ...request, timeoutMs: TIMEOUT_MS, use: 'bulk' });
+    const request = { instructions: INSTRUCTIONS, input: facts, output, maxTokens: 160, timeoutMs: TIMEOUT_MS };
+    const { text } = await (this.mayUseQuick()
+      ? this.ai.ask({ ...request, use: 'quick' }).catch(() => this.ai.ask({ ...request, use: 'bulk' }))
+      : this.ai.ask({ ...request, use: 'bulk' }));
     const words = text.trim();
     const isUsable = words.length > 0 && words.length <= MAX_LENGTH && isGrounded(words, JSON.stringify(facts), ALL_NAMES) && !breaksRules(words);
+    if (!isUsable) this.counts.rejected += 1;
     return isUsable ? words : null;
+  }
+
+  private mayUseQuick(): boolean {
+    if (Date.now() - this.quick.since > DAY_MS) this.quick = { used: 0, since: Date.now() };
+    return this.quick.used++ < QUICK_PER_DAY;
   }
 }
 

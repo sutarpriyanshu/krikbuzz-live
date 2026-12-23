@@ -156,7 +156,7 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 
 The win chance is worked out, not guessed by an AI. `server/src/cricket/forecast.ts` starts from the last ball of a match and goes backwards, weighing every result a ball can have with the same odds the simulator bowls with. That gives the exact chance for any score, apart from one shortcut for free hits. A test checks it against hundreds of matches played out one ball at a time.
 
-Phones run the same code as the server, so changing a ball gives its numbers at once, even offline, and costs the server nothing. Only the explanation comes from the server. The AI gets the finished numbers as facts, and its words are replaced with a plain sentence if they hold any other number or player. Each answer is kept, so many fans asking about one wicket use the AI once.
+Phones run the same code as the server, so changing a ball gives its numbers at once, even offline, and costs the server nothing. Only the explanation comes from the server. The AI gets the finished numbers as facts, and its words are replaced with a plain sentence if they hold any other number or player. Each answer is kept, so many fans asking about one wicket use the AI once. The fast models answer the first 150 a day, and the slower ones with the larger limit take over after that.
 
 ## How the offline app works
 

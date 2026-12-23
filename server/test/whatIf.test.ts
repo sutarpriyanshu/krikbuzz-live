@@ -15,7 +15,7 @@ function momentIn(balls: number) {
 }
 
 function service(answer: (input: any) => string, moment = momentIn(170)) {
-  const ask = vi.fn(async ({ input }: { input: unknown }) => ({ text: answer(input) }));
+  const ask = vi.fn(async ({ input }: { input: unknown; use?: string }) => ({ text: answer(input) }));
   const matches = { momentBefore: vi.fn(async () => moment) } as unknown as MatchService;
   return { whatIf: new WhatIfService(matches, { ask, status: () => ({}) } as unknown as Ai), ask };
 }
@@ -46,13 +46,14 @@ describe('what-if answers', () => {
     });
     expect((await whatIf.ask('demo', 9, 'four')).writtenBy).toBe('rules');
     await whatIf.ask('demo', 9, 'four');
-    expect(ask).toHaveBeenCalledTimes(2);
+    // Each time, the fast models and then the slower ones.
+    expect(ask.mock.calls.map(([{ use }]) => use)).toEqual(['quick', 'bulk', 'quick', 'bulk']);
   });
 
   it('asks the AI once for fans who ask the same thing', async () => {
     const { whatIf, ask } = service(({ effect }) => effect);
-    await Promise.all(Array.from({ length: 20 }, () => whatIf.ask('demo', 9, 'dot')));
-    await whatIf.ask('demo', 9, 'dot');
+    await Promise.all(Array.from({ length: 20 }, () => whatIf.ask('demo', 9, 'six')));
+    await whatIf.ask('demo', 9, 'six');
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
