@@ -295,9 +295,10 @@ describe('AI', () => {
     expect(status).toBe(200);
     expect(body.answer).toEqual(expect.any(String));
     // The match goes on while the question is answered, so allow the values on either side.
-    if (before.inning !== after.inning || after.runs === 0) return;
+    // Nobody has scored at the start of an innings, so there is no number to give.
+    if (before.inning !== after.inning || before.runs === 0) return;
     const given = (body.answer.match(/\d+/g) ?? []).map(Number);
-    expect(given.some((n: number) => n >= before.runs && n <= after.runs)).toBe(true);
+    expect(given.some((n: number) => n >= before.runs && n <= after.runs), `"${body.answer}" should give ${before.runs} to ${after.runs} runs`).toBe(true);
     expect(body.basedOn.length).toBeGreaterThan(0);
   });
 
