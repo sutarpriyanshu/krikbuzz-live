@@ -78,7 +78,7 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
           {isBars
             ? sides.map(({ team, overs }, side) =>
                 overs.map(({ number, runs, wickets }) => {
-                  const x = middle(number) + (side === 0 ? -wide - 1 : 1);
+                  const x = middle(number) + (sides.length === 1 ? -wide / 2 : side === 0 ? -wide - 1 : 1);
                   const height = HEIGHT - y(runs);
                   const round = Math.min(4, height, wide / 2);
                   return (
