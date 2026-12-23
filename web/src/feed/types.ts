@@ -1,3 +1,4 @@
+import type { Situation } from '@cricket/forecast';
 import type { Score } from '@cricket/scoring';
 import type { Delivery, Fixture, MatchState } from '@cricket/types';
 
@@ -33,6 +34,8 @@ export interface LiveData {
   state: MatchState;
   /** Balls of the current loop, oldest first. */
   balls: Ball[];
+  /** The match after each of those balls, for working out win chances. */
+  situations: Situation[];
   previousResult: string | null;
 }
 

@@ -13,7 +13,7 @@ const EVENTS: Record<ForcedEvent, string> = {
   noBall: 'No-ball',
 };
 
-const buttonStyle = 'rounded-lg border border-line px-3 py-2 text-sm font-medium hover:border-ink aria-disabled:opacity-60';
+const buttonStyle = 'button-quiet';
 
 /** For showing the app to someone: bowls a chosen ball, and clears the accounts left by live tests. */
 export function AdminPanel({ matchId }: { matchId: string }) {
@@ -54,7 +54,7 @@ export function AdminPanel({ matchId }: { matchId: string }) {
   return (
     <div className="space-y-6 p-4">
       <section aria-labelledby="bowl-heading">
-        <h2 id="bowl-heading" className="font-semibold">
+        <h2 id="bowl-heading" className="title">
           Bowl a ball now
         </h2>
         <p className="mt-1 text-sm text-muted">Every fan sees it at once. A wicket also sends the alerts.</p>
@@ -67,7 +67,7 @@ export function AdminPanel({ matchId }: { matchId: string }) {
         </div>
       </section>
       <section aria-labelledby="test-heading">
-        <h2 id="test-heading" className="font-semibold">
+        <h2 id="test-heading" className="title">
           Test accounts
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -80,7 +80,7 @@ export function AdminPanel({ matchId }: { matchId: string }) {
             </button>
           ) : (
             <>
-              <button onClick={remove} aria-disabled={isBusy} className={`${buttonStyle} border-leather text-leather`}>
+              <button onClick={remove} aria-disabled={isBusy} className={`${buttonStyle} border-danger text-danger`}>
                 Delete {plural(found, 'account')}, with their predictions and messages
               </button>
               <button onClick={() => setFound(null)} className={buttonStyle}>

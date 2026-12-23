@@ -1,7 +1,7 @@
 import type { InningsSummary, LiveData } from './types';
 
 /** Change the number whenever the shape of the stored data changes. */
-const keyFor = (matchId: string) => `krikbuzz.match.1.${matchId}`;
+const keyFor = (matchId: string) => `krikbuzz.match.2.${matchId}`;
 
 interface SavedMatch {
   data: LiveData;

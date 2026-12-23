@@ -2,31 +2,35 @@
 
 :root {
   color-scheme: light dark;
-  --page: #eef2ef;
+  --page: #f0f0ed;
   --surface: #ffffff;
-  --ink: #13201a;
-  --muted: #52625a;
-  --line: #d5ded9;
-  --board: #0e3527;
-  --leather: #b01e2b;
-  --four: #1b5fad;
-  --six: #6d2fa0;
-  --on-tone: #ffffff;
+  --ink: #141518;
+  --muted: #5a5c61;
+  --line: #dcdcd7;
+  --danger: #b5121f;
+  /* Set from the side that is batting, see app/teams.ts. */
+  --team: #2b2d31;
+  --team-deep: #141518;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0c1411;
-    --surface: #14201a;
-    --ink: #e6eeea;
-    --muted: #9db0a6;
-    --line: #2a3a32;
-    --board: #103c2c;
-    --leather: #f0737d;
-    --four: #6ba8ee;
-    --six: #c194ec;
-    --on-tone: #0c1411;
+    --page: #0f1012;
+    --surface: #1a1b1e;
+    --ink: #f4f4f1;
+    --muted: #a9abb0;
+    --line: #313338;
+    --danger: #ff8089;
   }
+}
+
+/* Inside the team's colours, everything is drawn in white. */
+.on-team {
+  --page: var(--team-deep);
+  --surface: transparent;
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.82);
+  --line: rgb(255 255 255 / 0.45);
 }
 
 @theme inline {
@@ -35,27 +39,65 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-board: var(--board);
-  --color-board-ink: #f3f8f5;
-  --color-board-muted: #b3ccc0;
-  --color-leather: var(--leather);
-  --color-four: var(--four);
-  --color-six: var(--six);
-  --color-on-tone: var(--on-tone);
+  --color-danger: var(--danger);
+  --color-team: var(--team);
+  --color-team-deep: var(--team-deep);
+  --color-six: #ffd02e;
+  --color-on-six: #141518;
+  --color-wicket: #cf1427;
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-score: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
   --animate-arrive: arrive 260ms ease-out;
+  --animate-bump: bump 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
+  --animate-moment: moment 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-moment-word: moment-word 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes arrive {
   from {
-    transform: translateY(-6px);
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes bump {
+  from {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes moment {
+  0% {
+    transform: translateX(-101%) skewX(-12deg);
+  }
+  18%,
+  78% {
+    transform: translateX(0) skewX(-12deg);
+  }
+  100% {
+    transform: translateX(101%) skewX(-12deg);
+  }
+}
+
+@keyframes moment-word {
+  0% {
+    transform: translateX(-40%);
+  }
+  18% {
+    transform: translateX(-3%);
+  }
+  78% {
+    transform: translateX(3%);
+  }
+  100% {
+    transform: translateX(40%);
   }
 }
 
 @layer base {
   body {
     @apply bg-page font-sans text-ink antialiased;
+    overflow-x: clip;
   }
 
   button {
@@ -63,17 +105,36 @@
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-four;
-  }
-
-  .on-board :focus-visible {
-    @apply outline-board-ink;
+    @apply outline-3 outline-offset-2 outline-ink;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    ::backdrop {
       animation: none !important;
       transition: none !important;
     }
+
+    .moment {
+      display: none;
+    }
+  }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-ink px-5 font-semibold text-page aria-disabled:opacity-60 disabled:opacity-60;
+  }
+
+  .button-quiet {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-line px-4 text-sm font-semibold hover:border-ink aria-disabled:opacity-60;
+  }
+
+  .field {
+    @apply min-h-12 min-w-0 rounded-lg border-2 border-line bg-surface px-3 text-base placeholder:text-muted focus:border-ink;
+  }
+
+  .title {
+    @apply font-display text-2xl leading-tight font-normal;
   }
 }

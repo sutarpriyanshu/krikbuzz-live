@@ -19,7 +19,10 @@ export type ForcedEvent = (typeof FORCED_EVENTS)[number];
 /** Returns a number from 0 up to, but not including, 1. */
 export type Random = () => number;
 
-type Outcome = ForcedEvent | 'two' | 'three' | 'bye' | 'legBye';
+/** How often a free hit turns what would be a wicket into a dot ball. */
+export const FREE_HIT_SAFETY = 0.9;
+
+export type Outcome = ForcedEvent | 'two' | 'three' | 'bye' | 'legBye';
 
 function pick<T>(options: readonly T[], random: Random): T {
   return options[Math.floor(random() * options.length)]!;
@@ -35,11 +38,14 @@ function pickWeighted<T extends string>(weights: Record<T, number>, random: Rand
   return entries[0]![0];
 }
 
+/** Top order, middle order and tail. */
+export const SKILLS = [1.1, 1, 0.6] as const;
+/** Which of `SKILLS` a batter has, from the place in the batting order, counted from 0. */
+export const skillLevel = (position: number) => (position < 4 ? 0 : position < 7 ? 1 : 2);
+
 /** Chances out of 1000, tuned for a typical T20 rate of about eight runs an over. */
-function chances(inn: Innings): Record<Outcome, number> {
-  const over = Math.floor(inn.balls / BALLS_PER_OVER);
-  const position = inn.batting.findIndex((b) => b.name === inn.striker);
-  const skill = position < 4 ? 1.1 : position < 7 ? 1 : 0.6;
+export function chancesFor(balls: number, skill: number): Record<Outcome, number> {
+  const over = Math.floor(balls / BALLS_PER_OVER);
   const attack = over < 6 ? 1.15 : over >= 16 ? 1.45 : 0.9;
   return {
     dot: 330,
@@ -99,8 +105,8 @@ export function nextDelivery(state: MatchState, random: Random, force?: ForcedEv
   // A win ends play at once, so only a boundary can take the score past the target.
   const needed = inn.target === null ? Infinity : inn.target - inn.runs;
 
-  let outcome: Outcome = force ?? pickWeighted(chances(inn), random);
-  if (!force && outcome === 'wicket' && inn.freeHit && random() < 0.9) outcome = 'dot';
+  let outcome: Outcome = force ?? pickWeighted(chancesFor(inn.balls, SKILLS[skillLevel(inn.batting.findIndex((b) => b.name === inn.striker))]!), random);
+  if (!force && outcome === 'wicket' && inn.freeHit && random() < FREE_HIT_SAFETY) outcome = 'dot';
 
   let batRuns = 0;
   let extra: Extra | null = null;

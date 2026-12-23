@@ -12,13 +12,13 @@ export function AppExtras({ matchId }: { matchId: string }) {
   if (support === 'no' && !canInstall) return null;
 
   return (
-    <section aria-label="App" className="divide-y divide-line border-b border-line bg-surface px-4 md:mt-4 md:rounded-xl md:border-0">
+    <section aria-label="App" className="divide-y divide-line bg-surface px-4 py-1 md:rounded-xl md:px-5">
       {support === 'yes' && (
         <Row
           title="Wicket alerts"
           note={
             error ? (
-              <span className="text-leather">{error}</span>
+              <span className="text-danger">{error}</span>
             ) : until ? (
               `On until ${time(until)}, even with the app closed.`
             ) : (
@@ -48,7 +48,7 @@ function Row({ title, note, button, onClick, isBusy }: RowProps) {
   return (
     <div className="flex items-center justify-between gap-3 py-2.5">
       <div>
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="font-semibold">{title}</h2>
         <p role="status" className="text-sm text-muted">
           {note}
         </p>
@@ -58,7 +58,7 @@ function Row({ title, note, button, onClick, isBusy }: RowProps) {
           onClick={onClick}
           aria-disabled={isBusy}
           aria-label={`${button}: ${title}`}
-          className="shrink-0 rounded-lg border border-line px-3 py-2 text-sm font-medium hover:border-ink"
+          className="button-quiet shrink-0"
         >
           {button}
         </button>

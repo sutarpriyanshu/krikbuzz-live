@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { request, RequestError, session, type User } from '../api';
 import { AuthForm } from './AuthForm';
 
@@ -39,7 +40,7 @@ export function AccountMenu({ user, setUser, logOut, askToLogIn, dialog }: Accou
           {user.name}
           {user.role === 'admin' && <span className="text-muted"> (admin)</span>}
         </span>
-        <button onClick={logOut} className="shrink-0 rounded-lg border border-line px-3 py-2 font-medium">
+        <button onClick={logOut} className="button-quiet shrink-0">
           Log out
         </button>
       </div>
@@ -47,20 +48,24 @@ export function AccountMenu({ user, setUser, logOut, askToLogIn, dialog }: Accou
   }
   return (
     <>
-      <button onClick={askToLogIn} className="rounded-lg border border-line px-3 py-2 text-sm font-medium">
+      <button onClick={askToLogIn} className="button-quiet">
         Log in or sign up
       </button>
-      <dialog
-        ref={dialog}
-        aria-label="Log in or sign up"
-        onClose={() => setFormKey(formKey + 1)}
-        className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl bg-surface p-5 text-ink backdrop:bg-black/50"
-      >
-        <AuthForm key={formKey} onDone={setUser} />
-        <button onClick={() => dialog.current?.close()} className="mt-1 w-full py-2 text-sm font-medium text-muted">
-          Close
-        </button>
-      </dialog>
+      {/* Outside the header, so it doesn't take on the team's colours. */}
+      {createPortal(
+        <dialog
+          ref={dialog}
+          aria-label="Log in or sign up"
+          onClose={() => setFormKey(formKey + 1)}
+          className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-surface p-6 text-ink backdrop:bg-black/70"
+        >
+          <AuthForm key={formKey} onDone={setUser} />
+          <button onClick={() => dialog.current?.close()} className="mt-1 w-full py-2 text-sm font-medium text-muted">
+            Close
+          </button>
+        </dialog>,
+        document.body,
+      )}
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps, "Ask the match" by text or voice, wicket alerts, and a scorecard that opens offline.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps, "Ask the match" by text or voice, wicket alerts, a scorecard that opens offline, a live win chance, and "What if?", which gives any ball another result.
 
 ## Run it
 
@@ -73,6 +73,7 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `POST /api/matches/:id/chat` | Logged in | Body `{ "text": "..." }`, up to 300 characters. 201 with `message`; 422 `message_blocked`; 429 `too_many_messages` |
 | `GET /api/matches/:id/chat?before=<id>` | Anyone | The latest 50 `messages`, or the 50 before an id, oldest first |
 | `POST /api/matches/:id/ask` | Anyone, 20 a minute | Body `{ "question": "..." }`. `answer`, `answered` (false for a refusal), `basedOn` (the stored facts used) and `asOf` (the score at that moment) |
+| `POST /api/matches/:id/what-if` | Anyone, 20 a minute | Body `{ "seq": 812, "event": "six" }`: `dot`, `single`, `four`, `six` or `wicket`. `actual` and `instead`, each with the `score` and win `chance` after the ball, and an `explanation` |
 | `GET /api/matches/:id/summary` | Anyone | `summary` of the innings that ended last, with 3 `highlights`, or null |
 | `GET /api/admin/test-accounts` | Admin | `count` of the accounts that live contract runs left behind |
 | `POST /api/admin/test-accounts/delete` | Admin | Deletes those accounts, with their predictions and messages. `deleted` is how many |
@@ -150,6 +151,12 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **It recovers by itself.** After a drop, or 10 seconds of silence, it reconnects with its last `seq`, waits for the replay to finish, and says what the fan missed. Retries wait longer each time, with a random part so that fans don't all return at once.
 - **A gap is never hidden.** If a ball is missing, the screen reloads the match instead of guessing.
 - **It works from 360 px wide, by keyboard, and in light and dark mode.** Screen readers hear every wicket and the score after each over.
+
+## How "What if?" works
+
+The win chance is worked out, not guessed by an AI. `server/src/cricket/forecast.ts` starts from the last ball of a match and goes backwards, weighing every result a ball can have with the same odds the simulator bowls with. That gives the exact chance for any score, apart from one shortcut for free hits. A test checks it against hundreds of matches played out one ball at a time.
+
+Phones run the same code as the server, so changing a ball gives its numbers at once, even offline, and costs the server nothing. Only the explanation comes from the server. The AI gets the finished numbers as facts, and its words are replaced with a plain sentence if they hold any other number or player. Each answer is kept, so many fans asking about one wicket use the AI once.
 
 ## How the offline app works
 

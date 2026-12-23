@@ -27,7 +27,7 @@ export function LeaderboardPanel({ matchId, loop, pushed, userId }: Props) {
             key={option}
             aria-pressed={scope === option}
             onClick={() => setScope(option)}
-            className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted aria-pressed:border-ink aria-pressed:text-ink"
+            className="button-quiet aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-page"
           >
             {label}
           </button>
@@ -67,7 +67,7 @@ function Table({ matchId, loop, pushed, userId, scope }: Props & { scope: Scope 
     return (
       <div role="alert" className="px-4 py-8 text-center">
         <p className="text-muted">{error}</p>
-        <button onClick={load} className="mt-3 rounded-lg border border-line px-4 py-2 font-medium">
+        <button onClick={load} className="button-quiet mt-3">
           Try again
         </button>
       </div>
@@ -84,15 +84,15 @@ function Table({ matchId, loop, pushed, userId, scope }: Props & { scope: Scope 
       {entries.map((entry) => (
         <li
           key={entry.userId}
-          className={`flex items-center gap-3 px-4 py-2.5 ${entry.userId === userId ? 'bg-page font-semibold' : ''}`}
+          className={`flex items-center gap-3 px-4 py-3 ${entry.userId === userId ? 'on-team bg-team font-semibold text-ink' : ''}`}
         >
-          <span className="w-9 shrink-0 text-right font-score text-lg text-muted tabular-nums">{entry.rank}</span>
+          <span className={`w-10 shrink-0 text-center font-display tabular-nums ${entry.rank <= 3 ? 'text-4xl' : 'text-xl text-muted'}`}>{entry.rank}</span>
           <span className="min-w-0 flex-1 truncate">
             {entry.name}
             {entry.userId === userId && ' (you)'}
             <span className="block text-sm font-normal text-muted">{entry.exact} exactly right</span>
           </span>
-          <span className="shrink-0 tabular-nums">{plural(entry.points, 'point')}</span>
+          <span className="shrink-0 font-score text-xl font-semibold tabular-nums">{plural(entry.points, 'point')}</span>
         </li>
       ))}
     </ol>

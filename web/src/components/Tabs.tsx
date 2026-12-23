@@ -29,7 +29,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
 
   return (
     <div>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto border-b border-line bg-surface md:rounded-t-xl">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 z-10 flex overflow-x-auto md:gap-1 border-b-2 border-ink bg-surface px-1 pt-2 md:rounded-t-xl md:px-4 md:pt-3">
         {tabs.map(({ name }, i) => (
           <button
             key={name}
@@ -40,7 +40,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             aria-controls={`${id}-panel`}
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className="flex-auto whitespace-nowrap border-b-2 border-transparent px-1 py-3 text-sm font-medium text-muted md:text-base -outline-offset-2! aria-selected:border-board aria-selected:text-ink dark:aria-selected:border-ink"
+            className="min-h-12 flex-auto rounded-t-lg px-1.5 font-score text-[1.0625rem] font-semibold whitespace-nowrap text-muted -outline-offset-3! hover:text-ink aria-selected:bg-ink aria-selected:text-page md:flex-none md:px-4 md:text-xl"
           >
             {name}
           </button>

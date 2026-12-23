@@ -1,15 +1,22 @@
 import { useState } from 'react';
-import { detailOf, outcomeOf, plural, toneOf } from '../feed/describe';
+import { detailOf, outcomeOf, plural, toneOf, type Tone } from '../feed/describe';
 import type { Ball, InningsSummary } from '../feed/types';
 import { BallChip } from './BallChip';
 import { SummaryCard } from './SummaryCard';
+import { WhatIfButton } from './WhatIf';
 
 /** How long a recap stays open, counted in overs of the next innings. */
 const NEWS_FOR_OVERS = 3;
 
 const PAGE = 30;
 
-export function BallFeed({ balls, summary }: { balls: Ball[]; summary: InningsSummary | null }) {
+interface Props {
+  balls: Ball[];
+  summary: InningsSummary | null;
+  onWhatIf: (ball: Ball) => void;
+}
+
+export function BallFeed({ balls, summary, onWhatIf }: Props) {
   const [shown, setShown] = useState(PAGE);
   const visible = balls.slice(-shown).reverse();
   const recap = summary && (
@@ -34,14 +41,14 @@ export function BallFeed({ balls, summary }: { balls: Ball[]; summary: InningsSu
           return (
             <li key={ball.seq} className={i === 0 ? 'animate-arrive' : undefined}>
               {endsOver && <OverEnd ball={ball} balls={balls} inningsOver={next.innings !== ball.innings} />}
-              <BallRow ball={ball} />
+              <BallRow ball={ball} onWhatIf={onWhatIf} />
             </li>
           );
         })}
       </ol>
       {shown < balls.length && (
         <div className="p-4">
-          <button onClick={() => setShown(shown + PAGE)} className="w-full rounded-lg border border-line py-2.5 font-medium">
+          <button onClick={() => setShown(shown + PAGE)} className="button-quiet w-full">
             Show earlier balls
           </button>
         </div>
@@ -50,21 +57,29 @@ export function BallFeed({ balls, summary }: { balls: Ball[]; summary: InningsSu
   );
 }
 
-function BallRow({ ball }: { ball: Ball }) {
+/** Sixes and wickets fill the row, so the story of an over can be read at a glance. */
+const ROWS: Partial<Record<Tone, string>> = {
+  six: 'bg-six text-on-six',
+  wicket: 'bg-wicket text-white',
+};
+
+function BallRow({ ball, onWhatIf }: { ball: Ball; onWhatIf: (ball: Ball) => void }) {
   const tone = toneOf(ball);
   const isBig = tone === 'four' || tone === 'six' || tone === 'wicket';
   const outcome = outcomeOf(ball);
+  const filled = ROWS[tone];
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
-      <span className="w-9 shrink-0 text-right font-score text-lg text-muted tabular-nums">
+    <div className={`flex items-center gap-3 px-4 md:px-6 ${isBig ? 'py-4' : 'py-2'} ${filled ?? ''}`}>
+      <span className={`w-9 shrink-0 text-right font-score text-xl font-semibold tabular-nums ${filled ? '' : 'text-muted'}`}>
         {ball.over}.{ball.ball}
       </span>
-      <BallChip ball={ball} />
-      <p className="min-w-0 text-sm">
-        <span className={isBig ? 'font-semibold' : undefined}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
-        {ball.freeHit && <span className="text-muted"> (free hit)</span>}
-        <span className="block text-muted">{ball.commentary ?? plainLine(ball)}</span>
+      <BallChip ball={ball} isInverted />
+      <p className="min-w-0 flex-1">
+        <span className={isBig ? 'font-display text-2xl leading-tight' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
+        {ball.freeHit && <span className={filled ? '' : 'text-muted'}> (free hit)</span>}
+        <span className={`block text-[0.9375rem] ${filled ? '' : 'text-muted'}`}>{ball.commentary ?? plainLine(ball)}</span>
       </p>
+      <WhatIfButton ball={ball} onClick={onWhatIf} isQuiet={!isBig} />
     </div>
   );
 }
@@ -81,7 +96,7 @@ function OverEnd({ ball, balls, inningsOver }: { ball: Ball; balls: Ball[]; inni
     .reduce((total, b) => total + b.runs, 0);
   const { battingTeam, wickets, runs: total } = ball.score;
   return (
-    <p className="flex justify-between gap-3 border-b border-line bg-page px-4 py-2 text-sm font-medium">
+    <p className="flex justify-between gap-3 bg-page px-4 py-3 font-score text-lg font-semibold md:px-6">
       <span>{inningsOver ? 'End of the innings' : `End of over ${ball.over + 1}: ${plural(runs, 'run')}`}</span>
       <span className="tabular-nums">
         {battingTeam} {total}/{wickets}

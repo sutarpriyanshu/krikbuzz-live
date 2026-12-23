@@ -66,7 +66,7 @@ export function AskPanel({ exchanges, ask, isBusy }: ReturnType<typeof useAsk>) 
           maxLength={300}
           autoComplete="off"
           enterKeyHint="send"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-page px-3 py-2.5 text-base placeholder:text-muted"
+          className="field flex-1"
         />
         {canListen() && (
           <button
@@ -74,7 +74,7 @@ export function AskPanel({ exchanges, ask, isBusy }: ReturnType<typeof useAsk>) 
             aria-label={{ idle: 'Ask by voice', listening: 'Stop listening', speaking: 'Stop speaking' }[voice.status]}
             aria-disabled={isBusy}
             onClick={() => (voice.status !== 'idle' ? voice.stop() : isBusy || voice.start())}
-            className={`shrink-0 rounded-lg border px-3 ${voice.status === 'idle' ? 'border-line' : 'border-leather text-leather'}`}
+            className={`min-w-12 shrink-0 rounded-lg border-2 px-3 ${voice.status === 'idle' ? 'border-line' : 'border-danger text-danger'}`}
           >
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               {voice.status === 'idle' ? (
@@ -90,22 +90,22 @@ export function AskPanel({ exchanges, ask, isBusy }: ReturnType<typeof useAsk>) 
         )}
         <button
           aria-disabled={isBusy || question.trim().length < 2}
-          className="shrink-0 rounded-lg bg-board px-4 font-semibold text-board-ink aria-disabled:opacity-60"
+          className="button shrink-0"
         >
           Ask
         </button>
       </form>
-      <p role="status" className={voice.problem ? 'px-4 pb-3 text-sm text-leather' : 'sr-only'}>
+      <p role="status" className={voice.problem ? 'px-4 pb-3 text-sm text-danger' : 'sr-only'}>
         {voice.problem || (voice.status === 'listening' ? 'Listening' : '')}
       </p>
 
       {exchanges.length === 0 && (
         <div className="px-4 pb-4">
           <p className="text-sm text-muted">The AI answers from the balls stored for this match. If they don't hold the answer, it says so.{canListen() && ' Tap the microphone to ask out loud and hear the answer.'}</p>
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 grid gap-2 lg:grid-cols-2">
             {SUGGESTIONS.map((suggestion) => (
               <li key={suggestion}>
-                <button onClick={() => void ask(suggestion)} className="w-full rounded-lg border border-line px-3 py-2.5 text-left text-sm font-medium">
+                <button onClick={() => void ask(suggestion)} className="min-h-12 w-full rounded-lg bg-page px-4 text-left font-semibold hover:bg-ink hover:text-page">
                   {suggestion}
                 </button>
               </li>
@@ -171,9 +171,9 @@ function useVoice(ask: (question: string) => Promise<string | null>, showWords: 
 function Reply({ question, reply, error }: Exchange) {
   return (
     <>
-      <p className="text-sm font-medium text-muted">{question}</p>
+      <p className="text-lg font-semibold">{question}</p>
       {error ? (
-        <p className="mt-1 text-leather">{error}</p>
+        <p className="mt-1 text-danger">{error}</p>
       ) : !reply ? (
         <p className="mt-1 text-muted">Checking the match data…</p>
       ) : (

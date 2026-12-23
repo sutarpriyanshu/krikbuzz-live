@@ -40,8 +40,8 @@ export function ChatPanel({ matchId, messages, addMessages, loadMessages, connec
     <div>
       <Composer path={path} addMessages={addMessages} account={account} />
       {messages.length > 0 ? (
-        <div role="log" aria-label="Chat, newest first" className="border-t border-line">
-          <ol className="divide-y divide-line">
+        <div role="log" aria-label="Chat, newest first" >
+          <ol className="space-y-2 px-4 pb-4">
             {messages.toReversed().map((message) => (
               <Message key={message.id} message={message} isMine={message.userId === account.user?.id} />
             ))}
@@ -50,7 +50,7 @@ export function ChatPanel({ matchId, messages, addMessages, loadMessages, connec
       ) : error ? (
         <div role="alert" className="px-4 py-8 text-center">
           <p className="text-muted">{error}</p>
-          <button onClick={load} className="mt-3 rounded-lg border border-line px-4 py-2 font-medium">
+          <button onClick={load} className="button-quiet mt-3">
             Try again
           </button>
         </div>
@@ -63,7 +63,7 @@ export function ChatPanel({ matchId, messages, addMessages, loadMessages, connec
 
 function Message({ message: { name, text, sentAt }, isMine }: { message: ChatMessage; isMine: boolean }) {
   return (
-    <li className="px-4 py-2.5 text-sm">
+    <li className={`w-fit max-w-[88%] min-w-40 rounded-2xl px-4 py-2.5 text-sm ${isMine ? 'on-team ml-auto rounded-br-sm bg-team text-ink' : 'rounded-bl-sm bg-page'}`}>
       <p className="flex justify-between gap-3 text-muted">
         <span className="truncate font-medium">
           {name}
@@ -87,7 +87,7 @@ function Composer({ path, addMessages, account }: Pick<Props, 'addMessages' | 'a
   if (!user) {
     return (
       <div className="p-4">
-        <button onClick={askToLogIn} className="w-full rounded-lg bg-board py-3 font-semibold text-board-ink">
+        <button onClick={askToLogIn} className="button w-full">
           Log in to chat
         </button>
       </div>
@@ -124,16 +124,16 @@ function Composer({ path, addMessages, account }: Pick<Props, 'addMessages' | 'a
           maxLength={MAX_LENGTH}
           autoComplete="off"
           enterKeyHint="send"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-page px-3 py-2.5 text-base placeholder:text-muted"
+          className="field flex-1"
         />
         <button
           aria-disabled={sending || !text.trim()}
-          className="shrink-0 rounded-lg bg-board px-4 font-semibold text-board-ink aria-disabled:opacity-60"
+          className="button shrink-0"
         >
           Send
         </button>
       </div>
-      <p role="alert" className="mt-2 text-sm text-leather empty:hidden">
+      <p role="alert" className="mt-2 text-sm text-danger empty:hidden">
         {error}
       </p>
     </form>

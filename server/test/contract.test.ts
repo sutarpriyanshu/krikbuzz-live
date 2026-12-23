@@ -341,6 +341,30 @@ it('answers unknown API paths with JSON', async () => {
   expect(result.body.error.code).toBe('not_found');
 });
 
+describe('what if', () => {
+  const whatIf = (body: object, match = 'demo') => call('POST', `/api/matches/${match}/what-if`, { body });
+
+  it('says how another result would have changed the win chance', async () => {
+    const { balls } = (await call('GET', '/api/matches/demo/balls')).body;
+    const ball = balls.at(-1);
+    const event = ball.batRuns === 6 ? 'four' : 'six';
+    const { status, body } = await whatIf({ seq: ball.seq, event });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ team: ball.score.battingTeam, over: `${ball.over}.${ball.ball}`, explanation: expect.any(String) });
+    expect(body.actual.score).toBe(`${ball.score.runs}/${ball.score.wickets} (${ball.score.overs})`);
+    for (const { chance } of [body.actual, body.instead]) expect(chance >= 0 && chance <= 100).toBe(true);
+    // Ask for the result it really had.
+    const same = ball.wicket ? 'wicket' : ({ 0: 'dot', 1: 'single', 4: 'four', 6: 'six' } as Record<number, string>)[ball.batRuns];
+    if (same && !ball.extra) expect((await whatIf({ seq: ball.seq, event: same })).status).toBe(400);
+  }, 15_000);
+
+  it('refuses unknown balls, matches and results', async () => {
+    expect((await whatIf({ seq: 2_000_000_000, event: 'six' })).status).toBe(404);
+    expect((await whatIf({ seq: 1, event: 'six' }, 'nope')).status).toBe(404);
+    expect((await whatIf({ seq: 1, event: 'ten' })).status).toBe(400);
+  });
+});
+
 describe('realtime', () => {
   it('sends missed balls in order, then live ones', async () => {
     const { lastSeq } = (await call('GET', '/api/matches/demo')).body.match;

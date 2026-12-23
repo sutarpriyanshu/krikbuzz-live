@@ -9,6 +9,7 @@ import { ChatService } from './chat/service.js';
 import { CommentaryService } from './commentary/service.js';
 import { SummaryService } from './commentary/summary.js';
 import type { Config } from './config.js';
+import { prepareForecast } from './cricket/forecast.js';
 import { connect, runMigrations } from './db/client.js';
 import { startDemo } from './match/runner.js';
 import { MatchService } from './match/service.js';
@@ -17,6 +18,7 @@ import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
+import { WhatIfService } from './whatIf/service.js';
 
 /** Starts one complete server: API, WebSocket hub and the ball simulator. */
 export async function startServer(config: Config, options: { ai?: Ai } = {}) {
@@ -54,6 +56,9 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const commentary = new CommentaryService(db, ai, spectators);
   const summaries = new SummaryService(db, ai, spectators);
   const ask = new AskService(matches, ai);
+  const whatIf = new WhatIfService(matches, ai);
+  // Done before the first ball, because it holds everything else up for a moment.
+  prepareForecast();
   const chat = new ChatService(db, new Moderator(ai), (event) => bus.publish(event));
   await matches.ensureDemo();
   const hub = new Hub(
@@ -69,13 +74,14 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     ask,
     summaries,
     alerts,
+    whatIf,
     status: async () => ({
       instance: bus.instance,
       realtime: bus.mode,
       viewers: hub.viewers,
       storeMs: matches.storeTime,
       packetResends: await packetResends(),
-      ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status() },
+      ai: { ...ai.status(), commentary: commentary.counts, ask: ask.status(), whatIf: whatIf.counts },
       alerts: alerts.status(),
       time: await matches.clock(),
     }),

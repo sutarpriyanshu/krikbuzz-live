@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyDelivery, currentInnings, formatOvers, runRate, scoreOf, startMatch } from '../src/cricket/scoring.js';
-import { nextDelivery, type Random } from '../src/cricket/simulator.js';
+import { nextDelivery } from '../src/cricket/simulator.js';
 import { fixtureFor } from '../src/cricket/teams.js';
 import type { Delivery, MatchState } from '../src/cricket/types.js';
+import { seeded } from './random.js';
 import { recount } from './recount.js';
-
-function seeded(seed: number): Random {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
 
 /** Plays a plain dot ball, changed as asked. */
 function play(state: MatchState, change: Partial<Delivery> = {}): MatchState {

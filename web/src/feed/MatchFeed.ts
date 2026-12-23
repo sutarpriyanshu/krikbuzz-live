@@ -1,3 +1,4 @@
+import { situationOf } from '@cricket/forecast';
 import { applyDelivery, startMatch } from '@cricket/scoring';
 import { fixtureFor } from '@cricket/teams';
 import { request } from '../api';
@@ -271,6 +272,7 @@ function buildData(match: MatchInfo, balls: Ball[]): LiveData {
     lastSeq: balls[0] ? balls[0].seq - 1 : match.lastSeq,
     state: startMatch(isSameLoop ? match.fixture : fixtureFor(loop)),
     balls: [],
+    situations: [],
     previousResult: isSameLoop ? match.previousResult : null,
   };
   return balls.reduce(addBall, empty);
@@ -282,11 +284,13 @@ function addBall(data: LiveData, ball: Ball): LiveData {
   const current: LiveData =
     ball.loop === data.loop
       ? data
-      : { ...data, loop: ball.loop, state: startMatch(fixtureFor(ball.loop)), balls: [], previousResult: data.state.result };
+      : { ...data, loop: ball.loop, state: startMatch(fixtureFor(ball.loop)), balls: [], situations: [], previousResult: data.state.result };
+  const state = applyDelivery(current.state, ball);
   return {
     ...current,
     lastSeq: ball.seq,
-    state: applyDelivery(current.state, ball),
+    state,
     balls: [...current.balls, ball],
+    situations: [...current.situations, situationOf(state)],
   };
 }

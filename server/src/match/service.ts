@@ -147,6 +147,23 @@ export class MatchService {
     return { balls: rows.map(toBallMessage), firstSeq };
   }
 
+  /** A stored ball and the match just before it. */
+  async momentBefore(matchId: string, seq: number): Promise<{ ball: Ball; before: MatchState }> {
+    const [found] = await this.db
+      .select({ ball: balls, loop: matchLoops })
+      .from(balls)
+      .innerJoin(matchLoops, and(eq(matchLoops.matchId, balls.matchId), eq(matchLoops.loop, balls.loop)))
+      .where(and(eq(balls.matchId, matchId), eq(balls.seq, seq)));
+    if (!found) throw new ApiError(404, 'ball_not_found', 'That ball is no longer stored.');
+    const { ball, loop } = found;
+    const earlier = await this.db
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, matchId), gte(balls.seq, loop.firstSeq), lt(balls.seq, seq)))
+      .orderBy(asc(balls.seq));
+    return { ball, before: earlier.reduce(applyDelivery, startMatch(loop.fixture)) };
+  }
+
   /**
    * Bowls and stores one ball. The match row stays locked until the ball is committed, so parallel
    * calls, even from different servers, get consecutive sequence numbers.

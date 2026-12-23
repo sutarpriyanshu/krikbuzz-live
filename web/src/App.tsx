@@ -4,14 +4,16 @@ import { MatchScreen } from './components/MatchScreen';
 export function App() {
   const account = useAccount();
   return (
-    <div className="mx-auto max-w-5xl pb-8 md:px-4">
-      <header className="flex items-center justify-between gap-4 bg-surface px-4 py-2.5 md:my-4 md:rounded-xl">
-        <h1 className="shrink-0 font-score text-2xl font-semibold">Krikbuzz Live</h1>
-        <AccountMenu {...account} />
+    <>
+      <header className="on-team bg-team text-ink">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 md:px-8">
+          <h1 className="shrink-0 font-display text-2xl uppercase md:text-3xl">Krikbuzz Live</h1>
+          <AccountMenu {...account} />
+        </div>
       </header>
       <main>
         <MatchScreen matchId="demo" account={account} />
       </main>
-    </div>
+    </>
   );
 }

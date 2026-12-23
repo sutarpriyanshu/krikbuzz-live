@@ -22,23 +22,23 @@ export function PredictionCard({ matchId, loop, state, account, isOffline }: Pro
   const { points, news, inProgress } = summarise(state, predictions);
 
   return (
-    <section aria-labelledby={heading} className="border-b border-line bg-surface px-4 py-3 md:mt-4 md:rounded-xl md:border-0">
+    <section aria-labelledby={heading} className="bg-surface p-4 md:rounded-xl md:p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={heading} className="font-semibold">
+        <h2 id={heading} className="title">
           {over ? `How many runs in ${overName(over)}?` : 'Last over of the match'}
         </h2>
         {predictions.length > 0 && <p className="shrink-0 text-sm font-medium tabular-nums">{plural(points, 'point')}</p>}
       </div>
 
       {over ? (
-        <div role="group" aria-labelledby={heading} className="mt-2 grid grid-cols-3 gap-2">
+        <div role="group" aria-labelledby={heading} className="mt-3 grid grid-cols-3 gap-2">
           {BUCKETS.map((bucket) => (
             <button
               key={bucket}
               aria-pressed={chosen === bucket}
               disabled={Boolean(chosen) || sending !== null || isOffline}
               onClick={() => predict(over, bucket)}
-              className="rounded-lg border border-line py-2 font-score text-2xl font-medium tabular-nums enabled:hover:border-ink disabled:text-muted aria-pressed:border-board aria-pressed:bg-board aria-pressed:text-board-ink"
+              className="min-h-16 rounded-lg bg-page font-display text-2xl tabular-nums enabled:hover:bg-team enabled:hover:text-white disabled:text-muted aria-pressed:bg-team aria-pressed:text-white!"
             >
               {bucket}
               <span className="sr-only"> runs</span>
@@ -54,7 +54,7 @@ export function PredictionCard({ matchId, loop, state, account, isOffline }: Pro
         {isOffline ? (
           'Predictions need a connection.'
         ) : error ? (
-          <span className="text-leather">{error}</span>
+          <span className="text-danger">{error}</span>
         ) : (
           (news ?? `${POINTS_EXACT} points for the right range, ${POINTS_NEIGHBOUR} for the one next to it. It locks when the over starts.`)
         )}

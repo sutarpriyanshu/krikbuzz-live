@@ -11,7 +11,7 @@ function Field({ label, ...input }: { label: string } & InputHTMLAttributes<HTML
       <input
         id={id}
         required
-        className="w-full rounded-lg border border-line bg-page px-3 py-2.5 text-base"
+        className="field w-full"
         {...input}
       />
     </div>
@@ -41,7 +41,7 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <h2 className="text-xl font-semibold">{isSignup ? 'Create your account' : 'Log in'}</h2>
+      <h2 className="font-display text-3xl">{isSignup ? 'Create your account' : 'Log in'}</h2>
       {isSignup && <Field label="Name" name="name" autoComplete="name" maxLength={60} />}
       <Field label="Email" name="email" type="email" autoComplete="email" />
       <Field
@@ -51,12 +51,12 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
         minLength={isSignup ? 6 : undefined}
         autoComplete={isSignup ? 'new-password' : 'current-password'}
       />
-      <p role="alert" className="text-sm text-leather empty:hidden">
+      <p role="alert" className="text-sm text-danger empty:hidden">
         {error}
       </p>
       <button
         disabled={busy}
-        className="w-full rounded-lg bg-board py-3 font-semibold text-board-ink disabled:opacity-60"
+        className="button w-full"
       >
         {busy ? 'Please wait…' : isSignup ? 'Sign up' : 'Log in'}
       </button>
