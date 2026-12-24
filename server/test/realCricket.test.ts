@@ -117,7 +117,7 @@ describe('reading the service', () => {
 });
 
 /** Plays a day through, with a fan always looking, and gives the times of the requests. */
-function dayOfRequests(matches: (now: Date) => RealMatch[], spend = { cards: 20, tables: 5 }) {
+function dayOfRequests(matches: (now: Date) => RealMatch[], spend = { cards: 30, tables: 5 }) {
   let usage: Usage = usageToday(undefined, at('00:00:00'));
   usage = { ...usage, asked: spend.cards + spend.tables, askedFor: { scores: 0, ...spend } };
   const asked: Date[] = [];
@@ -163,7 +163,7 @@ describe('the plan for a day', () => {
   it('leaves a Test alone at night', () => {
     const test: RealMatch = { ...match!, isMultiDay: true, format: 'TEST', startsAt: '2026-12-22T00:00:00.000Z', phase: 'live', status: 'Stumps' };
     const { asked } = dayOfRequests((now) => [{ ...test, status: now < at('07:00:00') ? 'In play' : 'Stumps' }]);
-    expect(asked.filter((time) => time < at('07:00:00')).length).toBeGreaterThan(30);
+    expect(asked.filter((time) => time < at('07:00:00')).length).toBeGreaterThan(20);
     expect(asked.filter((time) => time >= at('08:00:00')).length).toBeLessThan(8);
   });
 });
@@ -193,21 +193,20 @@ describe('the store', () => {
   });
   afterAll(() => own.pool.end());
 
-  it('asks once for all fans and servers', async () => {
-    const servers = [server(), server()];
-    await Promise.all(Array.from({ length: 20 }, (_, i) => servers[i % 2]!.overview()));
-    expect(paths).toEqual(['/matches2026-12-24']);
-    now = at('09:01:00');
-    expect((await server().overview()).matches).toHaveLength(1);
-    expect(paths).toHaveLength(1);
+  it('makes no request when fans open pages', async () => {
+    const one = server();
+    expect((await one.overview()).matches).toEqual([]);
+    await one.tick();
+    const made = paths.length;
+    now = at('12:00:00');
+    await Promise.all(Array.from({ length: 20 }, () => Promise.all([server().overview(), server().detail('1')])));
+    expect(paths).toHaveLength(made);
   });
 
-  it('gets one scorecard and one table however many fans open a match', async () => {
-    await server().overview();
+  it('makes each request once with two servers', async () => {
     const servers = [server(), server()];
-    const opened = await Promise.all(Array.from({ length: 20 }, (_, i) => servers[i % 2]!.detail('1')));
-    // On the server that asks, every fan waits for the answer.
-    expect(opened.filter(({ card }) => card).length).toBeGreaterThanOrEqual(10);
+    await Promise.all(servers.map((one) => one.tick()));
+    await Promise.all(servers.map((one) => one.tick()));
     expect(paths.toSorted()).toEqual(['/matches/1', '/matches2026-12-24', '/standings']);
     const detail = await server().detail('1');
     expect(detail.card!.innings).toHaveLength(1);
@@ -216,51 +215,79 @@ describe('the store', () => {
   });
 
   it('gets the scorecard once more after the end', async () => {
-    await server().overview();
-    await server().detail('1');
+    await server().tick();
     status = 'Finished';
-    now = at('09:20:00');
-    await server().overview();
-    for (const time of ['09:20:30', '10:30:00', '12:00:00']) {
+    for (const time of ['09:20:00', '09:40:00', '10:30:00', '12:00:00']) {
       now = at(time);
-      expect((await server().detail('1')).card!.isFinal).toBe(true);
+      await server().tick();
     }
+    expect((await server().detail('1')).card!.isFinal).toBe(true);
     expect(paths.filter((path) => path === '/matches/1')).toHaveLength(2);
   });
 
+  it('gets through a day like 24 December 2026 on 100 requests', async () => {
+    // Eighteen one-day matches, a Big Bash match and India in the evening.
+    const game = (id: number, start: string, hours: number, extra: object) => {
+      const starts = at(start).getTime();
+      const passed = (now.getTime() - starts) / 3_600_000;
+      const state = { report: null, teams: { home: { score: passed < 0 ? null : '10/1', info: null }, away: { score: null, info: null } } };
+      return sent(id, '', { startTime: at(start).toISOString(), ...extra, state: { ...state, description: passed < 0 ? 'Scheduled' : passed < hours ? 'In play' : 'Finished' } });
+    };
+    const day = () => [
+      ...Array.from({ length: 18 }, (_, i) => game(100 + i, '03:30:00', 7, { format: 'ODI', league: { id: '5', season: 2026, name: 'Vijay Hazare Trophy', seriesType: 'domestic' } })),
+      game(1, '08:15:00', 3.5, {}),
+      game(2, '13:30:00', 3.5, { homeTeam: { id: '7', name: 'India' }, league: { id: '6', season: 2026, name: 'Sri Lanka in India', seriesType: 'bilateral' } }),
+    ];
+    answer = () => (paths.at(-1)!.startsWith('/matches2026') ? Response.json({ data: day() }) : undefined);
+    const one = server();
+    for (now = at('00:00:00'); now <= at('23:58:00'); now = new Date(now.getTime() + 120_000)) await one.tick();
+    now = at('23:59:00');
+    const { asked, askedFor } = await one.status();
+    expect(asked).toBeLessThanOrEqual(PER_DAY);
+    expect(askedFor).toMatchObject({ tables: 4 });
+    const { matches } = await one.overview();
+    expect(matches.every(({ phase }) => phase === 'finished')).toBe(true);
+    const final = await Promise.all(matches.map(async ({ id }) => ((await one.detail(id)).card?.isFinal ? id : null)));
+    // The two big matches were followed during play too, and nearly everyone else got a final scorecard.
+    expect(final).toEqual(expect.arrayContaining(['1', '2']));
+    expect(final.filter(Boolean).length).toBeGreaterThanOrEqual(18);
+    for (const id of [1, 2]) expect(paths.filter((path) => path === `/matches/${id}`).length).toBeGreaterThanOrEqual(4);
+  });
+
   it('keeps the old scores when the service fails, and stops for the day when the limit is reached', async () => {
-    await server().overview();
+    await server().tick();
     answer = () => new Response('no', { status: 429 });
     now = at('09:30:00');
+    await server().tick();
     const { matches, updatedAt } = await server().overview();
     expect([matches.length, updatedAt]).toEqual([1, at('09:00:00').toISOString()]);
     now = at('15:00:00');
-    await server().overview();
-    await server().detail('1');
-    expect(paths).toHaveLength(2);
+    await server().tick();
+    expect(paths).toHaveLength(4);
     answer = () => undefined;
     now = new Date('2026-12-25T00:01:00Z');
-    await server().overview();
-    expect(paths).toHaveLength(3);
+    await server().tick();
+    expect(paths.slice(4)).toContain('/matches2026-12-25');
   });
 
   it('follows the count of the service when it is ahead', async () => {
     answer = () => Response.json({ data: [] }, { headers: { 'x-ratelimit-requests-remaining': '40' } });
-    await server().overview();
+    await server().tick();
     expect(await server().status()).toMatchObject({ asked: 60 });
   });
 
   it('asks for yesterday as well while a match from then goes on', async () => {
     now = at('00:00:00');
     await own.db.insert(realMatches).values({ id: '9', day: '2026-12-23', match: { ...match!, id: '9', startsAt: '2026-12-23T22:00:00.000Z' }, seenAt: new Date('2026-12-23T23:55:00Z') });
-    await server().overview();
+    await server().tick();
     now = at('00:40:00');
-    await server().overview();
-    expect(paths).toEqual(['/matches2026-12-24', '/matches2026-12-23']);
+    await server().tick();
+    expect(paths.filter((path) => path.startsWith('/matches2026'))).toEqual(['/matches2026-12-24', '/matches2026-12-23']);
   });
 
   it('does nothing without a key', async () => {
     const off = new RealCricket(own.db, undefined, { fetcher });
+    off.start().close();
     expect(await off.overview()).toEqual({ isOn: false, updatedAt: null, matches: [] });
     await expect(off.detail('1')).rejects.toThrow();
     expect(paths).toEqual([]);

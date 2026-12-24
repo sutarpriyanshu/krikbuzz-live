@@ -7,7 +7,7 @@ import { useLoad } from '../leagues/useLoad';
 import { inBattingOrder, momentOf, REFRESH_MS } from './scores';
 
 const NOTE =
-  'Scores come from Highlightly. Every fan reads the same stored copy, so they can be 5 to 30 minutes behind play. Scorecards are fetched when a fan opens the match, at most every 30 minutes, and only so many a day.';
+  'Scores come from Highlightly. Our server fetches them on its own timer, 100 times a day at most, so they can be 5 to 30 minutes behind play. Scorecards and points tables are fetched less often, for the biggest matches first.';
 
 export function RealMatchPage({ id }: { id: string }) {
   const loaded = useLoad<RealDetail>(`/api/real-matches/${encodeURIComponent(id)}`, REFRESH_MS);
@@ -42,7 +42,7 @@ export function RealMatchPage({ id }: { id: string }) {
         {card && cardAt ? (
           <Scorecard card={card} cardAt={cardAt} />
         ) : (
-          <p className="card px-4 py-8 text-center text-muted">{phase === 'upcoming' ? 'The scorecard appears once play has started.' : "There is no scorecard for this match yet. The source may not have one, or today's requests may be used up."}</p>
+          <p className="card px-4 py-8 text-center text-muted">{phase === 'upcoming' ? 'The scorecard appears once play has started.' : "There is no scorecard for this match yet. They come one at a time, for the biggest matches first."}</p>
         )}
         {table?.map((group, i) => (
           <Table key={group.name ?? i} group={group} playing={teams.map(({ name }) => name)} />
@@ -129,7 +129,7 @@ function Table({ group: { name, rows }, playing }: { group: RealGroup; playing: 
           />
         ))}
       </ScoreTable>
-      <p className="px-4 py-3 text-sm text-muted">Tables can be up to 6 hours old.</p>
+      <p className="px-4 py-3 text-sm text-muted">Tables are updated about an hour after the day's matches.</p>
     </Panel>
   );
 }

@@ -110,6 +110,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
 
   await app.listen({ host: config.HOST, port: config.PORT });
   chat.recheckRecent().catch((error) => app.log.error(error, 'Chat messages were not rechecked'));
+  const realScores = realCricket.start();
   const bowling = startBowling({
     pool,
     service: matches,
@@ -125,6 +126,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     async close() {
       await Promise.all([bowling.stop(), loads.stop()]);
       clearInterval(viewerReports);
+      realScores.close();
       commentary.close();
       sockets.close();
       hub.close();

@@ -2,9 +2,10 @@ import type { RealMatch } from './types.js';
 
 /** The free plan allows 100 requests a day. They are planned here, so they last until the day ends. */
 export const PER_DAY = 100;
-/** Kept back for retries, and in case the service counts its day from another hour. */
+/** Kept back in case the service counts its day from another hour. */
 const SPARE = 5;
-export const LIMITS = { cards: 20, tables: 5 };
+/** The other 60 are for scores, where one request covers every match. */
+export const LIMITS = { cards: 30, tables: 5 };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -13,8 +14,18 @@ const SHORTEST_GAP = 5 * MINUTE;
 const LONGEST_GAP = 30 * MINUTE;
 /** With nothing on, the list is still read now and then, for matches that were added or moved. */
 const QUIET_GAP = 3 * HOUR;
-const LIVE_CARD_GAP = 30 * MINUTE;
-const TABLE_GAP = 6 * HOUR;
+const LIVE_CARD_GAP = 45 * MINUTE;
+/** About as many scorecards as a big match gets while it is on. */
+const BIG_MATCH_CARDS = 6;
+/** A match without any scorecard is tried again after this long. */
+const RETRY_GAP = 2 * HOUR;
+/** Tables follow a match by up to an hour. */
+const TABLE_LAG = HOUR;
+
+/** Matches that most fans here look for come first. */
+const FAVOURITES = /\b(indian premier league|women's premier league|big bash|sa20|world cup|asia cup|champions trophy|test championship)\b/i;
+const isIndia = ({ teams }: RealMatch) => teams.some(({ name }) => /^india( women)?$/i.test(name));
+export const interestOf = (match: RealMatch) => Number(isIndia(match)) * 2 + Number(FAVOURITES.test(match.contest));
 
 export interface Usage {
   day: string;
@@ -32,10 +43,13 @@ export function usageToday(usage: Usage | undefined, now: Date): Usage {
   return { day, asked: 0, askedFor: { scores: 0, cards: 0, tables: 0 }, scoresAskedAt: usage?.scoresAskedAt ?? null };
 }
 
+const hoursOf = ({ format }: RealMatch) => (/t20|t10|hundred/i.test(format) ? 4 : 9) * HOUR;
+
 /** The hours of play that are on now or come next. */
-function playOf({ isMultiDay, format, startsAt, phase, status }: RealMatch, now: Date): { from: number; to: number } {
+function playOf(match: RealMatch, now: Date): { from: number; to: number } {
+  const { isMultiDay, startsAt, phase, status } = match;
   const starts = Date.parse(startsAt);
-  const length = (/t20|t10|hundred/i.test(format) ? 4 : 9) * HOUR;
+  const length = hoursOf(match);
   if (!isMultiDay || starts > now.getTime()) {
     return { from: starts, to: phase === 'live' ? Math.max(starts + length, now.getTime() + HOUR) : starts + length };
   }
@@ -46,37 +60,77 @@ function playOf({ isMultiDay, format, startsAt, phase, status }: RealMatch, now:
   return { from, to: from + length };
 }
 
+/** The play that is on or still to come, and when the last of today ends, with an hour over for its result. */
+function playToday(matches: RealMatch[], now: Date) {
+  const play = matches
+    .filter(({ phase }) => phase !== 'finished')
+    .map((match) => playOf(match, now))
+    .filter(({ to }) => to > now.getTime());
+  const midnight = Math.floor(now.getTime() / DAY) * DAY + DAY;
+  const ends = Math.min(midnight, Math.max(now.getTime(), ...play.map(({ to }) => to)) + HOUR);
+  return { play, midnight, ends };
+}
+
+/** Spreads what is left of a share over the rest of today's play. */
+const gapFor = (ends: number, now: Date, left: number) => Math.max(SHORTEST_GAP, (ends - now.getTime()) / left);
+
 /** When scores should be asked for next. */
 export function scoresDueAt(usage: Usage, matches: RealMatch[], now: Date): Date {
   const last = usage.scoresAskedAt?.getTime() ?? 0;
-  const midnight = Math.floor(now.getTime() / DAY) * DAY + DAY;
+  const { play, midnight, ends } = playToday(matches, now);
   // What is left once scorecards and tables have had their share.
   const reserved = LIMITS.cards - usage.askedFor.cards + LIMITS.tables - usage.askedFor.tables + SPARE;
   const left = PER_DAY - usage.asked - Math.max(0, reserved);
   if (left <= 0) return new Date(midnight);
   if (dayOf(new Date(last)) !== usage.day) return now;
-
-  const play = matches
-    .filter(({ phase }) => phase !== 'finished')
-    .map((match) => playOf(match, now))
-    .filter(({ to }) => to > now.getTime());
   if (!play.some(({ from }) => from <= now.getTime())) {
     const next = Math.min(...play.map(({ from }) => from));
     return new Date(Math.min(last + QUIET_GAP, Math.max(next, last + SHORTEST_GAP)));
   }
-  // Spread over the hours that are left until the last match today ends, with some over for its result.
-  const ends = Math.min(midnight, Math.max(...play.map(({ to }) => to)) + HOUR);
-  return new Date(last + Math.min(LONGEST_GAP, Math.max(SHORTEST_GAP, (ends - now.getTime()) / left)));
+  return new Date(last + Math.min(LONGEST_GAP, gapFor(ends, now, left)));
 }
 
-/** Scorecards are asked for only when a fan opens the match, and there can be news. */
-export function needsCard(usage: Usage, match: RealMatch, last: { askedAt: Date | null; isFinal: boolean }, now: Date): boolean {
-  if (match.phase === 'upcoming' || last.isFinal || usage.askedFor.cards >= LIMITS.cards || usage.asked >= PER_DAY - SPARE) return false;
-  if (!last.askedAt) return true;
-  return now.getTime() - last.askedAt.getTime() >= (match.phase === 'live' ? LIVE_CARD_GAP : SHORTEST_GAP);
+const canAsk = (usage: Usage, purpose: 'cards' | 'tables') => usage.askedFor[purpose] < LIMITS[purpose] && usage.asked < PER_DAY - SPARE;
+
+export interface CardState {
+  match: RealMatch;
+  askedAt: Date | null;
+  hasCard: boolean;
+  isFinal: boolean;
 }
 
-export function needsTable(usage: Usage, match: RealMatch, askedAt: Date | null, now: Date): boolean {
-  if (match.isBilateral || usage.askedFor.tables >= LIMITS.tables || usage.asked >= PER_DAY - SPARE) return false;
-  return !askedAt || now.getTime() - askedAt.getTime() > TABLE_GAP;
+/** The match whose scorecard should be asked for now, if any. */
+export function nextCard<T extends CardState>(usage: Usage, states: T[], now: Date): T | null {
+  if (!canAsk(usage, 'cards')) return null;
+  const last = Math.max(0, ...states.map(({ askedAt }) => askedAt?.getTime() ?? 0));
+  const { ends } = playToday(states.map(({ match }) => match), now);
+  const left = LIMITS.cards - usage.askedFor.cards;
+  if (now.getTime() - last < gapFor(ends, now, left)) return null;
+  // Every match needs one for its final scorecard, and the big ones some more. The others get what is left over.
+  const open = states.filter(({ isFinal }) => !isFinal);
+  const hasExtra = left > open.length + BIG_MATCH_CARDS * open.filter(({ match }) => match.phase !== 'finished' && interestOf(match) > 0).length;
+
+  const waited = ({ askedAt }: CardState) => now.getTime() - (askedAt?.getTime() ?? 0);
+  const isDue = (state: CardState) => {
+    const { phase, status, teams } = state.match;
+    if (!teams.some(({ score }) => score)) return false;
+    if (phase === 'finished') return !state.isFinal && (state.hasCard || waited(state) >= RETRY_GAP);
+    return phase === 'live' && status !== 'Stumps' && waited(state) >= LIVE_CARD_GAP && (hasExtra || interestOf(state.match) > 0);
+  };
+  const isOver = ({ match }: CardState) => Number(match.phase === 'finished');
+  // The biggest matches first, then those that ended, then the one that has waited longest.
+  return states.filter(isDue).sort((a, b) => interestOf(b.match) - interestOf(a.match) || isOver(b) - isOver(a) || waited(b) - waited(a))[0] ?? null;
+}
+
+/** A match of the league whose table should be asked for now: one never seen, or one with a new result. */
+export function nextTable(usage: Usage, matches: RealMatch[], askedAt: (match: RealMatch) => Date | null, now: Date): RealMatch | null {
+  if (!canAsk(usage, 'tables')) return null;
+  const isDue = (match: RealMatch) => {
+    if (match.isBilateral) return false;
+    const asked = askedAt(match)?.getTime();
+    if (asked === undefined) return true;
+    const settled = Date.parse(match.startsAt) + hoursOf(match) + TABLE_LAG;
+    return match.phase === 'finished' && !match.isMultiDay && asked < settled && settled <= now.getTime();
+  };
+  return matches.filter(isDue).sort((a, b) => interestOf(b) - interestOf(a))[0] ?? null;
 }

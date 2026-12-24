@@ -2,7 +2,7 @@ import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { realMatches, realTables, realUsage } from '../db/schema.js';
 import { matchNotFound } from '../match/service.js';
-import { dayOf, needsCard, needsTable, PER_DAY, scoresDueAt, usageToday, type Usage } from './plan.js';
+import { dayOf, interestOf, nextCard, nextTable, PER_DAY, scoresDueAt, usageToday, type Usage } from './plan.js';
 import { readCard, readMatches, readTable } from './read.js';
 import type { RealDetail, RealMatch, RealOverview } from './types.js';
 
@@ -13,23 +13,18 @@ const KEEP = sql`interval '5 days'`;
 const GONE_MS = 12 * 3_600_000;
 const RECENT_MS = 36 * 3_600_000;
 const CACHE_MS = 15_000;
-/** Matches that most fans here look for come first. */
-const FAVOURITES = /\b(indian premier league|women's premier league|big bash|sa20|world cup|asia cup|champions trophy|test championship)\b/i;
-const isIndia = ({ teams }: RealMatch) => teams.some(({ name }) => /^india( women)?$/i.test(name));
+const TICK_MS = 60_000;
 const ORDER = { live: 0, finished: 1, upcoming: 2 };
 
 type Row = typeof realMatches.$inferSelect;
 type Purpose = keyof Usage['askedFor'];
 
 /**
- * Live scores of real matches. The service is asked only while a fan has a page open, and once for all
- * fans and servers together. Everything it sends is kept in Postgres, so a restart uses up nothing.
+ * Live scores of real matches. A timer alone decides when the service is asked, once for all servers
+ * together. Fans only read what is stored in Postgres, so opening a page never uses up a request.
  */
 export class RealCricket {
   private cached: { at: number; value: RealOverview } | undefined;
-  private refreshing: Promise<void> | undefined;
-  private fetching = new Map<string, Promise<unknown>>();
-  private checkedAt = 0;
   private lastError: string | null = null;
   /** How many matches the service has for the day. It sends 100 at most. */
   private total: number | null = null;
@@ -40,6 +35,29 @@ export class RealCricket {
     private options: { fetcher?: typeof fetch; now?: () => Date } = {},
   ) {}
 
+  /** Looks once a minute whether something is due. */
+  start() {
+    if (!this.key) return { close: () => {} };
+    let isBusy = false;
+    const tick = () => {
+      if (isBusy) return;
+      isBusy = true;
+      this.tick()
+        .catch((error) => console.error('Real scores failed', error))
+        .finally(() => (isBusy = false));
+    };
+    tick();
+    const timer = setInterval(tick, TICK_MS);
+    return { close: () => clearInterval(timer) };
+  }
+
+  /** Makes the requests that are due: at most one each for scores, a scorecard and a table. */
+  async tick() {
+    await this.updateScores();
+    await this.updateCard();
+    await this.updateTable();
+  }
+
   async status() {
     const { asked, askedFor } = usageToday(await this.usage(), this.now());
     return { isOn: Boolean(this.key), asked, askedFor, total: this.total, lastError: this.lastError };
@@ -48,7 +66,6 @@ export class RealCricket {
   async overview(): Promise<RealOverview> {
     if (!this.key) return { isOn: false, updatedAt: null, matches: [] };
     if (this.cached && this.now().getTime() - this.cached.at < CACHE_MS) return this.cached.value;
-    await this.refreshScores();
     const [rows, usage] = await Promise.all([this.db.select().from(realMatches), this.usage()]);
     const oldest = this.now().getTime() - RECENT_MS;
     const matches = rows
@@ -63,13 +80,8 @@ export class RealCricket {
   }
 
   async detail(id: string): Promise<RealDetail> {
-    if (this.key) await this.refreshScores();
-    let row = await this.row(id);
+    const [row] = await this.db.select().from(realMatches).where(eq(realMatches.id, id));
     if (!row) throw matchNotFound();
-    if (this.key) {
-      await this.refreshDetail(row);
-      row = (await this.row(id)) ?? row;
-    }
     const { match, seenAt, card, cardAt } = row;
     const [table] = await this.db.select().from(realTables).where(tableOf(match));
     return { match, updatedAt: seenAt.toISOString(), card, cardAt: cardAt?.toISOString() ?? null, table: table?.groups.length ? table.groups : null };
@@ -84,25 +96,14 @@ export class RealCricket {
     return row;
   }
 
-  private async row(id: string): Promise<Row | undefined> {
-    const [row] = await this.db.select().from(realMatches).where(eq(realMatches.id, id));
-    return row;
-  }
-
-  /** Fans who ask at the same moment wait for the same request. */
-  private refreshScores(): Promise<void> {
-    if (!this.refreshing && Math.abs(this.now().getTime() - this.checkedAt) < CACHE_MS) return Promise.resolve();
-    this.refreshing ??= this.updateScores().finally(() => (this.refreshing = undefined));
-    return this.refreshing;
+  /** Matches that the service still lists. */
+  private current(now: Date): Promise<Row[]> {
+    return this.db.select().from(realMatches).where(gt(realMatches.seenAt, new Date(now.getTime() - GONE_MS)));
   }
 
   private async updateScores() {
     const now = this.now();
-    this.checkedAt = now.getTime();
-    const [stored, rows] = await Promise.all([
-      this.usage(),
-      this.db.select().from(realMatches).where(gt(realMatches.seenAt, new Date(now.getTime() - GONE_MS))),
-    ]);
+    const [stored, rows] = await Promise.all([this.usage(), this.current(now)]);
     const due = scoresDueAt(usageToday(stored, now), rows.map(({ match }) => match), now);
     if (now < due || !(await this.tryClaim('scores', stored))) return;
 
@@ -129,32 +130,32 @@ export class RealCricket {
     this.cached = undefined;
   }
 
-  /** Fans who open a match while it is being fetched wait for the same answer. */
-  private refreshDetail(row: Row): Promise<unknown> {
-    const { id, match } = row;
-    const pending = this.fetching.get(id) ?? Promise.all([this.refreshCard(row), this.refreshTable(match)]).finally(() => this.fetching.delete(id));
-    this.fetching.set(id, pending);
-    return pending;
-  }
-
-  private async refreshCard({ id, match, card, cardAskedAt }: Row) {
+  private async updateCard() {
     const now = this.now();
-    if (!needsCard(usageToday(await this.usage(), now), match, { askedAt: cardAskedAt, isFinal: card?.isFinal ?? false }, now)) return;
-    // Of the fans who open a match at the same moment, the first one gets through.
-    const isUnchanged = cardAskedAt ? eq(realMatches.cardAskedAt, cardAskedAt) : isNull(realMatches.cardAskedAt);
-    const first = await this.db.update(realMatches).set({ cardAskedAt: now }).where(and(eq(realMatches.id, id), isUnchanged)).returning({ id: realMatches.id });
+    const [stored, rows] = await Promise.all([this.usage(), this.current(now)]);
+    const states = rows.map(({ match, card, cardAskedAt }) => ({ match, askedAt: cardAskedAt, hasCard: card !== null, isFinal: card?.isFinal ?? false }));
+    const next = nextCard(usageToday(stored, now), states, now);
+    if (!next) return;
+    const { match, askedAt } = next;
+    // Of two servers that pick the same match, the first one gets through.
+    const isUnchanged = askedAt ? eq(realMatches.cardAskedAt, askedAt) : isNull(realMatches.cardAskedAt);
+    const isThis = eq(realMatches.id, match.id);
+    const first = await this.db.update(realMatches).set({ cardAskedAt: now }).where(and(isThis, isUnchanged)).returning({ id: realMatches.id });
     if (first.length === 0 || !(await this.claim('cards'))) return;
-    const fresh = readCard(await this.ask(`/matches/${encodeURIComponent(id)}`), match.phase === 'finished');
-    if (fresh?.innings.length) await this.db.update(realMatches).set({ card: fresh, cardAt: now }).where(eq(realMatches.id, id));
+    const card = readCard(await this.ask(`/matches/${encodeURIComponent(match.id)}`), match.phase === 'finished');
+    if (card?.innings.length) await this.db.update(realMatches).set({ card, cardAt: now }).where(isThis);
   }
 
-  private async refreshTable(match: RealMatch) {
+  private async updateTable() {
     const now = this.now();
-    const [stored] = await this.db.select().from(realTables).where(tableOf(match));
-    if (!needsTable(usageToday(await this.usage(), now), match, stored?.askedAt ?? null, now)) return;
+    const [stored, rows, tables] = await Promise.all([this.usage(), this.current(now), this.db.select().from(realTables)]);
+    const tableFor = ({ leagueId, season }: RealMatch) => tables.find((table) => table.leagueId === leagueId && table.season === season);
+    const match = nextTable(usageToday(stored, now), rows.map((row) => row.match), (item) => tableFor(item)?.askedAt ?? null, now);
+    if (!match) return;
     const { leagueId, season } = match;
-    const first = stored
-      ? await this.db.update(realTables).set({ askedAt: now }).where(and(tableOf(match), eq(realTables.askedAt, stored.askedAt))).returning()
+    const known = tableFor(match);
+    const first = known
+      ? await this.db.update(realTables).set({ askedAt: now }).where(and(tableOf(match), eq(realTables.askedAt, known.askedAt))).returning()
       : await this.db.insert(realTables).values({ leagueId, season, groups: [], askedAt: now }).onConflictDoNothing().returning();
     if (first.length === 0 || !(await this.claim('tables'))) return;
     const groups = readTable(await this.ask(`/standings?${new URLSearchParams({ leagueId, season: String(season) })}`));
@@ -169,7 +170,7 @@ export class RealCricket {
     return false;
   }
 
-  /** True for only one of the fans and servers that try with the same count. */
+  /** True for only one of the servers that try with the same count. */
   private async tryClaim(purpose: Purpose, stored: typeof realUsage.$inferSelect | undefined): Promise<boolean> {
     const now = this.now();
     const { day, asked, askedFor, scoresAskedAt } = usageToday(stored, now);
@@ -205,9 +206,8 @@ export class RealCricket {
 const tableOf = ({ leagueId, season }: RealMatch) => and(eq(realTables.leagueId, leagueId), eq(realTables.season, season));
 
 function byInterest(a: RealMatch, b: RealMatch): number {
-  const isFavourite = (match: RealMatch) => Number(isIndia(match)) * 2 + Number(FAVOURITES.test(match.contest));
   const byTime = Date.parse(a.startsAt) - Date.parse(b.startsAt);
   // Play that has stopped for the night comes after play that goes on.
   const isResting = ({ status }: RealMatch) => Number(status === 'Stumps');
-  return ORDER[a.phase] - ORDER[b.phase] || isResting(a) - isResting(b) || isFavourite(b) - isFavourite(a) || (a.phase === 'finished' ? -byTime : byTime);
+  return ORDER[a.phase] - ORDER[b.phase] || isResting(a) - isResting(b) || interestOf(b) - interestOf(a) || (a.phase === 'finished' ? -byTime : byTime);
 }
