@@ -27,6 +27,8 @@ const schema = z
     GEMINI_MODELS: modelList('gemini-3.5-flash-lite,gemini-3.1-flash-lite'),
     /** For commentary and summaries, which need far more requests than the models above allow. */
     GEMINI_BULK_MODELS: modelList('gemma-4-26b-a4b-it,gemma-4-31b-it'),
+    /** For live scores of real matches, from highlightly.net. Without it, only the schedule is shown. */
+    HIGHLIGHTLY_API_KEY: z.string().trim().min(1).optional(),
     /** Where the results of real leagues come from. `off` loads none, which suits tests. */
     LEAGUE_DATA_URL: z.union([z.literal('off'), z.url({ protocol: /^https?$/ })]).default('https://cricsheet.org'),
     ADMIN_EMAIL: z.email().optional(),

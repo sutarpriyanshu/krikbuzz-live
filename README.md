@@ -109,6 +109,17 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 
 Teams and players are invented.
 
+## How live scores of real matches work
+
+With `HIGHLIGHTLY_API_KEY` set, the server gets scores of matches around the world from [Highlightly](https://highlightly.net). Its free plan allows 100 requests a day, so `server/src/realCricket/plan.ts` plans them:
+
+- One request reads up to 100 matches of a day. During play it is repeated every 5 to 30 minutes, so that the requests last until the final match ends, and about every 3 hours when nothing is on.
+- Up to 20 requests a day are for scorecards, made when a fan opens a match, and up to 5 for points tables.
+- Nothing is asked for while no fan has a page open. All fans and servers share one stored copy and one count in Postgres.
+- If the service fails or the limit is reached, fans keep the last scores, with their time.
+
+There is no ball by ball for these matches, because the source has none. Without the key, the pages show only the schedule. `/api/status` shows the day's count and the last error.
+
 ## How the Super League works
 
 Eight invented teams play an endless league beside the demo match. The code is in `server/src/superLeague`.

@@ -1,4 +1,8 @@
 import type { Fixture, LeagueSummary, SeriesSummary } from '@leagues/types';
+import type { RealMatch } from '@realCricket/types';
+import { realLink } from '../app/route';
+import { RealScores } from '../realCricket/RealScores';
+import { inBattingOrder, liveOnes, useRealScores } from '../realCricket/scores';
 import { fixtureDay, timeOf } from './format';
 import { FixtureRow, LiveFixture, MoreLink, Panel, SeriesRow } from './parts';
 import { useLoad } from './useLoad';
@@ -33,6 +37,7 @@ export function RealMatches({ overview }: { overview: Overview }) {
   const { live, next } = realMatches(overview);
   return (
     <>
+      <RealScores />
       {live.map(({ fixture, contest }) => (
         <LiveFixture key={fixture.id} fixture={fixture} contest={contest} />
       ))}
@@ -75,8 +80,10 @@ export function RealCricket() {
 /** One line under the switcher, so nobody has to scroll to learn that a real match is on. */
 export function RealMatchBar() {
   const { data, error } = useOverview();
+  const scored = liveOnes(useRealScores().data);
   // Holds its place while loading, so the score below doesn't jump.
   if (!data) return error ? null : <div className="min-h-15 bg-surface md:min-h-11" />;
+  if (scored[0]) return <ScoredBar match={scored[0]} others={scored.length - 1} />;
   const { live, next } = realMatches(data);
   const fixture = live[0]?.fixture ?? next[0];
   if (!fixture) return null;
@@ -103,6 +110,27 @@ export function RealMatchBar() {
             Watch<span className="sr-only"> on {watch.name} (opens another site)</span>
           </span>
         )}
+      </a>
+    </p>
+  );
+}
+
+function ScoredBar({ match, others }: { match: RealMatch; others: number }) {
+  return (
+    <p className="bg-surface">
+      <a href={realLink(match.id)} className="mx-auto flex min-h-15 max-w-7xl items-center gap-2.5 px-4 py-1.5 leading-snug -outline-offset-3! hover:bg-raised md:min-h-11 md:px-8">
+        <span className="min-w-0 flex-1 md:flex md:items-center md:gap-2.5">
+          <span className="flex items-center gap-2 text-sm md:text-base">
+            <span className="bg-accent px-1.5 text-sm font-bold text-on-accent">Real match on now</span>
+            {others > 0 && <span className="text-muted">{`and ${others} more`}</span>}
+          </span>
+          <span className="block truncate font-semibold tabular-nums">
+            {inBattingOrder(match)
+              .map(({ short, score }) => [short, score].filter(Boolean).join(' '))
+              .join(' v ')}
+          </span>
+        </span>
+        <span className="shrink-0 font-bold underline underline-offset-4">Scorecard</span>
       </a>
     </p>
   );

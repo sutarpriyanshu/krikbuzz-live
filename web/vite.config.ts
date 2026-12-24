@@ -30,6 +30,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@cricket': fileURLToPath(new URL('../server/src/cricket', import.meta.url)),
+      '@realCricket': fileURLToPath(new URL('../server/src/realCricket', import.meta.url)),
       '@superLeague': fileURLToPath(new URL('../server/src/superLeague', import.meta.url)),
       '@leagues': fileURLToPath(new URL('../server/src/leagues', import.meta.url)),
     },

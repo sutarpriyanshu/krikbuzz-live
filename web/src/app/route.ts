@@ -24,6 +24,8 @@ export type Route =
   | { page: 'teams'; women: boolean }
   | ({ page: 'team'; id: string } & TeamOptions)
   | { page: 'rankings'; women: boolean; format: string | null }
+  /** A real match with live scores, which `match` gets a day or two later in more detail. */
+  | { page: 'real'; id: string }
   | { page: 'match'; id: string }
   | { page: 'player'; id: string };
 
@@ -46,7 +48,7 @@ export function readRoute(hash: string): Route {
   if (page === 'team' && id) return { page, id, women: options.get('women') === '1', contest: options.get('contest') ?? '', year: options.get('year') ?? '' };
   if (page === 'teams') return { page, women: options.get('women') === '1' };
   if (page === 'rankings') return { page: 'rankings', women: options.get('women') === '1', format: chosen.format };
-  if ((page === 'match' || page === 'player') && id) return { page, id };
+  if ((page === 'real' || page === 'match' || page === 'player') && id) return { page, id };
   return { page: 'live', id: DEMO_ID };
 }
 
@@ -78,6 +80,7 @@ export function queryOf(options: Record<string, string | null | undefined>): str
   return query && `?${query}`;
 }
 export const matchLink = (id: string) => `#/match/${encodeURIComponent(id)}`;
+export const realLink = (id: string) => `#/real/${encodeURIComponent(id)}`;
 export const playerLink = (id: string) => `#/player/${encodeURIComponent(id)}`;
 
 const subscribe = (onChange: () => void) => {

@@ -26,8 +26,10 @@ import { chatRoutes } from './routes/chat.js';
 import { leagueRoutes } from './routes/leagues.js';
 import { matchRoutes } from './routes/matches.js';
 import { predictionRoutes } from './routes/predictions.js';
+import { realCricketRoutes } from './routes/realCricket.js';
 import { superLeagueRoutes } from './routes/superLeague.js';
 import { whatIfRoutes } from './routes/whatIf.js';
+import type { RealCricket } from './realCricket/service.js';
 import type { SuperLeague } from './superLeague/service.js';
 import type { WhatIfService } from './whatIf/service.js';
 
@@ -45,11 +47,12 @@ interface AppOptions {
   whatIf: WhatIfService;
   leagues: LeagueService;
   superLeague: SuperLeague;
+  realCricket: RealCricket;
   /** Describes this server, for load tests and for showing two servers working together. */
   status: () => Promise<object>;
 }
 
-export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, whatIf, leagues, superLeague, status }: AppOptions) {
+export async function buildApp({ config, db, matches, predictions, chat, ask, summaries, alerts, whatIf, leagues, superLeague, realCricket, status }: AppOptions) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
@@ -108,6 +111,7 @@ export async function buildApp({ config, db, matches, predictions, chat, ask, su
   whatIfRoutes(app, { whatIf });
   leagueRoutes(app, { leagues });
   superLeagueRoutes(app, { superLeague });
+  realCricketRoutes(app, { realCricket });
 
   const hasWeb = existsSync(WEB_ROOT);
   if (hasWeb) {

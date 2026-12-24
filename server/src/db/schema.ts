@@ -18,6 +18,7 @@ import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
 import type { InningsLine, Stage } from '../superLeague/types.js';
+import type { RealCard, RealGroup, RealMatch } from '../realCricket/types.js';
 import type { Card, Format, Photo } from '../leagues/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
@@ -321,3 +322,39 @@ export const leagueLoads = pgTable('league_loads', {
   lastModified: text('last_modified'),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
 });
+
+/** Requests made today to the service with live scores of real matches. It holds one row, shared by all servers. */
+export const realUsage = pgTable('real_usage', {
+  id: boolean('id').primaryKey().default(true),
+  day: text('day').notNull(),
+  asked: integer('asked').notNull(),
+  askedFor: jsonb('asked_for').$type<{ scores: number; cards: number; tables: number }>().notNull(),
+  /** When scores were last asked for, whether or not an answer came. */
+  scoresAskedAt: timestamp('scores_asked_at', { withTimezone: true }),
+  /** When scores last arrived. */
+  scoresAt: timestamp('scores_at', { withTimezone: true }),
+});
+
+/** Real matches of the last few days, as the service last described them. */
+export const realMatches = pgTable('real_matches', {
+  id: text('id').primaryKey(),
+  /** The date it was found under. */
+  day: date('day').notNull(),
+  match: jsonb('match').$type<RealMatch>().notNull(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+  card: jsonb('card').$type<RealCard>(),
+  cardAskedAt: timestamp('card_asked_at', { withTimezone: true }),
+  cardAt: timestamp('card_at', { withTimezone: true }),
+});
+
+/** Points tables of real leagues, by the service's own league id. */
+export const realTables = pgTable(
+  'real_tables',
+  {
+    leagueId: text('league_id').notNull(),
+    season: integer('season').notNull(),
+    groups: jsonb('groups').$type<RealGroup[]>().notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.leagueId, t.season] })],
+);

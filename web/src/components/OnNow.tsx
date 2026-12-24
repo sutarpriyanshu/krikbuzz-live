@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { liveLink, superLeagueLink } from '../app/route';
+import { liveLink, realLink, superLeagueLink } from '../app/route';
 import type { MatchSummary } from '../feed/types';
 import { useLoad } from '../leagues/useLoad';
+import { inBattingOrder, liveOnes, useRealScores } from '../realCricket/scores';
 import { Crest } from './Crest';
 
 const REFRESH_MS = 8000;
+const REAL = 3;
 
 /** Every match that is on, for switching between them. */
 export function OnNow({ current }: { current: string }) {
   const { data } = useLoad<{ matches: MatchSummary[] }>('/api/matches', REFRESH_MS);
+  const real = liveOnes(useRealScores().data).slice(0, REAL);
   const row = useRef<HTMLUListElement>(null);
   const matches = data?.matches ?? [];
   const isLoaded = matches.length > 0;
@@ -48,6 +51,26 @@ export function OnNow({ current }: { current: string }) {
             </a>
           </li>
         ))}
+        {isLoaded &&
+          real.map((match) => (
+            <li key={`real ${match.id}`} className="min-w-52 flex-1 shrink-0">
+              <a href={realLink(match.id)} className="block h-full border-b-4 border-transparent bg-surface px-3 py-2 -outline-offset-3! hover:bg-raised">
+                <span className="flex items-center gap-1.5 text-sm text-muted">
+                  <span className="bg-accent px-1.5 font-bold text-on-accent">Real</span>
+                  <span className="truncate">{match.contest}</span>
+                </span>
+                {inBattingOrder(match).map(({ name, short, score }) => (
+                  <span key={name} className="flex items-center gap-2 leading-snug font-bold">
+                    <Crest team={name} className="size-5" />
+                    <abbr title={name} className="truncate no-underline">
+                      {short}
+                    </abbr>
+                    <span className="ml-auto shrink-0 tabular-nums">{score}</span>
+                  </span>
+                ))}
+              </a>
+            </li>
+          ))}
         {isLoaded && (
           <li className="shrink-0">
             <a href={superLeagueLink} className="flex h-full w-32 items-center bg-surface px-3 leading-snug font-bold underline underline-offset-4 -outline-offset-3! hover:bg-raised">

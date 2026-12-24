@@ -1,0 +1,82 @@
+/** Live scores of real matches, as the pages get them. */
+
+export interface RealMatch {
+  id: string;
+  /** The league or series. */
+  contest: string;
+  leagueId: string;
+  season: number;
+  isBilateral: boolean;
+  isMultiDay: boolean;
+  /** Such as "T20" or "ODI". */
+  format: string;
+  startsAt: string;
+  venue: string | null;
+  phase: 'live' | 'upcoming' | 'finished';
+  /** In the service's words, such as "In play" or "Innings break". */
+  status: string;
+  /** The result, or what is needed to win. */
+  report: string | null;
+  teams: [RealSide, RealSide];
+}
+
+export interface RealSide {
+  name: string;
+  short: string;
+  /** Such as "137/8", or "261 & 8/1" in a Test. Null before they bat. */
+  score: string | null;
+  /** Such as "17.2/20 ov, T:138". */
+  info: string | null;
+}
+
+export interface RealCard {
+  /** Made after the match ended. */
+  isFinal: boolean;
+  innings: RealInnings[];
+  /** At the crease and bowling now. Empty once the match is over. */
+  batters: { name: string; runs: number; balls: number }[];
+  bowlers: { name: string; overs: number; runs: number; wickets: number }[];
+}
+
+export interface RealInnings {
+  team: string;
+  runs: number;
+  wickets: number;
+  overs: number;
+  extras: number;
+  batting: { name: string; howOut: string; runs: number; balls: number; fours: number; sixes: number }[];
+  bowling: { name: string; overs: number; maidens: number; runs: number; wickets: number; economy: number }[];
+  fallOfWickets: { runs: number; wicket: number; overs: number; name: string }[];
+}
+
+export interface RealStanding {
+  team: string;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  points: number;
+  netRunRate: number | null;
+}
+
+export interface RealGroup {
+  name: string | null;
+  rows: RealStanding[];
+}
+
+export interface RealOverview {
+  /** False without a key for the service. */
+  isOn: boolean;
+  /** When the scores arrived. */
+  updatedAt: string | null;
+  /** Being played first, then finished, then coming up. */
+  matches: RealMatch[];
+}
+
+export interface RealDetail {
+  match: RealMatch;
+  updatedAt: string;
+  card: RealCard | null;
+  cardAt: string | null;
+  table: RealGroup[] | null;
+}

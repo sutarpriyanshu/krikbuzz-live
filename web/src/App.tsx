@@ -8,7 +8,7 @@ import { SuperLeaguePage } from './superLeague/SuperLeaguePage';
 const SECTIONS: { name: string; extra?: string; href: string; pages: Route['page'][] }[] = [
   { name: 'Live', href: '#/', pages: ['live'] },
   { name: 'League', extra: 'Super ', href: superLeagueLink, pages: ['super'] },
-  { name: 'All cricket', href: '#/leagues', pages: ['leagues', 'league', 'series', 'match', 'player'] },
+  { name: 'All cricket', href: '#/leagues', pages: ['leagues', 'league', 'series', 'real', 'match', 'player'] },
   { name: 'Teams', href: '#/teams', pages: ['teams', 'team'] },
   { name: 'Rankings', href: '#/rankings', pages: ['rankings'] },
 ];
