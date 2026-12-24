@@ -76,7 +76,7 @@ export function RealCricket() {
 export function RealMatchBar() {
   const { data, error } = useOverview();
   // Holds its place while loading, so the score below doesn't jump.
-  if (!data) return error ? null : <div className="min-h-11 bg-surface" />;
+  if (!data) return error ? null : <div className="min-h-15 bg-surface md:min-h-11" />;
   const { live, next } = realMatches(data);
   const fixture = live[0]?.fixture ?? next[0];
   if (!fixture) return null;
@@ -87,13 +87,16 @@ export function RealMatchBar() {
       <a
         href={watch?.url ?? '#/leagues'}
         {...(watch && { target: '_blank', rel: 'noreferrer' })}
-        className="mx-auto flex min-h-11 max-w-7xl items-center gap-2.5 px-4 py-1.5 leading-snug -outline-offset-3! hover:bg-raised md:px-8"
+        className="mx-auto flex min-h-15 max-w-7xl items-center gap-2.5 px-4 py-1.5 leading-snug -outline-offset-3! hover:bg-raised md:min-h-11 md:px-8"
       >
-        <span className={`shrink-0 px-1.5 text-sm font-bold ${isLive ? 'bg-accent text-on-accent' : 'bg-raised'}`}>{isLive ? 'Real match on now' : 'Next real match'}</span>
-        <span className="min-w-0 flex-1 font-semibold">
-          {sidesOf(fixture)}
-          {!isLive && <span className="font-normal text-muted">{`, ${fixtureDay(fixture)} ${timeOf(fixture.startsAt)}`}</span>}
-          {live.length > 1 && <span className="font-normal text-muted">{` and ${live.length - 1} more`}</span>}
+        {/* Two short lines on a phone and one on a laptop, whatever the teams are called. */}
+        <span className="min-w-0 flex-1 md:flex md:items-center md:gap-2.5">
+          <span className="flex items-center gap-2 text-sm md:text-base">
+            <span className={`px-1.5 text-sm font-bold ${isLive ? 'bg-accent text-on-accent' : 'bg-raised'}`}>{isLive ? 'Real match on now' : 'Next real match'}</span>
+            {!isLive && <span className="text-muted">{`${fixtureDay(fixture)}, ${timeOf(fixture.startsAt)}`}</span>}
+            {live.length > 1 && <span className="text-muted">{`and ${live.length - 1} more`}</span>}
+          </span>
+          <span className="block truncate font-semibold">{sidesOf(fixture)}</span>
         </span>
         {watch && (
           <span className="shrink-0 font-bold underline underline-offset-4">
