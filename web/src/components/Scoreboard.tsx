@@ -20,10 +20,11 @@ export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances
   const first = inn.number === 2 ? state.innings[0]! : null;
   const ballsLeft = OVERS * BALLS_PER_OVER - inn.balls;
   const needed = inn.target === null ? null : inn.target - inn.runs;
+  const score = `${inn.runs}/${inn.wickets}`;
   const rates = [
     ['Overs', formatOvers(inn.balls)],
     ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)],
-    needed === null ? ['Extras', extrasOf(inn)] : ['Needed rate', ballsLeft > 0 ? runRate(Math.max(0, needed), ballsLeft).toFixed(2) : '–'],
+    needed === null ? ['Extras', extrasOf(inn)] : ['Needed', ballsLeft > 0 ? runRate(Math.max(0, needed), ballsLeft).toFixed(2) : '–'],
   ] as const;
 
   return (
@@ -48,7 +49,8 @@ export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances
             <h2 className="min-w-0 text-[1.625rem] leading-tight font-extrabold md:text-4xl">{inn.battingTeam}</h2>
           </div>
           <div className="mt-3 flex items-end justify-between gap-3">
-            <p className="font-display text-[clamp(5rem,26vw,6.5rem)] leading-[0.8] tabular-nums md:text-[8.5rem]">
+            {/* A score such as 188/10 is smaller, to leave room for the rates. */}
+            <p className={`font-display leading-[0.8] whitespace-nowrap tabular-nums ${score.length > 5 ? 'text-[min(19vw,6rem)] md:text-[min(8vw,8.5rem)]' : 'text-[min(23vw,6.5rem)] md:text-[min(10vw,8.5rem)]'}`}>
               <span key={inn.runs} className="inline-block origin-bottom animate-bump">
                 {inn.runs}
               </span>
