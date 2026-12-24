@@ -31,7 +31,6 @@ const matchBody = z.object({
 });
 
 const OVER = new Set(['Finished', 'Abandoned', 'Cancelled', 'Postponed']);
-const WAITING = new Set(['Scheduled', 'Match delayed']);
 /** Once such a match has started, no score will come. */
 const WITHOUT_NEWS = new Set(['Unknown', 'No live coverage']);
 
@@ -58,6 +57,9 @@ export function readMatches(data: unknown, now = new Date()): RealMatch[] {
         isChasing: /\bT:\d/.test(state.teams?.[which]?.info ?? ''),
       });
       const hasNoNews = WITHOUT_NEWS.has(status);
+      const teams: [RealSide, RealSide] = [sideOf(match.homeTeam, 'home'), sideOf(match.awayTeam, 'away')];
+      // Rain in the middle of a match is a delay too.
+      const isWaiting = status === 'Scheduled' || (status === 'Match delayed' && !teams.some(({ score }) => score));
       return [
         {
           id: match.id,
@@ -69,10 +71,10 @@ export function readMatches(data: unknown, now = new Date()): RealMatch[] {
           format: formatOf(match.format, league.seriesType),
           startsAt: starts.toISOString(),
           venue: [venue?.name, venue?.name?.includes(venue.city ?? '') ? null : venue?.city].filter(Boolean).join(', ') || null,
-          phase: OVER.has(status) || (hasNoNews && starts <= now) ? 'finished' : WAITING.has(status) || hasNoNews ? 'upcoming' : 'live',
+          phase: OVER.has(status) || (hasNoNews && starts <= now) ? 'finished' : isWaiting || hasNoNews ? 'upcoming' : 'live',
           status,
           report: state.report || null,
-          teams: [sideOf(match.homeTeam, 'home'), sideOf(match.awayTeam, 'away')],
+          teams,
         },
       ];
     });

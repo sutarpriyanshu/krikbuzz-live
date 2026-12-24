@@ -84,12 +84,17 @@ describe('reading the service', () => {
     ['Finished', '09:00:00', 'finished'],
     ['Abandoned', '09:00:00', 'finished'],
     ['Scheduled', '07:00:00', 'upcoming'],
-    ['Match delayed', '09:00:00', 'upcoming'],
+    ['Match delayed', '09:00:00', 'live'],
     // Without coverage no score will come, so it isn't waited for.
     ['No live coverage', '07:00:00', 'upcoming'],
     ['No live coverage', '09:00:00', 'finished'],
   ])('takes "%s" at %s as %s', (status, time, phase) => {
     expect(readMatches([sent(1, status)], at(time))[0]!.phase).toBe(phase);
+  });
+
+  it('takes a delay before the first ball as still to come', () => {
+    const teams = { home: { score: null, info: null }, away: { score: null, info: null } };
+    expect(readMatches([sent(1, 'x', { state: { description: 'Match delayed', report: null, teams } })], at('09:00:00'))[0]!.phase).toBe('upcoming');
   });
 
   it('names formats and venues as fans know them', () => {
