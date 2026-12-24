@@ -107,9 +107,9 @@ export function NumberOnes() {
           <li key={`${roleOf(board)} ${board.isWomens}`} className="w-40 shrink-0">
             <a
               href={player.id ? playerLink(player.id) : rankingsLink({ women: board.isWomens, format: board.format })}
-              className="block h-full overflow-hidden bg-raised hover:brightness-115"
+              className="block h-full overflow-hidden rounded-xl bg-raised hover:brightness-115"
             >
-              <PlayerPhoto name={row.name} src={player.photo} className="h-40 w-full [clip-path:polygon(0_0,100%_0,100%_90%,0_100%)]" initialsSize="text-6xl" />
+              <PlayerPhoto name={row.name} src={player.photo} className="h-40 w-full" initialsSize="text-6xl" />
               <span className="block px-2.5 py-2">
                 <span className="block font-display text-xl leading-tight">{row.name}</span>
                 <span className="mt-1 block text-sm leading-snug text-muted">

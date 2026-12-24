@@ -18,7 +18,7 @@ export function Crest({ team, className = 'size-9' }: { team: string; className?
   const code = codeOfTeam(team);
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <rect x=".5" y=".5" width="47" height="47" rx="3" fill={kitOf(team)} stroke="#fff" strokeOpacity=".45" />
+      <rect x=".5" y=".5" width="47" height="47" rx="13" fill={kitOf(team)} stroke="#fff" strokeOpacity=".45" />
       {EMBLEMS[team] ? (
         <path d={EMBLEMS[team]} fill="#fff" />
       ) : (

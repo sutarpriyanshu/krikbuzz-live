@@ -3,7 +3,7 @@ import { currentInnings, formatOvers } from '@cricket/scoring';
 import { BALLS_PER_OVER, OVERS, type Innings } from '@cricket/types';
 import { Component, lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { liveLink, superLeagueLink } from '../app/route';
-import { codeOfTeam, kitOf } from '../app/teams';
+import { codeOfTeam } from '../app/teams';
 import { LogInDialog, type Account } from '../components/Account';
 import { Announcer } from '../components/Announcer';
 import { AskPanel, useAsk } from '../components/AskPanel';
@@ -14,6 +14,7 @@ import { ChatPanel } from '../components/ChatPanel';
 import { Crest } from '../components/Crest';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
 import { PredictionCard } from '../components/PredictionCard';
+import { ThemeSwitch } from '../components/ThemeSwitch';
 import { Scorecard } from '../components/Scorecard';
 import { momentOf, WhatIfDialog, type Moment } from '../components/WhatIf';
 import { WinChance } from '../components/WinChance';
@@ -170,6 +171,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
               </a>
               {has3d && (
                 <div className="flex flex-wrap justify-end gap-1">
+                <ThemeSwitch className={CONTROL} />
                   <button aria-pressed={hasSound} onClick={() => setHasSound(!hasSound)} className={CONTROL}>
                     <Icon path={hasSound ? 'M4 9v6h4l5 4V5L8 9zM16 9c1.500 2 1.500 4 0 6M19 7c2.500 3 2.500 7 0 10' : 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4'} />
                     <span className="@max-2xl:sr-only">Crowd sound</span>
@@ -185,7 +187,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
             </div>
 
             {replay && (
-              <p className="mx-auto bg-wicket px-4 py-1 font-display text-lg text-on-wicket">
+              <p className="mx-auto rounded-full bg-wicket px-5 py-1 font-display text-lg text-on-wicket">
                 Replay, {replay.over}.{replay.ball}
               </p>
             )}
@@ -195,9 +197,9 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
               {state.result && <Result data={data} />}
               {has3d && (
                 <div className="flex items-end justify-between gap-2 p-2 [&>*]:pointer-events-auto">
-                  <div role="group" aria-label="Camera" className="flex gap-0.5">
+                  <div role="group" aria-label="Camera" className="flex gap-0.5 rounded-lg bg-surface/85">
                     {VIEWS.map((view) => (
-                      <button key={view} aria-pressed={camera === view} onClick={() => look(view)} className={`${CONTROL} max-sm:px-2.5 ${view === 'Free' ? '@max-md:hidden' : ''}`}>
+                      <button key={view} aria-pressed={camera === view} onClick={() => look(view)} className={`${CONTROL} bg-transparent! aria-pressed:bg-accent! aria-pressed:text-on-accent! max-sm:px-2.5 ${view === 'Free' ? '@max-md:hidden' : ''}`}>
                         {view}
                       </button>
                     ))}
@@ -230,9 +232,11 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
             aria-controls="centre-panel"
             // In portrait there is always one open, below the stadium.
             onClick={() => setPanel(panel === name && matchMedia('(orientation: landscape)').matches ? null : name)}
-            className="flex min-h-11 flex-1 flex-col items-center justify-center text-sm leading-tight font-bold text-muted -outline-offset-3! hover:text-ink aria-expanded:bg-accent aria-expanded:text-on-accent lg:landscape:text-base"
+            className="group flex min-h-11 flex-1 flex-col items-center justify-center text-sm leading-tight font-bold text-muted -outline-offset-3! hover:text-ink aria-expanded:text-ink lg:landscape:text-base"
           >
-            <Icon path={icon} />
+            <span className="rounded-full px-3 py-0.5 group-aria-expanded:bg-accent group-aria-expanded:text-on-accent">
+              <Icon path={icon} />
+            </span>
             {name}
           </button>
         ))}
@@ -256,7 +260,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
 }
 
 const CONTROL =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 bg-surface/80 px-3 text-sm font-bold whitespace-nowrap hover:bg-raised disabled:opacity-60 aria-pressed:bg-ink aria-pressed:text-on-accent';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-surface/85 px-3 text-sm font-bold whitespace-nowrap hover:bg-raised disabled:opacity-60 aria-pressed:bg-ink aria-pressed:text-on-accent';
 
 const Icon = ({ path }: { path: string }) => (
   <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -273,7 +277,7 @@ const onFullScreen = (onChange: () => void) => {
 };
 
 const BIG_SECONDS = 2.6;
-const BIG_STYLES = { six: 'bg-accent text-on-accent', four: 'bg-ink text-on-accent', wicket: 'bg-wicket text-on-wicket' } as Record<string, string>;
+const BIG_STYLES = { six: 'bg-accent text-on-accent', four: 'bg-first text-on-first', wicket: 'bg-wicket text-on-wicket' } as Record<string, string>;
 
 /** The word for a boundary or a wicket, over the picture for a moment. */
 function BigWord({ ball, metres, onEnd }: { ball: Ball; metres: number | null; onEnd: () => void }) {
@@ -283,11 +287,11 @@ function BigWord({ ball, metres, onEnd }: { ball: Ball; metres: number | null; o
   }, []);
   return (
     <div aria-hidden="true" className="mt-1 ml-4 w-fit animate-slam @3xl:ml-8">
-      <p className={`relative isolate w-fit px-5 font-display text-[clamp(3.5rem,13cqw,9rem)] leading-[0.95] uppercase before:absolute before:inset-0 before:-z-10 before:-skew-x-12 before:bg-inherit ${BIG_STYLES[toneOf(ball)]}`}>
+      <p className={`w-fit rounded-2xl px-6 pb-[0.08em] font-display text-[clamp(3.5rem,13cqw,9rem)] leading-none ${BIG_STYLES[toneOf(ball)]}`}>
         {ball.wicket ? 'Out' : wordOf(ball)}
-        {metres && <span className="ml-3 text-[0.4em] normal-case tabular-nums">{metres} m</span>}
+        {metres && <span className="ml-3 text-[0.4em] tabular-nums">{metres} m</span>}
       </p>
-      <p className="relative isolate ml-3 w-fit px-4 py-0.5 font-bold @3xl:text-lg before:absolute before:inset-0 before:-z-10 before:-skew-x-12 before:bg-surface">
+      <p className="mt-1.5 w-fit rounded-lg bg-surface/90 px-3.5 py-1 font-bold @3xl:text-lg">
         {ball.wicket ? outcomeOf(ball) : ball.striker}
       </p>
     </div>
@@ -296,7 +300,7 @@ function BigWord({ ball, metres, onEnd }: { ball: Ball; metres: number | null; o
 
 function Result({ data }: { data: LiveData }) {
   return (
-    <div className="pointer-events-auto mx-auto mb-1 flex w-fit max-w-[95%] flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-ink px-5 py-2 text-center text-on-accent">
+    <div className="pointer-events-auto mx-auto mb-1 flex w-fit max-w-[95%] flex-wrap rounded-2xl items-center justify-center gap-x-4 gap-y-1 bg-ink px-5 py-2 text-center text-on-accent">
       <p className="font-display text-xl @3xl:text-3xl">{data.state.result}</p>
       {data.isOnce ? (
         <a href={superLeagueLink} className="font-bold underline underline-offset-4">
@@ -321,12 +325,13 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
   const left = OVERS * BALLS_PER_OVER - inn.balls;
   const { battingFirst, bowlingFirst } = state.fixture;
   const chance = chances && percent(chances.now);
+  const story = state.result ? 'Match over' : inn.target !== null ? `Need ${Math.max(0, inn.target - inn.runs)} from ${plural(left, 'ball')}` : chances?.projected ? `Heading for about ${chances.projected}` : 'First innings';
 
   return (
     <section aria-label="Live score" className="bg-surface">
       {isBehind && <p className="bg-ink px-3 py-1 text-center text-sm font-bold text-page">Reconnecting. This score may be a little old.</p>}
       <div className="flex items-stretch">
-        <div className="relative isolate flex shrink-0 items-center gap-2 py-1.5 pr-6 pl-3 before:absolute before:inset-y-0 before:-left-4 before:right-1.5 before:-z-10 before:-skew-x-12 before:bg-(--kit) @3xl:gap-3 @3xl:pr-8" style={{ ['--kit' as string]: kitOf(inn.battingTeam) }}>
+        <div className="flex shrink-0 items-center gap-2 py-2 pr-4 pl-3 @3xl:gap-3 @3xl:pr-6">
           <Crest team={inn.battingTeam} className="size-8 @3xl:size-11" />
           <div className="leading-none">
             <p className="font-display text-[1.75rem] leading-none tabular-nums @3xl:text-4xl">
@@ -352,7 +357,7 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
                     <p className="truncate">
                       {surname(batter.name)}
                       {i === 0 && (
-                        <span className="text-accent" title="On strike">
+                        <span className="text-accent-text" title="On strike">
                           *
                         </span>
                       )}
@@ -373,6 +378,7 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
             </div>
           )}
         </div>
+        <p className="hidden shrink-0 items-center px-3 text-center font-bold @2xl:flex">{story}</p>
         <ul aria-label="This over" className="flex shrink-0 items-center justify-end gap-0.5 pr-3 @max-xs:hidden">
           {over.slice(-9).map((ball, i, all) => (
             <li key={ball.seq} className={i < all.length - 6 ? 'hidden @3xl:block' : i < all.length - 3 ? 'hidden @lg:block' : i < all.length - 2 ? 'hidden @sm:block' : undefined}>
@@ -381,17 +387,18 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
           ))}
         </ul>
       </div>
-      <div className="relative isolate flex min-h-8 items-center justify-between gap-3 bg-second px-3 text-sm font-extrabold text-on-accent @3xl:text-base">
-        {/* The side that is winning pushes the colours across. */}
-        <span className="absolute inset-y-0 -left-3 -z-10 -skew-x-12 bg-first transition-[width] duration-700" style={{ width: `calc(${chance ?? 50}% + 0.75rem)` }} />
-        <span className="tabular-nums">
-          {codeOfTeam(battingFirst.name)} {chance !== null && `${chance}%`}
+      <p className="-mt-1 truncate px-3 pb-0.5 text-center text-sm font-bold @2xl:hidden">{story}</p>
+      <div className="flex items-center gap-3 px-3 pb-2 text-sm @3xl:pb-3 @3xl:text-base">
+        <span className="whitespace-nowrap tabular-nums">
+          {codeOfTeam(battingFirst.name)} {chance !== null && <b>{chance}%</b>}
         </span>
-        <span className="truncate bg-surface px-2 text-ink">
-          {state.result ? 'Match over' : inn.target !== null ? `Need ${Math.max(0, inn.target - inn.runs)} from ${plural(left, 'ball')}` : chances?.projected ? `Heading for about ${chances.projected}` : 'First innings'}
+        {/* The two sides pull the bar towards themselves. */}
+        <span aria-hidden="true" className="flex h-2 min-w-6 flex-1 gap-1 overflow-hidden rounded-full">
+          <span className="rounded-full bg-first transition-[width] duration-700" style={{ width: `${chance ?? 50}%` }} />
+          <span className="flex-1 rounded-full bg-second" />
         </span>
-        <span className="tabular-nums">
-          {chance !== null && `${100 - chance}%`} {codeOfTeam(bowlingFirst.name)}
+        <span className="whitespace-nowrap tabular-nums">
+          {chance !== null && <b>{100 - chance}%</b>} {codeOfTeam(bowlingFirst.name)}
         </span>
       </div>
     </section>

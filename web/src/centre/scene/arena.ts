@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { BOUNDARY, CREASE, STUMPS } from './choreography';
+import { COLOURS } from './palette';
 import { Outside, roofTexture } from './outside';
 
 /** The ground, the stands, the crowd and the lights. Nothing here depends on the match except its colours. */
-
-export const COLOURS = { night: '#12044f', violet: '#4a1cff', deep: '#1d0673', lime: '#c8ff2e', coral: '#ff5468', white: '#ffffff' };
 
 const LOWER = { inner: 77, outer: 98, bottom: 1.8, top: 11, rows: 19 };
 const UPPER = { inner: 99, outer: 122, bottom: 17.4, top: 34, rows: 22 };
@@ -50,7 +49,7 @@ function grass(size: number): THREE.CanvasTexture {
   const light = ctx.createRadialGradient(middle, middle, 8 * scale, middle, middle, 74 * scale);
   light.addColorStop(0, 'rgba(255,255,205,.2)');
   light.addColorStop(0.45, 'rgba(255,255,205,.03)');
-  light.addColorStop(1, 'rgba(0,14,30,.42)');
+  light.addColorStop(1, COLOURS.isDay ? 'rgba(0,14,30,.06)' : 'rgba(0,14,30,.42)');
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, size, size);
   ctx.restore();
@@ -136,7 +135,7 @@ class Boards {
       ctx.fillStyle = i % 2 ? second : background;
       ctx.fillRect(i * slot, 0, slot + 1, 128);
       ctx.fillStyle = ink;
-      ctx.font = "800 82px 'Saira Semi Condensed', 'Arial Narrow', sans-serif";
+      ctx.font = "800 82px 'Bricolage Grotesque Variable', sans-serif";
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(word, (i + 0.5) * slot, 68, slot - 50);
@@ -167,7 +166,7 @@ const CROWD_VERTEX = `
     gl_PointSize = clamp(scale * (vFlash > 0.5 ? 0.95 : 1.05) / -view.z, 1.5, 90.0);
     gl_Position = projectionMatrix * view;
   }`;
-const CROWD_FRAGMENT = `
+const crowdFragment = () => `
   varying vec3 vShirt;
   varying float vSeed, vFlash, vHaze;
   uniform float glow;
@@ -185,7 +184,7 @@ const CROWD_FRAGMENT = `
     if (head < 0.36) gl_FragColor = vec4(skin * glow, 1.0);
     else if (p.y > -0.2 && body < 0.92) gl_FragColor = vec4(vShirt * (glow - p.y * 0.25), 1.0);
     else discard;
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.015, 0.17), vHaze * 0.62);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, ${COLOURS.haze}, vHaze * 0.62);
     #include <colorspace_fragment>
   }`;
 
@@ -230,7 +229,7 @@ export class Arena {
     group.add(roof);
     // The white screens behind both bowlers' arms.
     for (const side of [-1, 1]) {
-      const screen = new THREE.Mesh(new THREE.BoxGeometry(11, 5.2, 0.4), new THREE.MeshLambertMaterial({ color: '#3416a8' }));
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(11, 5.2, 0.4), new THREE.MeshLambertMaterial({ color: COLOURS.sightScreen }));
       screen.position.set(0, 2.6, side * (BOUNDARY + 6.2));
       group.add(screen);
     }
@@ -249,11 +248,11 @@ export class Arena {
       [UPPER.outer + 9, UPPER.top + 10],
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const shape = new THREE.LatheGeometry(profile, 96);
-    const bowl = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ color: '#1d0d5e', emissive: '#0a0328', side: THREE.DoubleSide, flatShading: true }));
+    const bowl = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ color: COLOURS.stand, emissive: COLOURS.standGlow, side: THREE.DoubleSide, flatShading: true }));
     const group = new THREE.Group();
     group.add(bowl);
     // Lit stairs between the blocks.
-    const stairs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.1, 1), new THREE.MeshBasicMaterial({ color: '#5a3fd0' }), BLOCKS * 2);
+    const stairs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.1, 1), new THREE.MeshBasicMaterial({ color: COLOURS.stairs }), BLOCKS * 2);
     const matrix = new THREE.Matrix4();
     const helper = new THREE.Object3D();
     let i = 0;
@@ -276,7 +275,7 @@ export class Arena {
 
   /** Dresses the crowd for the two sides. */
   colour(batting: string, bowling: string) {
-    const palette = [batting, batting, batting, bowling, bowling, '#ffffff', '#d9ceff', COLOURS.lime, '#6b4bff', '#23124f'].map((hex) => new THREE.Color(hex));
+    const palette = [batting, batting, batting, bowling, bowling, '#ffffff', COLOURS.shirtLight, COLOURS.accent, COLOURS.shirtBright, COLOURS.shirtDark].map((hex) => new THREE.Color(hex));
     this.seeds.forEach((seed, i) => {
       const colour = palette[Math.floor(((seed * 31.7) % 1) * palette.length)]!;
       this.shirts.setXYZ(i, colour.r, colour.g, colour.b);
@@ -331,7 +330,7 @@ function seats(spacing: number) {
   const material = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, cheer: { value: 0 }, scale: { value: 500 }, glow: { value: 0.6 } },
     vertexShader: CROWD_VERTEX,
-    fragmentShader: CROWD_FRAGMENT,
+    fragmentShader: crowdFragment(),
   });
   const points = new THREE.Points(shape, material);
   points.frustumCulled = false;
@@ -345,7 +344,7 @@ function canopy() {
   const edge = 45;
   const outer = UPPER.outer + 10;
   const shape = new THREE.LatheGeometry([new THREE.Vector2(inner, edge), new THREE.Vector2(inner + 12, edge + 1.6), new THREE.Vector2(outer + 4, edge - 2)], 96);
-  const below = new THREE.MeshLambertMaterial({ color: '#33209a', emissive: '#12063f', side: THREE.FrontSide, flatShading: true });
+  const below = new THREE.MeshLambertMaterial({ color: COLOURS.canopy, emissive: COLOURS.canopyGlow, side: THREE.FrontSide, flatShading: true });
   const painted = roofTexture();
   painted.repeat.set(3, -1);
   roof.add(new THREE.Mesh(shape, below), new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide })));
@@ -360,14 +359,15 @@ function canopy() {
     if (i % 6 !== 0) glows.push(sin * (inner - 0.6), edge - 0.6, cos * (inner - 0.6));
   }
   const beamShape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(beams, 3));
-  roof.add(new THREE.LineSegments(beamShape, new THREE.LineBasicMaterial({ color: '#a893ff' })));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(inner, 0.35, 5, 128), new THREE.MeshBasicMaterial({ color: COLOURS.lime, toneMapped: false }));
+  roof.add(new THREE.LineSegments(beamShape, new THREE.LineBasicMaterial({ color: COLOURS.beam })));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(inner, 0.35, 5, 128), new THREE.MeshBasicMaterial({ color: COLOURS.accent, toneMapped: false }));
   rim.rotation.x = Math.PI / 2;
   rim.position.y = edge;
   roof.add(rim);
-  const lamps = new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(150,130,255,0)'), size: 13, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const lamps = new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(150,130,255,0)'), size: 13, opacity: COLOURS.isDay ? 0.25 : 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   roof.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(glows, 3)), lamps));
   // Mist in the light of each group of lamps.
+  if (COLOURS.isDay) return { roof, lamps };
   const mist = new THREE.SpriteMaterial({ map: spot('rgba(170,150,255,.34)', 'rgba(90,50,220,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   for (let i = 0; i < 12; i++) {
     const angle = ((i + 0.5) / 12) * Math.PI * 2;
@@ -388,12 +388,16 @@ function sky(): THREE.Group {
       depthWrite: false,
       vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying float h; void main() {
-        vec3 c = mix(vec3(0.17, 0.05, 0.36), vec3(0.03, 0.01, 0.13), smoothstep(0.0, 0.3, h));
-        gl_FragColor = vec4(mix(c, vec3(0.012, 0.004, 0.07), smoothstep(0.3, 0.9, h)), 1.0);
+        vec3 c = mix(${COLOURS.sky[0]}, ${COLOURS.sky[1]}, smoothstep(0.0, 0.3, h));
+        gl_FragColor = vec4(mix(c, ${COLOURS.sky[2]}, smoothstep(0.3, 0.9, h)), 1.0);
         #include <colorspace_fragment>
       }`,
     }),
   );
+  if (COLOURS.isDay) {
+    group.add(dome);
+    return group;
+  }
   const stars: number[] = [];
   for (let i = 0; i < 500; i++) {
     const angle = Math.random() * Math.PI * 2;
@@ -401,7 +405,7 @@ function sky(): THREE.Group {
     const flat = Math.sqrt(1 - height ** 2);
     stars.push(Math.sin(angle) * flat * 460, height * 460, Math.cos(angle) * flat * 460);
   }
-  group.add(dome, new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(stars, 3)), new THREE.PointsMaterial({ color: '#cfc4ff', size: 1.6, sizeAttenuation: false })));
+  group.add(dome, new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(stars, 3)), new THREE.PointsMaterial({ color: COLOURS.star, size: 1.6, sizeAttenuation: false })));
   return group;
 }
 
@@ -411,7 +415,7 @@ export class Wicket {
   private stumps: THREE.Mesh[] = [];
   private bails: THREE.Mesh[] = [];
   private wood = new THREE.MeshBasicMaterial({ color: '#f3ecff' });
-  private bail = new THREE.MeshBasicMaterial({ color: COLOURS.lime });
+  private bail = new THREE.MeshBasicMaterial({ color: COLOURS.accent });
   private broken = -1;
 
   constructor(private side: 1 | -1) {
@@ -440,7 +444,7 @@ export class Wicket {
     this.broken = -1;
     this.show(0);
     this.wood.color.set('#f3ecff');
-    this.bail.color.set(COLOURS.lime);
+    this.bail.color.set(COLOURS.accent);
   }
 
   update(seconds: number) {

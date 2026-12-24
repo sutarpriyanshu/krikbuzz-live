@@ -30,7 +30,7 @@ export function OnNow({ current }: { current: string }) {
             <a
               href={liveLink(id)}
               aria-current={id === current ? 'page' : undefined}
-              className="block h-full border-b-4 border-transparent bg-surface px-3 py-2 -outline-offset-3! hover:bg-raised aria-[current]:border-accent aria-[current]:bg-raised"
+              className="card block h-full border-2 border-transparent px-3 py-1.5 -outline-offset-3! hover:bg-raised aria-[current]:border-accent"
             >
               <span className="block truncate text-sm text-muted">{result ? 'Just finished' : title}</span>
               {teams.map(({ name, short }) => {
@@ -54,9 +54,9 @@ export function OnNow({ current }: { current: string }) {
         {isLoaded &&
           real.map((match) => (
             <li key={`real ${match.id}`} className="min-w-52 flex-1 shrink-0">
-              <a href={realLink(match.id)} className="block h-full border-b-4 border-transparent bg-surface px-3 py-2 -outline-offset-3! hover:bg-raised">
+              <a href={realLink(match.id)} className="card block h-full border-2 border-transparent px-3 py-1.5 -outline-offset-3! hover:bg-raised">
                 <span className="flex items-center gap-1.5 text-sm text-muted">
-                  <span className="bg-accent px-1.5 font-bold text-on-accent">Real</span>
+                  <span className="pill">Real</span>
                   <span className="truncate">{match.contest}</span>
                 </span>
                 {inBattingOrder(match).map(({ name, short, score }) => (
@@ -73,7 +73,7 @@ export function OnNow({ current }: { current: string }) {
           ))}
         {isLoaded && (
           <li className="shrink-0">
-            <a href={superLeagueLink} className="flex h-full w-32 items-center bg-surface px-3 leading-snug font-bold underline underline-offset-4 -outline-offset-3! hover:bg-raised">
+            <a href={superLeagueLink} className="card flex h-full w-32 items-center px-3 leading-snug font-bold underline underline-offset-4 -outline-offset-3! hover:bg-raised">
               Points table and next matches
             </a>
           </li>

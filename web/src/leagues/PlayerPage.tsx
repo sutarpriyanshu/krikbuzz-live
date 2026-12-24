@@ -22,7 +22,7 @@ export function PlayerPage({ id }: { id: string }) {
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 mb-3 flex flex-wrap gap-2">
             {rankings.map((ranking) => (
-              <li key={roleOf(ranking)} className="slant px-3 py-0.5 font-bold text-on-accent [--slant:var(--color-accent)]">
+              <li key={roleOf(ranking)} className="pill">
                 No. {ranking.rank} {roleOf(ranking)}
               </li>
             ))}
@@ -39,7 +39,7 @@ export function PlayerPage({ id }: { id: string }) {
             </Fragment>
           ))}
         </p>
-        <dl className="mt-4 grid max-w-2xl grid-cols-3 gap-4 bg-surface p-4">
+        <dl className="card mt-4 grid max-w-2xl grid-cols-3 gap-4 p-4">
           <Figure name="Matches">
               {total.matches}
             </Figure>
@@ -128,7 +128,7 @@ function PlayerCard({ name, team, photo }: { name: string; team: string; photo: 
         <PlayerPhoto name={name} src={photo?.url ?? null} ratio={isWide ? photo.ratio : 4 / 5} className="w-full" initialsSize="text-8xl" />
         <span className="flex items-center gap-2.5 p-2.5">
           <Crest team={team} className="size-7" />
-          <span className="min-w-0 truncate text-xl leading-tight font-extrabold">{team}</span>
+          <span className="min-w-0 truncate text-xl leading-tight font-bold">{team}</span>
         </span>
       </div>
       {photo && (

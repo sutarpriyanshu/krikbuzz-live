@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Delivery } from '@cricket/types';
-import { Arena, COLOURS, spot, textureOf, Wicket } from './arena';
+import { COLOURS, paintFor } from './palette';
+import { Arena, spot, textureOf, Wicket } from './arena';
 import { clearance } from './outside';
 import { ballAt, BOUNDARY, CREASE, fieldFor, planFor, STUMPS, type Plan, type Point } from './choreography';
 import { Figure, SHOTS } from './figure';
@@ -54,7 +55,7 @@ const vector = ({ x, y, z }: Point) => new THREE.Vector3(x, y, z);
 
 /** What a ball leaves in the air: lime for six, white for four, coral for a wicket. */
 function trailColour({ batRuns, wicket }: Delivery): string {
-  return wicket ? COLOURS.coral : batRuns === 6 ? COLOURS.lime : batRuns === 4 ? COLOURS.white : '#a48cff';
+  return wicket ? COLOURS.coral : batRuns === 6 ? COLOURS.accent : batRuns === 4 ? COLOURS.white : COLOURS.trail;
 }
 
 /** Kits are dark enough for white text, which is too dark on grass at night. */
@@ -109,15 +110,16 @@ export class Stadium {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private options: { isLight: boolean; isCalm: boolean },
+    private options: { isLight: boolean; isCalm: boolean; isDay: boolean },
   ) {
+    paintFor(options.isDay);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.quality = Math.min(devicePixelRatio, options.isLight ? 1.75 : 2);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.arena = new Arena(options.isLight);
     const { scene } = this;
-    scene.fog = new THREE.Fog('#1f0a52', 240, 640);
+    scene.fog = new THREE.Fog(COLOURS.fog, 240, 640);
     scene.add(this.arena.group, this.wickets.striker.group, this.wickets.bowler.group, this.sparks.points, this.flames.group);
     scene.add(new THREE.HemisphereLight('#d6d0ff', '#2f6a33', 1.7));
     // Two banks of lamps, so that nobody has a black side.
@@ -146,7 +148,7 @@ export class Stadium {
     this.screenTexture = textureOf(this.screen);
     for (const angle of [0.62, -0.62, Math.PI + 0.62, Math.PI - 0.62]) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(27, 13.5), new THREE.MeshBasicMaterial({ map: this.screenTexture, toneMapped: false }));
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(28, 14.5, 0.8), new THREE.MeshLambertMaterial({ color: '#0b0426' }));
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(28, 14.5, 0.8), new THREE.MeshLambertMaterial({ color: COLOURS.frame }));
       frame.position.z = -0.5;
       face.add(frame);
       face.position.set(Math.sin(angle) * 103, 37, Math.cos(angle) * 103);
@@ -168,15 +170,15 @@ export class Stadium {
     if (batting && batting.toUpperCase() === this.words.batting) return;
     const [bat, field] = [floodlit(battingKit), floodlit(bowlingKit)];
     for (const figure of [this.striker, this.partner]) figure.dress(bat, COLOURS.white);
-    for (const figure of [...this.fielders, this.keeper, this.bowler]) figure.dress(field, COLOURS.lime);
+    for (const figure of [...this.fielders, this.keeper, this.bowler]) figure.dress(field, COLOURS.accent);
     this.arena.colour(bat, field);
     this.words = { ...this.words, batting: batting.toUpperCase(), bowling: bowling.toUpperCase() };
     this.quietBoards();
   }
 
-  setScreen(screen: BigScreen, colour = COLOURS.violet) {
+  setScreen(screen: BigScreen, colour = COLOURS.bright) {
     const ctx = this.screen.getContext('2d')!;
-    const font = (size: number) => `800 ${size}px 'Saira Semi Condensed', 'Arial Narrow', sans-serif`;
+    const font = (size: number) => `800 ${size}px 'Bricolage Grotesque Variable', sans-serif`;
     ctx.fillStyle = COLOURS.deep;
     ctx.fillRect(0, 0, 1024, 512);
     ctx.fillStyle = colour;
@@ -188,13 +190,13 @@ export class Stadium {
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = colour === COLOURS.lime ? COLOURS.deep : COLOURS.white;
+    ctx.fillStyle = colour === COLOURS.accent ? COLOURS.deep : COLOURS.white;
     ctx.font = font(66);
     ctx.fillText(screen.title.toUpperCase(), 512, 56, 960);
     ctx.fillStyle = COLOURS.white;
     ctx.font = font(230);
     ctx.fillText(screen.score, 512, 268, 960);
-    ctx.fillStyle = COLOURS.lime;
+    ctx.fillStyle = COLOURS.accent;
     ctx.font = font(72);
     ctx.fillText(screen.line, 512, 440, 960);
     this.screenTexture.needsUpdate = true;
@@ -203,8 +205,8 @@ export class Stadium {
   private quietBoards() {
     const { batting, bowling } = this.words;
     const words = ['KRIKBUZZ LIVE', batting, 'MATCH CENTRE', bowling].map((word) => word || 'KRIKBUZZ LIVE');
-    this.arena.boards.write(words, COLOURS.violet, COLOURS.white, COLOURS.deep);
-    this.arena.ribbon.write(words, COLOURS.deep, COLOURS.lime, '#2a0a9e');
+    this.arena.boards.write(words, COLOURS.bright, COLOURS.white, COLOURS.deep);
+    this.arena.ribbon.write(words, COLOURS.deep, COLOURS.accent, COLOURS.plate);
     this.arena.light(COLOURS.white);
   }
 
@@ -570,13 +572,13 @@ export class Stadium {
       umpire.pose('out');
       this.names.fielder = ball.wicket.kind === 'caught' || ball.wicket.kind === 'runOut' ? (ball.wicket.fielder ?? '') : '';
     } else if (ball.batRuns === 6) {
-      flash('SIX', COLOURS.lime, COLOURS.deep);
+      flash('SIX', COLOURS.accent, COLOURS.deep);
       arena.cheer = 1;
       umpire.pose('six');
       const landing = plan.moves.at(-1)!.to;
-      this.sparks.burst(vector(landing), COLOURS.lime, 90);
+      this.sparks.burst(vector(landing), COLOURS.accent, 90);
       if (!this.options.isCalm) {
-        for (const angle of [0.4, 1.5, 2.7, 3.9, 5.1]) this.sparks.burst(new THREE.Vector3(Math.sin(angle) * 95, 58 + Math.sin(angle * 5) * 9, Math.cos(angle) * 95), angle % 2 > 1 ? COLOURS.lime : '#a48cff', 80);
+        for (const angle of [0.4, 1.5, 2.7, 3.9, 5.1]) this.sparks.burst(new THREE.Vector3(Math.sin(angle) * 95, 58 + Math.sin(angle * 5) * 9, Math.cos(angle) * 95), angle % 2 > 1 ? COLOURS.accent : COLOURS.trail, 80);
         this.flames.fire();
       }
     } else if (ball.batRuns === 4) {

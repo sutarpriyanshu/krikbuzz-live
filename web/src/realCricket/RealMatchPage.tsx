@@ -17,7 +17,7 @@ export function RealMatchPage({ id }: { id: string }) {
   return (
     <>
       <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title={teams.map(({ name }) => name).join(' v ')}>
-        <dl className="mt-4 max-w-2xl space-y-1 bg-surface p-4">
+        <dl className="card mt-4 max-w-2xl space-y-1 p-4">
           {inBattingOrder(match).map(({ name, score, info }) => (
             <div key={name} className="flex items-center justify-between gap-4">
               <dt className="flex min-w-0 items-center gap-3 text-xl font-bold">
@@ -32,7 +32,7 @@ export function RealMatchPage({ id }: { id: string }) {
           ))}
         </dl>
         <p className="mt-3 text-lg font-semibold">
-          {phase === 'live' && <span className="mr-2 bg-accent px-1.5 text-on-accent">{status}</span>}
+          {phase === 'live' && <span className="mr-2 pill">{status}</span>}
           {phase === 'upcoming' ? `Starts ${dayOf(startsAt)}, ${timeOf(startsAt)}` : (report ?? (phase === 'finished' ? status : null))}
         </p>
         <p className="mt-1">{[contest, format, venue].filter(Boolean).join(', ')}</p>
@@ -123,7 +123,7 @@ function Table({ group: { name, rows }, playing }: { group: RealGroup; playing: 
         {rows.map(({ team, played, won, lost, tied, points, netRunRate }) => (
           <ScoreRow
             key={team}
-            title={<span className={playing.includes(team) ? 'font-bold text-accent' : ''}>{team}</span>}
+            title={<span className={playing.includes(team) ? 'font-bold text-accent-text' : ''}>{team}</span>}
             cells={[played, won, lost, tied, points, netRunRate === null ? '–' : `${netRunRate > 0 ? '+' : ''}${netRunRate.toFixed(2)}`]}
           />
         ))}

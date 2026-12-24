@@ -75,7 +75,7 @@ function BallRow({ ball, onWhatIf }: { ball: Ball; onWhatIf: (ball: Ball) => voi
       </span>
       <BallChip ball={ball} />
       <p className="min-w-0 flex-1">
-        <span className={isBig ? 'text-xl leading-snug font-extrabold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
+        <span className={isBig ? 'text-xl leading-snug font-bold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
         {ball.freeHit && <span className="text-muted"> (free hit)</span>}
         <span className={`block text-muted`}>{ball.commentary ?? plainLine(ball)}</span>
       </p>

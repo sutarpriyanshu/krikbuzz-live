@@ -99,7 +99,7 @@ export function RealMatchBar() {
         {/* Two short lines on a phone and one on a laptop, whatever the teams are called. */}
         <span className="min-w-0 flex-1 md:flex md:items-center md:gap-2.5">
           <span className="flex items-center gap-2 text-sm md:text-base">
-            <span className={`px-1.5 text-sm font-bold ${isLive ? 'bg-accent text-on-accent' : 'bg-raised'}`}>{isLive ? 'Real match on now' : 'Next real match'}</span>
+            <span className={isLive ? 'pill' : 'rounded-full bg-raised px-2.5 py-0.5 text-sm font-bold'}>{isLive ? 'Real match on now' : 'Next real match'}</span>
             {!isLive && <span className="text-muted">{`${fixtureDay(fixture)}, ${timeOf(fixture.startsAt)}`}</span>}
             {live.length > 1 && <span className="text-muted">{`and ${live.length - 1} more`}</span>}
           </span>
@@ -121,7 +121,7 @@ function ScoredBar({ match, others }: { match: RealMatch; others: number }) {
       <a href={realLink(match.id)} className="mx-auto flex min-h-15 max-w-7xl items-center gap-2.5 px-4 py-1.5 leading-snug -outline-offset-3! hover:bg-raised md:min-h-11 md:px-8">
         <span className="min-w-0 flex-1 md:flex md:items-center md:gap-2.5">
           <span className="flex items-center gap-2 text-sm md:text-base">
-            <span className="bg-accent px-1.5 text-sm font-bold text-on-accent">Real match on now</span>
+            <span className="pill">Real match on now</span>
             {others > 0 && <span className="text-muted">{`and ${others} more`}</span>}
           </span>
           <span className="block truncate font-semibold tabular-nums">

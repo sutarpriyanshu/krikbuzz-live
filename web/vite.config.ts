@@ -11,8 +11,8 @@ function offlineFiles(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const built = Object.keys(bundle).filter((name) => /^assets\/.*(\.js|\.css|-condensed-latin-\d+-normal-[^.]*\.woff2)$/.test(name) && !name.startsWith('assets/Stage-'));
-      const files = ['/', '/manifest.webmanifest', '/icons/logo-192.png', ...built.map((name) => `/${name}`)];
+      const built = Object.keys(bundle).filter((name) => /^assets\/.*(\.js|\.css|bricolage-grotesque-latin-wdth-normal-[^.]*\.woff2)$/.test(name) && !name.startsWith('assets/Stage-'));
+      const files = ['/', '/theme.js', '/manifest.webmanifest', '/icons/logo-192.png', ...built.map((name) => `/${name}`)];
       const worker = bundle['sw.js'];
       const page = bundle['index.html'];
       if (worker?.type !== 'chunk' || page?.type !== 'asset') this.error('The service worker or the page was not built.');

@@ -113,20 +113,20 @@ export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: s
     <>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
-          <span className="rounded bg-on-accent px-1.5 text-accent">On now</span>
+          <span className="rounded-full bg-on-accent px-2.5 py-0.5 text-accent">On now</span>
           {[contest, fixture.teams && fixture.stage, fixture.venue].filter(Boolean).join(', ')}
         </span>
         <span className="mt-1 block font-display text-2xl leading-tight md:text-3xl md:leading-tight">{sidesOf(fixture)}</span>
         <span className="mt-1 block text-sm">{fixture.day && `Day ${fixture.day}. `}Started {timeOf(fixture.startsAt)}, by the schedule</span>
       </span>
       {watch && (
-        <span className="flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-on-accent px-5 font-semibold text-ink">
+        <span className="flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-on-accent px-5 font-semibold text-accent">
           Watch live on {watch.name}
         </span>
       )}
     </>
   );
-  const look = 'flex flex-col gap-4 bg-accent p-4 text-on-accent md:flex-row md:items-center md:p-6';
+  const look = 'flex flex-col gap-4 rounded-2xl bg-accent p-4 text-on-accent md:flex-row md:items-center md:p-6';
   if (!watch) return <div className={look}>{content}</div>;
   return (
     <a href={watch.url} target="_blank" rel="noreferrer" className={`${look} hover:brightness-110`}>
@@ -195,7 +195,7 @@ export function Choice({ label, value, options, all, onChoose }: { label: string
       <select
         value={value}
         onChange={(event) => onChoose(event.target.value)}
-        className="mt-1 block min-h-11 max-w-44 border border-muted/60 bg-surface px-3 text-base font-semibold md:max-w-full"
+        className="mt-1 block min-h-11 max-w-44 rounded-lg border border-muted/50 bg-surface px-3 text-base font-semibold md:max-w-full"
       >
         {all && <option value={all[0]}>{all[1]}</option>}
         {options.map((option) => (
@@ -215,7 +215,7 @@ export function SeriesRow({ series }: { series: SeriesSummary }) {
   return (
     <li>
       <a href={leagueLink('series', { series: name, season })} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
-        {live.length > 0 && <span className="mr-2 bg-accent px-1.5 text-sm font-bold text-on-accent">On now</span>}
+        {live.length > 0 && <span className="mr-2 pill">On now</span>}
         <span className="font-semibold">
           {name} {season}
         </span>

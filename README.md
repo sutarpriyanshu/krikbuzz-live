@@ -186,7 +186,7 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **The browser and the server share the scoring code.** The screen loads the match once, then works out the score and scorecard from each ball with `server/src/cricket/scoring.ts`, so they can't disagree.
 - **It recovers by itself.** After a drop, or 10 seconds of silence, it reconnects with its last `seq`, waits for the replay to finish, and says what the fan missed. Retries wait longer each time, with a random part so that fans don't all return at once.
 - **A gap is never hidden.** If a ball is missing, the screen reloads the match instead of guessing.
-- **It works from 360 px wide, and by keyboard.** It looks like television graphics: violet, lime and slanted, with one set of colours for every page (`web/src/index.css`). Screen readers hear every wicket and the score after each over.
+- **It works from 360 px wide, and by keyboard.** It has a night and a light mode, switched at the top of every page and remembered on the device. Both are one set of colours in `web/src/index.css`, used by every page, and the 3D stadium has the same two (`web/src/centre/scene/palette.ts`). Screen readers hear every wicket and the score after each over.
 
 ## How the 3D match centre works
 

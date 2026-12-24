@@ -44,7 +44,7 @@ export function SuperLeaguePage() {
           </section>
         ) : (
           next && (
-            <p className="bg-accent p-4 text-xl font-extrabold text-on-accent md:px-6">
+            <p className="bg-accent p-4 text-xl font-bold text-on-accent md:px-6">
               {results.length === 0 ? `Season ${season} starts` : 'The next match starts'} at {timeOf(next.startsAt)}
             </p>
           )
@@ -79,11 +79,11 @@ function LiveCard({ match }: { match: SuperLive }) {
   // The side that bats first comes first.
   const teams = innings[0]!.team === home ? [home, away] : [away, home];
   return (
-    <div className="card flex flex-col border-l-4 border-accent">
+    <div className="card flex flex-col">
       <a href={liveLink(match.id)} className="block flex-1 p-4 -outline-offset-3! hover:bg-raised">
         <p className="flex justify-between gap-3 text-sm text-muted">
           <span>{nameOf(match)}</span>
-          <span className="bg-accent px-1.5 font-bold text-on-accent">On now</span>
+          <span className="pill">On now</span>
         </p>
         {teams.map((team) => {
           const line = innings.find((inn) => inn.team === team);
@@ -101,12 +101,12 @@ function LiveCard({ match }: { match: SuperLive }) {
         })}
         <p className="mt-2 text-sm">{target === null ? `${batting.team} batting first` : `Need ${Math.max(0, target - batting.runs)} from ${plural(120 - batting.balls, 'ball')}`}</p>
       </a>
-      <CentreLink matchId={match.id} of={nameOf(match)} className="px-4" />
+      <CentreLink matchId={match.id} of={nameOf(match)} className="mx-4 mb-4" />
     </div>
   );
 }
 
-const FORM = { W: ['bg-accent text-on-accent', 'Won'], L: ['bg-raised text-ink', 'Lost'], T: ['bg-muted text-on-accent', 'Tied'] } as const;
+const FORM = { W: ['bg-accent text-on-accent', 'Won'], L: ['bg-raised text-ink', 'Lost'], T: ['bg-muted text-page', 'Tied'] } as const;
 
 function PointsTable({ standings, qualify }: { standings: Standing[]; qualify: number }) {
   const head = 'py-2 text-right font-medium';

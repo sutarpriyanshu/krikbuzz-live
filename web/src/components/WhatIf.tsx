@@ -87,7 +87,7 @@ export function WhatIfDialog({ matchId, moment, onClose }: { matchId: string; mo
               aria-label={`${SHORT[option]}, ${NAMES[option]}`}
               aria-pressed={option === event}
               onClick={() => setEvent(option)}
-              className="min-h-14 bg-raised font-display text-2xl aria-pressed:bg-accent aria-pressed:text-on-accent"
+              className="min-h-14 rounded-lg bg-raised font-display text-2xl aria-pressed:bg-accent aria-pressed:text-on-accent"
             >
               {SHORT[option]}
             </button>

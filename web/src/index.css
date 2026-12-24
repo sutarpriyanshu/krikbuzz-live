@@ -1,33 +1,62 @@
 @import 'tailwindcss';
 
-/* The graphics of a night match on television: violet, lime and a slant. */
+/* Golden hour: navy and amber as the lights come on. Light mode is the same ground in daylight. */
 :root {
   color-scheme: dark;
+  --band: radial-gradient(90% 150% at 92% -30%, #d9623c 0%, #83305a 38%, #2a2456 68%, transparent 100%), #0c1022;
+  --stadium: url('./images/stadium-night.webp');
+  --shadow: none;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --band: radial-gradient(90% 150% at 92% -30%, #ffcf8a 0%, #ffd9d0 36%, #dfe3fb 70%, transparent 100%), #eceffa;
+  --stadium: url('./images/stadium-day.webp');
+  --shadow: 0 1px 2px rgb(20 25 54 / 0.06), 0 12px 28px -18px rgb(20 25 54 / 0.35);
+  --color-page: #eceffa;
+  --color-surface: #ffffff;
+  --color-raised: #e4e8f7;
+  --color-ink: #141936;
+  --color-muted: #535a80;
+  --color-line: #d8dcee;
+  --color-accent: #ffab2e;
+  --color-accent-text: #9c4a00;
+  --color-wicket: #cf2f45;
+  --color-on-wicket: #ffffff;
+  --color-danger: #b0182f;
+  --color-first: #4b5ce0;
+  --color-on-first: #ffffff;
+  --color-second: #e27d12;
+  --color-on-second: #1f1000;
 }
 
 @theme {
-  --color-page: #2a0a9e;
-  --color-surface: #1d0673;
-  --color-raised: #3a17c2;
-  --color-ink: #ffffff;
-  --color-muted: #cbbcff;
-  --color-line: #4424bd;
-  --color-accent: #c8ff2e;
-  --color-on-accent: #1d0673;
-  --color-wicket: #ff5468;
-  --color-on-wicket: #2b0008;
-  --color-danger: #ffa3b1;
-  /* The side that bats first, and the side that chases. */
-  --color-first: #a48cff;
-  --color-second: #c8ff2e;
-  --font-sans: 'Saira Semi Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --text-sm: 0.9375rem;
-  --text-base: 1.0625rem;
-  --radius-sm: 1px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 3px;
-  --radius-2xl: 4px;
+  --color-page: #0c1022;
+  --color-surface: #161b35;
+  --color-raised: #232a50;
+  --color-ink: #f7f1e9;
+  --color-muted: #aab0cd;
+  --color-line: #2b325a;
+  --color-accent: #ffb648;
+  --color-on-accent: #2a1700;
+  /* The accent as the colour of words, which has to be darker on white. */
+  --color-accent-text: #ffb648;
+  --color-wicket: #ff6464;
+  --color-on-wicket: #2b0505;
+  --color-danger: #ffa3a3;
+  /* The side that bats first, and the side that chases. Blue is also the colour of a four. */
+  --color-first: #8696ff;
+  --color-on-first: #0c1022;
+  --color-second: #ffb648;
+  --color-on-second: #2a1700;
+  --font-sans: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
   --animate-arrive: arrive 260ms ease-out;
   --animate-bump: bump 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
   --animate-slam: slam 2600ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
@@ -64,14 +93,14 @@
 
 @keyframes moment {
   0% {
-    transform: translateX(-101%) skewX(-12deg);
+    transform: translateX(-101%);
   }
   18%,
   78% {
-    transform: translateX(0) skewX(-12deg);
+    transform: translateX(0);
   }
   100% {
-    transform: translateX(101%) skewX(-12deg);
+    transform: translateX(101%);
   }
 }
 
@@ -93,6 +122,8 @@
 @layer base {
   body {
     @apply bg-page font-sans text-ink antialiased;
+    /* A little narrower, so that names and figures fit on a phone. */
+    font-stretch: 92%;
     overflow-x: clip;
   }
 
@@ -120,48 +151,40 @@
 @layer components {
   /* Headings and the figures that matter. */
   .font-display {
-    font-weight: 800;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.045em;
   }
 
-  /* A bright band with a slanted edge, behind the score and behind every page's title. */
+  /* The sky behind every page's title. */
   .band {
-    background: linear-gradient(112deg, #4a1cff 0 58%, #3b0fd6 58%);
+    background: var(--band);
   }
 
-  /* A slanted plate behind upright text. Its colour is --slant. */
-  .slant,
-  .button {
-    @apply relative isolate;
-  }
-
-  .slant::before,
-  .button::before {
-    @apply absolute inset-0 -z-10 -skew-x-12;
-    background: var(--slant, transparent);
-    content: '';
+  /* A rounded plate behind a word. */
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-sm font-bold whitespace-nowrap text-on-accent;
   }
 
   .button {
-    @apply inline-flex min-h-11 items-center justify-center px-6 font-bold text-on-accent aria-disabled:opacity-60 disabled:opacity-60;
-    --slant: var(--color-accent);
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 font-bold text-on-accent hover:brightness-105 aria-disabled:opacity-60 disabled:opacity-60;
   }
 
   .button-quiet {
-    @apply inline-flex min-h-11 items-center justify-center border border-muted/60 px-4 text-sm font-semibold hover:border-ink aria-disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-muted/50 px-4 text-sm font-semibold hover:border-ink aria-disabled:opacity-60;
   }
 
   .field {
-    @apply min-h-12 min-w-0 border border-muted/60 bg-page px-3 text-base placeholder:text-muted focus:border-ink;
+    @apply min-h-12 min-w-0 rounded-lg border border-muted/50 bg-page px-3.5 text-base placeholder:text-muted focus:border-ink;
   }
 
   /* Clipped rather than hidden, so that tabs can still stick to the top of the screen. */
   .card {
-    @apply bg-surface;
+    @apply rounded-2xl bg-surface;
     overflow: clip;
+    box-shadow: var(--shadow);
   }
 
   .title {
-    @apply text-xl leading-snug font-extrabold;
+    @apply text-xl leading-snug font-bold tracking-tight;
   }
 }

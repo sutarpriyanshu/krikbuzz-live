@@ -19,7 +19,7 @@ export function MatchPage({ id }: { id: string }) {
   return (
     <>
       <PageHead back={{ href: leagueLink(match.league, { series: isSeries ? match.contest : null, season: match.season }), label: `${match.contest} ${match.season}` }} title={teams.map(({ team }) => team).join(' v ')}>
-        <dl className="mt-4 max-w-2xl space-y-1 bg-surface p-4">
+        <dl className="card mt-4 max-w-2xl space-y-1 p-4">
           {teams.map(({ team, score }) => (
             <div key={team} className="flex flex-wrap items-center justify-between gap-x-4">
               <dt className="min-w-0 text-xl font-bold">

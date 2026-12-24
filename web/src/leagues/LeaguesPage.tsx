@@ -110,7 +110,7 @@ function LeagueRow({ league: { id, name, section, season, phase, next, matches }
       <a href={leagueLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
         <span className="flex flex-wrap items-center gap-x-2">
           <span className="font-display text-2xl leading-tight">{name}</span>
-          {isOngoing && <span className="border border-accent px-1.5 text-sm font-semibold text-accent">Ongoing</span>}
+          {isOngoing && <span className="border border-accent px-1.5 text-sm font-semibold text-accent-text">Ongoing</span>}
         </span>
         {next && (
           <span className="block text-sm">

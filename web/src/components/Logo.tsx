@@ -1,8 +1,17 @@
-/** A K at full tilt. The icons of the installed app are the same drawing. */
+/** A K whose arm hits a ball into the evening sky. The icons of the installed app are the same drawing. */
 export const Logo = () => (
   <svg viewBox="0 0 512 512" aria-hidden="true" className="size-9 shrink-0">
-    <rect width="512" height="512" rx="116" fill="#4a1cff" />
-    <path d="M150 392 206 120H284L228 392ZM268 256 362 120H452L350 256 402 392H314Z" fill="#c8ff2e" />
-    <path d="M60 300H132M76 236H146" stroke="#fff" strokeWidth="28" />
+    <defs>
+      <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#1b1f4b" />
+        <stop offset=".48" stopColor="#7a2d5e" />
+        <stop offset=".8" stopColor="#ec6a3c" />
+        <stop offset="1" stopColor="#ffb648" />
+      </linearGradient>
+    </defs>
+    <rect width="512" height="512" rx="128" fill="url(#dusk)" />
+    <path d="M166 122V390M166 300 292 196M232 250 350 390" fill="none" stroke="#fff6ea" strokeWidth="66" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="371" cy="134" r="47" fill="#ffc45e" />
+    <path d="M350 97q28 36 8 82" fill="none" stroke="#a84a24" strokeWidth="9" strokeLinecap="round" />
   </svg>
 );

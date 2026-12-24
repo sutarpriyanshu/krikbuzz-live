@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { canvasOf, COLOURS, spot, textureOf } from './arena';
+import { canvasOf, spot, textureOf } from './arena';
+import { COLOURS } from './palette';
 
 /** The wall around the stadium, in metres from the middle. */
 const WALL = 133;
@@ -7,7 +8,7 @@ const WALL_HEIGHT = 42;
 const PLAZA = 176;
 const ROAD = 192;
 const HORIZON = 478;
-const FONT = "'Saira Semi Condensed', 'Arial Narrow', sans-serif";
+const FONT = "'Bricolage Grotesque Variable', sans-serif";
 const { lerp } = THREE.MathUtils;
 
 /** How high a camera has to be to stay out of the stands, the roof and the city. */
@@ -57,27 +58,27 @@ function land(): THREE.Mesh {
     }
     ctx.stroke();
   };
-  ctx.fillStyle = '#0c0430';
+  ctx.fillStyle = COLOURS.land;
   ctx.fillRect(0, 0, size, size);
-  spokes(STREETS, ROAD, HORIZON, 13, '#1c0d55');
+  spokes(STREETS, ROAD, HORIZON, 13, COLOURS.street);
   spokes(STREETS, ROAD, HORIZON, 1.2, '#ffb35c');
   for (const radius of BLOCK_ROADS) {
-    ring(radius, 10, '#1c0d55');
+    ring(radius, 10, COLOURS.street);
     ring(radius, 1, '#c98a4e');
   }
   const glow = ctx.createRadialGradient(middle, middle, WALL * scale, middle, middle, (ROAD + 12) * scale);
-  glow.addColorStop(0, '#5a35e8');
-  glow.addColorStop(0.35, '#33189c');
-  glow.addColorStop(1, '#160a48');
+  glow.addColorStop(0, COLOURS.squareInner);
+  glow.addColorStop(0.35, COLOURS.squareMiddle);
+  glow.addColorStop(1, COLOURS.squareOuter);
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(middle, middle, PLAZA * scale, 0, Math.PI * 2);
   ctx.fill();
-  spokes(24, WALL, PLAZA - 2, 2.2, '#7d5cff');
-  ring(PLAZA - 13, 0.9, '#9a7dff');
-  ring(ROAD, 15, '#1c1046');
-  ring(ROAD, 0.7, '#cbbcff');
-  ring(PLAZA + 1.5, 1.1, COLOURS.lime);
+  spokes(24, WALL, PLAZA - 2, 2.2, COLOURS.paving);
+  ring(PLAZA - 13, 0.9, COLOURS.pavingLight);
+  ring(ROAD, 15, COLOURS.road);
+  ring(ROAD, 0.7, COLOURS.roadLine);
+  ring(PLAZA + 1.5, 1.1, COLOURS.accent);
   // Not lit by the floodlights, which would make it as bright as the field.
   const mesh = new THREE.Mesh(new THREE.RingGeometry(WALL - 8, HORIZON, 96, 1), new THREE.MeshBasicMaterial({ map: textureOf(canvas) }));
   mesh.rotation.x = -Math.PI / 2;
@@ -89,9 +90,9 @@ function land(): THREE.Mesh {
 function wall(): THREE.Group {
   const [canvas, ctx] = canvasOf(2048, 512);
   const fade = ctx.createLinearGradient(0, 0, 0, 512);
-  fade.addColorStop(0, '#2a0f8f');
-  fade.addColorStop(0.6, '#3d1bd0');
-  fade.addColorStop(1, '#1a0a5c');
+  fade.addColorStop(0, COLOURS.wallTop);
+  fade.addColorStop(0.6, COLOURS.wallMiddle);
+  fade.addColorStop(1, COLOURS.wallFoot);
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, 2048, 512);
   for (let i = 0; i < 64; i++) {
@@ -101,13 +102,13 @@ function wall(): THREE.Group {
       ctx.fillStyle = (i * 7 + y) % 5 < 2 ? 'rgba(255,226,170,.85)' : 'rgba(150,120,255,.45)';
       ctx.fillRect(x + 6, y, 20, 40);
     }
-    ctx.fillStyle = i % 4 ? '#7a5cff' : COLOURS.lime;
+    ctx.fillStyle = i % 4 ? COLOURS.fin : COLOURS.accent;
     ctx.fillRect(x - 1.5, 176, 3, 232);
   }
   for (let i = 0; i < 8; i++) {
     ctx.fillStyle = '#ffe9b8';
     ctx.fillRect(i * 256 + 78, 432, 100, 80);
-    ctx.fillStyle = '#1d0673';
+    ctx.fillStyle = COLOURS.deep;
     for (const x of [100, 126, 152]) ctx.fillRect(i * 256 + x, 432, 5, 80);
     ctx.font = `800 34px ${FONT}`;
     ctx.fillText(`GATE ${i + 1}`, i * 256 + 82, 424, 92);
@@ -118,7 +119,7 @@ function wall(): THREE.Group {
   ctx.textBaseline = 'middle';
   ctx.font = `800 112px ${FONT}`;
   ['KRIKBUZZ LIVE', 'MATCH CENTRE'].forEach((word, i) => {
-    ctx.fillStyle = i ? '#ffffff' : COLOURS.lime;
+    ctx.fillStyle = i ? '#ffffff' : COLOURS.accent;
     ctx.fillText(word, 512 + i * 1024, 92);
   });
   const texture = textureOf(canvas);
@@ -127,7 +128,7 @@ function wall(): THREE.Group {
   const shape = new THREE.CylinderGeometry(WALL + 3, WALL, WALL_HEIGHT, 96, 1, true);
   const face = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: texture }));
   face.position.y = WALL_HEIGHT / 2;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(WALL + 3, 0.5, 5, 128), new THREE.MeshBasicMaterial({ color: COLOURS.lime, toneMapped: false }));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(WALL + 3, 0.5, 5, 128), new THREE.MeshBasicMaterial({ color: COLOURS.accent, toneMapped: false }));
   rim.rotation.x = Math.PI / 2;
   rim.position.y = WALL_HEIGHT + 0.6;
   const group = new THREE.Group();
@@ -141,17 +142,17 @@ const BLOCK_ROADS = [250, 312, 380];
 /** Towers with lit windows, in blocks between the streets. */
 function city(count: number): THREE.InstancedMesh {
   const [canvas, ctx] = canvasOf(128, 256);
-  ctx.fillStyle = '#150a45';
+  ctx.fillStyle = COLOURS.tower;
   ctx.fillRect(0, 0, 128, 256);
   for (let x = 0; x < 8; x++) {
     for (let y = 0; y < 20; y++) {
       const pick = Math.random();
-      ctx.fillStyle = pick < 0.24 ? '#ffd48a' : pick < 0.36 ? '#a893ff' : pick < 0.4 ? '#eaf6ff' : '#20115c';
+      ctx.fillStyle = pick < 0.24 ? COLOURS.lit : pick < 0.36 ? COLOURS.beam : pick < 0.4 ? '#eaf6ff' : COLOURS.window;
       ctx.fillRect(x * 16 + 4, y * 12.8 + 4, 8, 6);
     }
   }
   const sides = new THREE.MeshBasicMaterial({ map: textureOf(canvas) });
-  const top = new THREE.MeshBasicMaterial({ color: '#1b0d52' });
+  const top = new THREE.MeshBasicMaterial({ color: COLOURS.towerTop });
   const shape = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const towers = new THREE.InstancedMesh(shape, [sides, sides, top, top, sides, sides], count);
   const helper = new THREE.Object3D();
@@ -175,7 +176,7 @@ function city(count: number): THREE.InstancedMesh {
 }
 
 function trees(count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0).translate(0, 1.1, 0), new THREE.MeshLambertMaterial({ color: '#1f5c40', flatShading: true }), count);
+  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0).translate(0, 1.1, 0), new THREE.MeshLambertMaterial({ color: COLOURS.tree, flatShading: true }), count);
   const helper = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
     const angle = ((i + (Math.random() - 0.5) * 0.5) / count) * Math.PI * 2;
@@ -204,9 +205,9 @@ function traffic(colour: string, radius: number): THREE.Points {
 export function roofTexture(): THREE.CanvasTexture {
   const [canvas, ctx] = canvasOf(2048, 256);
   const fade = ctx.createLinearGradient(0, 0, 0, 256);
-  fade.addColorStop(0, '#5a3df0');
-  fade.addColorStop(0.5, '#2f1a9c');
-  fade.addColorStop(1, '#1d0d66');
+  fade.addColorStop(0, COLOURS.roofInner);
+  fade.addColorStop(0.5, COLOURS.roofMiddle);
+  fade.addColorStop(1, COLOURS.roofOuter);
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, 2048, 256);
   ctx.fillStyle = 'rgba(10,3,45,.55)';
@@ -217,7 +218,7 @@ export function roofTexture(): THREE.CanvasTexture {
   ctx.textBaseline = 'middle';
   ctx.font = `800 124px ${FONT}`;
   ['KRIKBUZZ LIVE', 'MATCH CENTRE'].forEach((word, i) => {
-    ctx.fillStyle = i ? '#ffffff' : COLOURS.lime;
+    ctx.fillStyle = i ? COLOURS.roofInk : COLOURS.accent;
     ctx.fillText(word, 512 + i * 1024, 144);
   });
   const texture = textureOf(canvas);

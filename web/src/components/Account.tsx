@@ -47,7 +47,7 @@ export function AccountMenu(account: Account) {
   return (
     <>
       <button onClick={askToLogIn} className="button-quiet">
-        Log in or sign up
+        Log in<span className="whitespace-pre max-sm:sr-only"> or sign up</span>
       </button>
       <LogInDialog {...account} />
     </>

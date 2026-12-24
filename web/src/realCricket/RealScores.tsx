@@ -61,7 +61,7 @@ function MatchItem({ match }: { match: RealMatch }) {
     <a href={realLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
       <span className="flex justify-between gap-3 text-sm text-muted">
         <span className="truncate">{[contest, format].filter(Boolean).join(', ')}</span>
-        {phase === 'live' && <span className="shrink-0 bg-accent px-1.5 font-bold text-on-accent">{status}</span>}
+        {phase === 'live' && <span className="shrink-0 pill">{status}</span>}
       </span>
       {inBattingOrder(match).map(({ name, score }) => (
         <span key={name} className="mt-1 flex items-center gap-2 text-lg leading-snug font-bold">

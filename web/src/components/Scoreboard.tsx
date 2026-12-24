@@ -3,18 +3,16 @@ import { BALLS_PER_OVER, OVERS, type Innings } from '@cricket/types';
 import { percent } from '@cricket/forecast';
 import { Fragment, useEffect, useRef } from 'react';
 import type { Chances } from '../feed/chances';
-import { plural } from '../feed/describe';
+import { CentreLink } from '../centre/CentreLink';
+import { plural, surname } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
 import { BallChip } from './BallChip';
 import { Crest } from './Crest';
 import { Moment } from './Moment';
 
 const LATEST = 18;
-/** Lines up with the page below, while the colours run to the edge of the screen. */
-const LEFT = 'px-4 md:pr-0 md:pl-[max(2rem,calc(50vw-38rem))]';
-const RIGHT = 'px-4 md:pl-0 md:pr-[max(2rem,calc(50vw-38rem))]';
 
-export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances | null }) {
+export function Scoreboard({ matchId, data, chances }: { matchId: string; data: LiveData; chances: Chances | null }) {
   const { state, balls, previousResult } = data;
   const inn = currentInnings(state);
   const first = inn.number === 2 ? state.innings[0]! : null;
@@ -22,63 +20,89 @@ export function Scoreboard({ data, chances }: { data: LiveData; chances: Chances
   const needed = inn.target === null ? null : inn.target - inn.runs;
   const score = `${inn.runs}/${inn.wickets}`;
   const rates = [
-    ['Overs', formatOvers(inn.balls)],
-    ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)],
-    needed === null ? ['Extras', extrasOf(inn)] : ['Needed', ballsLeft > 0 ? runRate(Math.max(0, needed), ballsLeft).toFixed(2) : '–'],
+    ['overs', formatOvers(inn.balls)],
+    ['an over', runRate(inn.runs, inn.balls).toFixed(2)],
+    needed === null ? ['extras', extrasOf(inn)] : ['needed', ballsLeft > 0 ? runRate(Math.max(0, needed), ballsLeft).toFixed(2) : '–'],
   ] as const;
+  const story = state.result ?? (needed !== null ? `Need ${needed} from ${plural(ballsLeft, 'ball')}` : chances?.projected ? `Heading for about ${chances.projected}` : 'Innings 1 of 2');
 
   return (
-    <section aria-label="Scoreboard" className="band relative overflow-hidden">
+    <section aria-label="Scoreboard" className="relative isolate overflow-hidden md:pb-6">
+      {/* The ground, seen from outside. Drawn by the 3D match centre. */}
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-58 bg-(image:--stadium) mask-b-from-60% bg-size-[auto_13.500rem] bg-top bg-no-repeat md:left-auto md:bg-cover md:bg-center md:h-full md:w-3/5 md:mask-l-from-60% md:mask-b-from-70%" />
       <Moment ball={balls.at(-1)} />
-      <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-12">
-        <div className={`pt-4 pb-5 md:pt-8 md:pb-9 ${LEFT}`}>
-          <p className="flex min-h-7 items-baseline justify-between gap-3 text-muted">
-            {first ? (
-              <>
-                <span className="font-semibold">{first.battingTeam}</span>
-                <span className="text-lg font-bold tabular-nums">
-                  {first.runs}/{first.wickets} <span className="text-sm font-medium">({formatOvers(first.balls)})</span>
-                </span>
-              </>
-            ) : (
-              `Batting first against ${inn.bowlingTeam}`
-            )}
-          </p>
-          <div className="mt-2 flex items-center gap-3">
-            <Crest team={inn.battingTeam} className="size-9 md:size-11" />
-            <h2 className="min-w-0 text-[1.625rem] leading-tight font-extrabold md:text-4xl">{inn.battingTeam}</h2>
-          </div>
-          <div className="mt-3 flex items-end justify-between gap-3">
-            {/* A score such as 188/10 is smaller, to leave room for the rates. */}
-            <p className={`font-display leading-[0.8] whitespace-nowrap tabular-nums ${score.length > 5 ? 'text-[min(19vw,6rem)] md:text-[min(8vw,8.5rem)]' : 'text-[min(23vw,6.5rem)] md:text-[min(10vw,8.5rem)]'}`}>
+      <div className="mx-auto grid max-w-7xl grid-cols-1 px-4 md:min-h-100 md:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] md:items-end md:gap-12 md:px-8">
+        <div className="max-md:pt-37 max-md:text-center">
+          <CentreLink matchId={matchId} className="rounded-full! shadow-lg md:mb-10" />
+          <div className="mt-4 flex items-center justify-between gap-2 md:justify-start md:gap-6">
+            <Side team={inn.battingTeam} note="Batting" />
+            <p className={`font-display leading-[0.85] whitespace-nowrap tabular-nums ${score.length > 5 ? 'text-[min(17vw,5rem)] md:text-[min(9vw,8rem)]' : 'text-[min(20vw,5.500rem)] md:text-[min(11vw,9rem)]'}`}>
               <span key={inn.runs} className="inline-block origin-bottom animate-bump">
                 {inn.runs}
               </span>
-              /{inn.wickets}
+              <span className="text-muted">/{inn.wickets}</span>
             </p>
-            <dl className="text-right leading-tight md:text-lg">
-              {rates.map(([name, value]) => (
-                <div key={name} className="whitespace-nowrap">
-                  <dt className="inline text-muted">{name} </dt>
-                  <dd className="inline font-bold tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <Side team={inn.bowlingTeam} note={first ? `${first.runs}/${first.wickets}` : 'Bowling'} />
           </div>
+          <h2 className="sr-only">
+            {inn.battingTeam} batting, {inn.bowlingTeam} bowling
+          </h2>
+          <dl className="mt-3 flex justify-center gap-x-5 md:mt-5 md:justify-start md:text-lg">
+            {rates.map(([name, value]) => (
+              <div key={name} className="whitespace-nowrap">
+                <dt className="sr-only">{name}</dt>
+                <dd>
+                  <span className="font-bold tabular-nums">{value}</span>
+                  <span aria-hidden="true" className="text-muted"> {name}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-2xl font-bold tracking-tight md:text-3xl">{story}</p>
+          <Tug data={data} chances={chances} />
         </div>
-        <p className="flex min-h-12 items-center justify-between gap-4 bg-accent px-4 py-2 text-[1.3125rem] leading-tight font-extrabold text-on-accent md:order-last md:col-span-2 md:px-[max(2rem,calc(50vw-38rem))] md:text-2xl">
-          <span>
-            {state.result ?? (needed !== null ? `Need ${needed} from ${plural(ballsLeft, 'ball')}` : chances?.projected ? `Heading for about ${chances.projected}` : 'Innings 1 of 2')}
-          </span>
-          {!state.result && chances && <span className="shrink-0 tabular-nums">{inn.number === 1 ? percent(chances.now) : 100 - percent(chances.now)}% to win</span>}
-        </p>
-        <div className={`min-w-0 pt-4 pb-5 md:pt-9 md:pb-9 ${RIGHT}`}>
-          {!inn.closed && <FaceOff inn={inn} />}
-          <LatestBalls balls={balls} />
-          {previousResult && <p className="mt-3 text-sm text-muted">Last match: {previousResult}</p>}
+        <div className="min-w-0 pt-4">
+          <div className="card">
+            {!inn.closed && <FaceOff inn={inn} />}
+            <LatestBalls balls={balls} />
+            {previousResult && <p className="border-t border-line px-4 py-2.5 text-sm text-muted">Last match: {previousResult}</p>}
+          </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function Side({ team, note }: { team: string; note: string }) {
+  return (
+    <p className="grid w-19 shrink-0 justify-items-center text-center leading-tight font-bold md:w-24 md:text-lg">
+      <Crest team={team} className="mb-1.5 size-11 md:size-14" />
+      <span className="max-w-full truncate">{surname(team)}</span>
+      <span className="text-sm font-medium text-muted tabular-nums">{note}</span>
+    </p>
+  );
+}
+
+/** Who is winning: the two sides pull a bar towards themselves. */
+function Tug({ data, chances }: { data: LiveData; chances: Chances | null }) {
+  const { battingFirst, bowlingFirst } = data.state.fixture;
+  const chance = chances ? percent(chances.now) : null;
+  return (
+    <div className="mt-3 md:max-w-xl">
+      <div aria-hidden="true" className="flex h-2.5 gap-1 overflow-hidden rounded-full">
+        <span className="rounded-full bg-first transition-[width] duration-700" style={{ width: `${chance ?? 50}%` }} />
+        <span className="flex-1 rounded-full bg-second" />
+      </div>
+      <p className="mt-1.5 flex justify-between text-sm text-muted">
+        <span>
+          {surname(battingFirst.name)} {chance !== null && <b className="text-ink tabular-nums">{chance}%</b>}
+          <span className="sr-only"> to win, </span>
+        </span>
+        <span>
+          {chance !== null && <b className="text-ink tabular-nums">{100 - chance}%</b>} {surname(bowlingFirst.name)}
+        </span>
+      </p>
+    </div>
   );
 }
 
@@ -93,10 +117,10 @@ function LatestBalls({ balls }: { balls: Ball[] }) {
     row.current?.scrollTo({ left: row.current.scrollWidth });
   }, [balls.length]);
   return (
-    <div ref={row} tabIndex={0} role="group" aria-label="Latest balls" className="mt-4 flex min-h-9 items-center gap-1 overflow-x-auto px-1 [--color-raised:var(--color-surface)]">
+    <div ref={row} tabIndex={0} role="group" aria-label="Latest balls" className="flex min-h-15 items-center gap-1.5 overflow-x-auto border-t border-line px-4">
       {shown.map((ball, i) => (
         <Fragment key={ball.seq}>
-          {i > 0 && shown[i - 1]!.over !== ball.over && <span className="mx-0.5 h-6 w-0.5 shrink-0 -skew-x-10 bg-muted" />}
+          {i > 0 && shown[i - 1]!.over !== ball.over && <span className="mx-1 h-6 w-px shrink-0 bg-muted/60" />}
           <BallChip ball={ball} />
         </Fragment>
       ))}
@@ -112,39 +136,35 @@ function FaceOff({ inn }: { inn: Innings }) {
   const bowler = inn.bowling.find((b) => b.name === (inn.bowler ?? inn.lastBowler));
   return (
     <>
-      <div className="grid grid-cols-2">
-        <div className="-mr-2 bg-ink py-3 pr-7 pl-4 text-on-accent [clip-path:polygon(0_0,100%_0,calc(100%-1.375rem)_100%,0_100%)]">
+      <div className="grid grid-cols-2 divide-x divide-line py-3.5">
+        <div className="min-w-0 px-4">
           {striker && (
             <>
-              <p className="truncate font-bold">
-                {striker.name}
-                <span className="sr-only"> on strike</span>
-              </p>
-              <p className="font-display text-5xl leading-none tabular-nums md:text-6xl">{striker.runs}</p>
-              <p className="mt-1">
-                off {plural(striker.balls, 'ball')}
-                {striker.fours + striker.sixes > 0 && <span className="max-md:hidden">{`, ${plural(striker.fours, 'four')}, ${striker.sixes} ${striker.sixes === 1 ? 'six' : 'sixes'}`}</span>}
+              <p className="text-sm text-muted">On strike</p>
+              <p className="truncate font-bold">{striker.name}</p>
+              <p className="text-muted">
+                <span className="font-display text-3xl text-ink tabular-nums md:text-4xl">{striker.runs}</span> off {striker.balls}
               </p>
             </>
           )}
         </div>
-        <div className="-ml-2 bg-surface py-3 pr-4 pl-7 text-right [clip-path:polygon(1.375rem_0,100%_0,100%_100%,0_100%)]">
+        <div className="min-w-0 px-4 text-right">
           {bowler && (
             <>
+              <p className="text-sm text-muted">Bowling</p>
               <p className="truncate font-bold">{bowler.name}</p>
-              <p className="font-display text-5xl leading-none tabular-nums md:text-6xl">
-                {bowler.wickets}/{bowler.runs}
-              </p>
-              <p className="mt-1 text-muted">
-                in {formatOvers(bowler.balls)} overs
-                <span className="max-md:hidden">, {runRate(bowler.runs, bowler.balls).toFixed(1)} an over</span>
+              <p className="text-muted">
+                <span className="font-display text-3xl text-ink tabular-nums md:text-4xl">
+                  {bowler.wickets}/{bowler.runs}
+                </span>{' '}
+                in {formatOvers(bowler.balls)}
               </p>
             </>
           )}
         </div>
       </div>
       {partner && (
-        <p className="mt-3 flex justify-between gap-3">
+        <p className="flex justify-between gap-3 border-t border-line px-4 py-2.5 text-sm">
           <span className="min-w-0 truncate">
             <span className="text-muted">Other end:</span> <span className="font-bold">{partner.name}</span> {partner.runs} ({partner.balls})
           </span>

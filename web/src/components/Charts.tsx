@@ -234,7 +234,7 @@ function Partnerships({ inn }: { inn: Innings }) {
           <li key={i} className="flex items-center gap-3 text-sm">
             <span className="w-8 shrink-0 text-muted">{ORDINALS[i]}</span>
             <span className="min-w-0 flex-1">
-              <span className="block h-3 min-w-0.5 -skew-x-12" style={{ width: `${(runs / most) * 100}%`, background: colourOf(inn) }} />
+              <span className="block h-3 min-w-0.5" style={{ width: `${(runs / most) * 100}%`, background: colourOf(inn) }} />
               <span className="mt-1 block truncate text-muted">{end}</span>
             </span>
             <span className="w-20 shrink-0 text-right tabular-nums">

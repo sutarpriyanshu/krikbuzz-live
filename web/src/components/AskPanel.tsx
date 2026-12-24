@@ -60,7 +60,7 @@ export function AskPanel({ exchanges, ask, isBusy }: ReturnType<typeof useAsk>) 
       <form onSubmit={submit} className="flex gap-2 p-4">
         <input
           aria-label="Your question about the match"
-          placeholder={voice.status === 'listening' ? 'Listening…' : 'Ask about this match'}
+          placeholder={voice.status === 'listening' ? 'Listening…' : 'Your question'}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           maxLength={300}

@@ -1,6 +1,4 @@
-import '@fontsource/saira-semi-condensed/500.css';
-import '@fontsource/saira-semi-condensed/700.css';
-import '@fontsource/saira-semi-condensed/800.css';
+import '@fontsource-variable/bricolage-grotesque/wdth.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

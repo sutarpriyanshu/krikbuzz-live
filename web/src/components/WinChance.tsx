@@ -26,7 +26,7 @@ export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances
           <li key={team.name} className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="size-3.5 rounded-sm" style={{ background: COLOURS[i] }} />
             {team.name}
-            {chances && <span className="font-extrabold tabular-nums">{i === 0 ? percent(chances.now) : 100 - percent(chances.now)}%</span>}
+            {chances && <span className="font-bold tabular-nums">{i === 0 ? percent(chances.now) : 100 - percent(chances.now)}%</span>}
           </li>
         ))}
       </ul>

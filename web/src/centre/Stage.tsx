@@ -1,10 +1,11 @@
 import { currentInnings, formatOvers } from '@cricket/scoring';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { kitOf } from '../app/teams';
+import { useTheme } from '../app/theme';
 import { surname, toneOf } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
 import { nextStep } from './reveal';
-import { COLOURS } from './scene/arena';
+import { COLOURS } from './scene/palette';
 import { Stadium, type CameraName, type Tag } from './scene/Stadium';
 import { CrowdSound } from './sound';
 
@@ -31,6 +32,7 @@ export interface StageProps {
 /** The 3D stadium as a part of the page. Loaded only here, because it is as large as the rest of the app. */
 export default function Stage({ live, onShow, onMoment, camera, onDrag, hasShots, hasSound, replay, onReplayEnd }: StageProps) {
   const box = useRef<HTMLDivElement>(null);
+  const isDay = useTheme() === 'light';
   const [stadium, setStadium] = useState<Stadium | null>(null);
   const shown = useRef<LiveData | null>(null);
   /** The match after the ball that is in the air now. */
@@ -46,12 +48,13 @@ export default function Stage({ live, onShow, onMoment, camera, onDrag, hasShots
     const resizer = new ResizeObserver(([entry]) => made?.resize(entry!.contentRect.width, entry!.contentRect.height));
     const open = async () => {
       // The boards are painted once, so their letters have to be there.
-      await document.fonts.load("800 60px 'Saira Semi Condensed'").catch(() => {});
+      await document.fonts.load("800 60px 'Bricolage Grotesque Variable'").catch(() => {});
       if (isGone) return;
       try {
         made = new Stadium(canvas, {
           isLight: matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4,
           isCalm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          isDay,
         });
       } catch {
         return onShow(null);
@@ -74,7 +77,8 @@ export default function Stage({ live, onShow, onMoment, camera, onDrag, hasShots
       setStadium(null);
       shown.current = coming.current = null;
     };
-  }, []);
+    // Everything in it is painted for one light, so the other light needs a new one.
+  }, [isDay]);
 
   useEffect(() => stadium?.setCamera(camera), [stadium, camera]);
 
@@ -141,7 +145,7 @@ export default function Stage({ live, onShow, onMoment, camera, onDrag, hasShots
   return (
     <div ref={box} aria-hidden="true" className="absolute inset-0 overflow-hidden">
       {(['striker', 'bowler', 'fielder'] as const).map((id) => (
-        <p key={id} data-tag={id} className="pointer-events-none absolute top-0 left-0 hidden bg-surface/85 px-1.5 text-sm font-bold whitespace-nowrap">
+        <p key={id} data-tag={id} className="pointer-events-none absolute top-0 left-0 hidden rounded-full bg-surface/85 px-2.5 text-sm font-bold whitespace-nowrap">
           <span />
         </p>
       ))}
@@ -168,7 +172,7 @@ function setScreen(stadium: Stadium, { state, balls }: LiveData) {
   const { battingTeam, runs, wickets, target } = inn;
   const ball = balls.at(-1);
   const tone = ball && toneOf(ball);
-  const [title, colour] = tone === 'six' ? ['Six', COLOURS.lime] : tone === 'four' ? ['Four', '#6b4dff'] : tone === 'wicket' ? ['Out', COLOURS.coral] : [battingTeam, COLOURS.violet];
+  const [title, colour] = tone === 'six' ? ['Six', COLOURS.accent] : tone === 'four' ? ['Four', COLOURS.bright] : tone === 'wicket' ? ['Out', COLOURS.coral] : [battingTeam, COLOURS.bright];
   const line = state.result ?? (target === null ? `Overs ${formatOvers(inn.balls)}` : `Need ${Math.max(0, target - runs)} from ${120 - inn.balls}`);
   stadium.setScreen({ title, score: `${runs}/${wickets}`, line }, colour);
 }
