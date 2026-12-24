@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Delivery } from '@cricket/types';
 import { Arena, COLOURS, spot, textureOf, Wicket } from './arena';
+import { clearance } from './outside';
 import { ballAt, BOUNDARY, CREASE, fieldFor, planFor, STUMPS, type Plan, type Point } from './choreography';
 import { Figure, SHOTS } from './figure';
 
@@ -46,6 +47,8 @@ interface Shot {
 const INTRO_SECONDS = 4;
 const REPLAY_SPEED = 0.55;
 const MARK = -23;
+/** How far away a fan can go: enough to see the stadium in its city. */
+const FARTHEST = 270;
 const { damp, clamp, smoothstep, lerp } = THREE.MathUtils;
 const vector = ({ x, y, z }: Point) => new THREE.Vector3(x, y, z);
 
@@ -114,7 +117,7 @@ export class Stadium {
     this.renderer.toneMappingExposure = 1.15;
     this.arena = new Arena(options.isLight);
     const { scene } = this;
-    scene.fog = new THREE.Fog('#2a0f7a', 140, 420);
+    scene.fog = new THREE.Fog('#1f0a52', 240, 640);
     scene.add(this.arena.group, this.wickets.striker.group, this.wickets.bowler.group, this.sparks.points, this.flames.group);
     scene.add(new THREE.HemisphereLight('#d6d0ff', '#2f6a33', 1.7));
     // Two banks of lamps, so that nobody has a black side.
@@ -684,8 +687,9 @@ export class Stadium {
       }
       case 'Free': {
         const { yaw, pitch, distance } = this.orbit;
+        const flat = Math.cos(pitch) * distance;
         return {
-          position: new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * distance, Math.max(1.6, Math.sin(pitch) * distance), Math.cos(yaw) * Math.cos(pitch) * distance),
+          position: new THREE.Vector3(Math.sin(yaw) * flat, Math.max(clearance(flat), Math.sin(pitch) * distance), Math.cos(yaw) * flat),
           look: new THREE.Vector3(0, 1.5, 0),
           fov: 45 * wide,
         };
@@ -745,7 +749,8 @@ export class Stadium {
     };
     const { play } = this;
     const isEarly = !play || play.time < play.plan.contact;
-    const isClose = this.view !== 'Sky' && this.intro >= INTRO_SECONDS;
+    // From far away the names would hang over the roof.
+    const isClose = this.view !== 'Sky' && this.intro >= INTRO_SECONDS && this.camera.position.length() < 95;
     add('striker', this.names.striker, this.striker, isClose && isEarly && !(this.last?.ball.wicket && this.idle > 0));
     add('bowler', this.names.bowler, this.bowler, isClose && (isEarly || Boolean(play?.ball.wicket)));
     const by = (play ?? this.last)?.plan.fielder;
@@ -755,7 +760,7 @@ export class Stadium {
 
   private orbitFromHere() {
     const { x, y, z } = this.camera.position;
-    const distance = clamp(Math.hypot(x, y, z), 14, 170);
+    const distance = clamp(Math.hypot(x, y, z), 14, FARTHEST);
     this.orbit = { yaw: Math.atan2(x, z), pitch: Math.asin(clamp(y / distance, 0.03, 0.99)), distance };
   }
 
@@ -800,7 +805,7 @@ export class Stadium {
   }
 
   private zoom(by: number) {
-    this.orbit.distance = clamp(this.orbit.distance * by, 9, 170);
+    this.orbit.distance = clamp(this.orbit.distance * by, 9, FARTHEST);
   }
 }
 

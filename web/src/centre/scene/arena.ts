@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BOUNDARY, CREASE, STUMPS } from './choreography';
+import { Outside, roofTexture } from './outside';
 
 /** The ground, the stands, the crowd and the lights. Nothing here depends on the match except its colours. */
 
@@ -8,7 +9,7 @@ export const COLOURS = { night: '#12044f', violet: '#4a1cff', deep: '#1d0673', l
 const LOWER = { inner: 77, outer: 98, bottom: 1.8, top: 11, rows: 19 };
 const UPPER = { inner: 99, outer: 122, bottom: 17.4, top: 34, rows: 22 };
 
-function canvasOf(width: number, height: number) {
+export function canvasOf(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -201,8 +202,11 @@ export class Arena {
   private lamps: THREE.PointsMaterial;
   private time = 0;
 
+  private outside: Outside;
+
   constructor(isLight: boolean) {
     const { group } = this;
+    this.outside = new Outside(isLight);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 96), new THREE.MeshLambertMaterial({ map: grass(isLight ? 1024 : 2048) }));
     ground.rotation.x = -Math.PI / 2;
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 24), new THREE.MeshLambertMaterial({ map: pitchTexture() }));
@@ -215,7 +219,7 @@ export class Arena {
     group.add(ground, pitch, rope, this.boards.mesh, this.ribbon.mesh);
 
     group.add(this.bowl());
-    group.add(sky());
+    group.add(sky(), this.outside.group);
     const { points, material, shirts, seeds } = seats(isLight ? 1.35 : 0.92);
     this.crowd = material;
     this.shirts = shirts;
@@ -294,6 +298,7 @@ export class Arena {
     uniforms.glow!.value = 0.55 + this.cheer * 0.3;
     this.lamps.size = 13 + this.cheer * 3 * Math.abs(Math.sin(this.time * 7));
     const hurry = this.cheer > 0.4 ? this.cheer : 0;
+    this.outside.update(seconds);
     this.boards.update(seconds, hurry);
     this.ribbon.update(seconds, hurry);
   }
@@ -339,11 +344,11 @@ function canopy() {
   const inner = 101;
   const edge = 45;
   const outer = UPPER.outer + 10;
-  const cover = new THREE.Mesh(
-    new THREE.LatheGeometry([new THREE.Vector2(inner, edge), new THREE.Vector2(inner + 12, edge + 1.6), new THREE.Vector2(outer, edge - 2)], 96),
-    new THREE.MeshLambertMaterial({ color: '#33209a', emissive: '#12063f', side: THREE.DoubleSide, flatShading: true }),
-  );
-  roof.add(cover);
+  const shape = new THREE.LatheGeometry([new THREE.Vector2(inner, edge), new THREE.Vector2(inner + 12, edge + 1.6), new THREE.Vector2(outer + 4, edge - 2)], 96);
+  const below = new THREE.MeshLambertMaterial({ color: '#33209a', emissive: '#12063f', side: THREE.FrontSide, flatShading: true });
+  const painted = roofTexture();
+  painted.repeat.set(3, -1);
+  roof.add(new THREE.Mesh(shape, below), new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide })));
   const beams: number[] = [];
   const glows: number[] = [];
   const LAMPS = 72;
@@ -383,7 +388,7 @@ function sky(): THREE.Group {
       depthWrite: false,
       vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying float h; void main() {
-        vec3 c = mix(vec3(0.42, 0.12, 0.75), vec3(0.05, 0.015, 0.2), smoothstep(-0.02, 0.35, h));
+        vec3 c = mix(vec3(0.17, 0.05, 0.36), vec3(0.03, 0.01, 0.13), smoothstep(0.0, 0.3, h));
         gl_FragColor = vec4(mix(c, vec3(0.012, 0.004, 0.07), smoothstep(0.3, 0.9, h)), 1.0);
         #include <colorspace_fragment>
       }`,

@@ -5,6 +5,7 @@ import type { Delivery } from '@cricket/types';
 import { describe, expect, it } from 'vitest';
 import { nextStep } from '../src/centre/reveal';
 import { ballAt, BOUNDARY, fieldFor, planFor } from '../src/centre/scene/choreography';
+import { clearance } from '../src/centre/scene/outside';
 import type { LiveData } from '../src/feed/types';
 
 /** Every ball of some whole matches. */
@@ -65,6 +66,13 @@ describe('a ball in the 3D stadium', () => {
   it('looks the same to every fan', () => {
     for (const { ball, seq, plan } of played.slice(0, 100)) expect(planFor(ball, seq, fieldFor(ball.over))).toEqual(plan);
   });
+});
+
+it('keeps the camera above the stands and the roof on its way out', () => {
+  expect(clearance(20)).toBeLessThan(2);
+  // The upper stand reaches 34 m at 122 m from the middle, and the roof 47 m.
+  for (let radius = 101; radius <= 140; radius++) expect(clearance(radius)).toBeGreaterThan(35);
+  for (let radius = 0; radius <= 270; radius++) expect(Math.abs(clearance(radius + 1) - clearance(radius))).toBeLessThan(6);
 });
 
 describe('what the fan sees next', () => {

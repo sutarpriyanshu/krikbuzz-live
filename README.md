@@ -193,7 +193,7 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 Every simulated match has a "Match centre" button that opens `#/centre/<match id>`: the match in a 3D stadium, with the scorecard, ball by ball, chat, predictions, charts and Ask beside it. On an Android phone it fills the screen and turns to landscape. The code is in `web/src/centre`.
 
 - `scene/choreography.ts` turns a ball into movement: where it pitches, where it is hit, who fields it and when its outcome shows. The runs, wicket, length, shot and direction come from the match. The rest, such as the exact path or how far a six goes, is worked out from the ball's number, so every fan sees the same thing. It makes no difference to the match.
-- `scene/Stadium.ts` draws it with three.js. There are no models or pictures to download: the ground, players and crowd are built from simple shapes. A device that can't keep up gets fewer pixels.
+- `scene/Stadium.ts` draws it with three.js, with the stands in `arena.ts` and the walls, roof and city in `outside.ts`. There are no models or pictures to download: the ground, players and crowd are built from simple shapes. A device that can't keep up gets fewer pixels.
 - The score beside the stadium waits until the ball has got there, about two seconds after the server sent it. After missed balls, in a hidden tab or during a replay, the page goes straight to the newest score (`reveal.ts`).
 - The 3D code is a separate file of about 160 kB that only this page loads. Without 3D, everything beside the stadium still works. With reduced motion, the camera stays still.
 
