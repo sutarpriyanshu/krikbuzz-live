@@ -70,7 +70,7 @@ function Dashboard() {
     <>
       <nav aria-label="On this page" className="flex gap-2 overflow-x-auto py-1">
         {[{ id: 'teams', short: 'Teams' }, { id: 'rankings', short: 'ICC rankings' }, { id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
-          <button key={id} onClick={() => goTo(id)} className="button-quiet shrink-0 bg-surface">
+          <button key={id} onClick={() => goTo(id)} className="button-quiet shrink-0">
             {short}
           </button>
         ))}
@@ -116,8 +116,8 @@ function LeagueRow({ league: { id, name, section, season, phase, next, matches }
     <li>
       <a href={leagueLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
         <span className="flex flex-wrap items-center gap-x-2">
-          <span className="font-display text-xl leading-tight">{name}</span>
-          {isOngoing && <span className="rounded border border-accent px-1.5 text-sm font-semibold text-danger">Ongoing</span>}
+          <span className="font-display text-2xl leading-tight">{name}</span>
+          {isOngoing && <span className="border border-accent px-1.5 text-sm font-semibold text-accent">Ongoing</span>}
         </span>
         {next && (
           <span className="block text-sm">

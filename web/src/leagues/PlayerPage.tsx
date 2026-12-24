@@ -22,13 +22,13 @@ export function PlayerPage({ id }: { id: string }) {
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 mb-3 flex flex-wrap gap-2">
             {rankings.map((ranking) => (
-              <li key={roleOf(ranking)} className="rounded-md border border-accent px-2.5 py-1 text-sm font-semibold text-danger">
+              <li key={roleOf(ranking)} className="slant px-3 py-0.5 font-bold text-on-accent [--slant:var(--color-accent)]">
                 No. {ranking.rank} {roleOf(ranking)}
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-1 text-muted">
+        <p className="mt-2">
           Has played for{' '}
           {teams.map((team, i) => (
             <Fragment key={team}>
@@ -39,7 +39,7 @@ export function PlayerPage({ id }: { id: string }) {
             </Fragment>
           ))}
         </p>
-        <dl className="mt-4 grid max-w-2xl grid-cols-3 gap-4 rounded-xl border border-line bg-surface p-4">
+        <dl className="mt-4 grid max-w-2xl grid-cols-3 gap-4 bg-surface p-4">
           <Figure name="Matches">
               {total.matches}
             </Figure>
@@ -124,15 +124,15 @@ function PlayerCard({ name, team, photo }: { name: string; team: string; photo: 
   const isWide = photo !== null && photo.ratio > 1;
   return (
     <figure className={`mx-auto shrink-0 sm:mx-0 ${isWide ? 'w-64 md:w-80' : 'w-44 md:w-60'}`}>
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="bg-accent text-on-accent">
         <PlayerPhoto name={name} src={photo?.url ?? null} ratio={isWide ? photo.ratio : 4 / 5} className="w-full" initialsSize="text-8xl" />
         <span className="flex items-center gap-2.5 p-2.5">
           <Crest team={team} className="size-7" />
-          <span className="min-w-0 truncate text-lg leading-tight font-semibold">{team}</span>
+          <span className="min-w-0 truncate text-xl leading-tight font-extrabold">{team}</span>
         </span>
       </div>
       {photo && (
-        <figcaption className="mt-2 text-sm text-muted">
+        <figcaption className="mt-2 text-sm">
           Photo:{' '}
           <a href={photo.page} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2">
             {photo.author}

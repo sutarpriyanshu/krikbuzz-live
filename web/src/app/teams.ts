@@ -1,16 +1,9 @@
-interface Colours {
-  /** For a badge. Dark enough for white text. */
-  main: string;
-  /** For lines and bars on the dark screen. */
-  tint: string;
-}
-
-// The tints of the live teams can be told apart with every kind of colour blindness.
-const COLOURS: Record<string, Colours> = {
-  'Coastal Comets': { main: '#0a4bd1', tint: '#4a9eff' },
-  'Desert Dynamos': { main: '#b03c0c', tint: '#cc4818' },
-  'Highland Hawks': { main: '#0a6b5e', tint: '#12a594' },
-  'River Rhinos': { main: '#756600', tint: '#b09b00' },
+/** The teams of the live match. Like the kits below, dark enough for white text. */
+const LIVE_TEAMS: Record<string, string> = {
+  'Coastal Comets': '#0a4bd1',
+  'Desert Dynamos': '#b03c0c',
+  'Highland Hawks': '#0a6b5e',
+  'River Rhinos': '#756600',
 };
 
 /** Close to what real teams wear, and dark enough for white text. */
@@ -64,18 +57,13 @@ export const KITS: Record<string, string> = {
   'Pretoria Capitals': '#17479e',
   'Sunrisers Eastern Cape': '#b84300',
 };
+
 /** For the hundreds of other teams, always the same one for each. */
 const SPARE = ['#1748b0', '#8f1d3f', '#0b6a5d', '#5a2a9c', '#96400a', '#2d6b1f', '#7a2468', '#1f4f7a', '#6b4a12'];
 
-/** Halfway to white, so that a navy or black kit still shows. */
-const lighter = (hex: string) => `#${[1, 3, 5].map((i) => Math.round((parseInt(hex.slice(i, i + 2), 16) + 255) / 2).toString(16).padStart(2, '0')).join('')}`;
-
-export function coloursOf(team: string): Colours {
-  const known = COLOURS[team];
-  if (known) return known;
-  const main = KITS[team] ?? SPARE[[...team].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 0) % SPARE.length]!;
-  return { main, tint: lighter(main) };
-}
+/** What a team's badge is filled with. */
+export const kitOf = (team: string): string =>
+  LIVE_TEAMS[team] ?? KITS[team] ?? SPARE[[...team].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 0) % SPARE.length]!;
 
 const CODES: Record<string, string> = { 'Sunrisers Hyderabad': 'SRH', 'Punjab Kings': 'PBKS', 'MI Cape Town': 'MICT', 'MI New York': 'MINY', 'MI Emirates': 'MIE', 'MI London': 'MIL', 'United Arab Emirates': 'UAE', 'United States of America': 'USA', 'Papua New Guinea': 'PNG' };
 

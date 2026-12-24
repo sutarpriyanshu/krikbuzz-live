@@ -1,37 +1,14 @@
 import { percent } from '@cricket/forecast';
 import type { Fixture } from '@cricket/types';
-import { coloursOf } from '../app/teams';
 import type { Chances } from '../feed/chances';
 import { outcomeOf, surname, toneOf } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
 import { BallChip } from './BallChip';
 import { WhatIfButton } from './WhatIf';
 
+const COLOURS = ['var(--color-first)', 'var(--color-second)'] as const;
 const BALLS_IN_MATCH = 240;
 const sides = ({ battingFirst, bowlingFirst }: Fixture) => [battingFirst, bowlingFirst] as const;
-
-/** Both sides pulling on one bar. */
-export function ChanceBar({ fixture, chance }: { fixture: Fixture; chance: number | null }) {
-  const [first, second] = sides(fixture);
-  const share = percent(chance ?? 0.5);
-  const text = chance === null ? 'Working out the win chance' : `Win chance: ${first.name} ${share}%, ${second.name} ${100 - share}%`;
-  return (
-    <div role="img" aria-label={text}>
-      <div className="flex justify-between gap-3 text-sm font-semibold tabular-nums">
-        <span>
-          {first.short} {chance !== null && `${share}%`}
-        </span>
-        <span>
-          {second.short} {chance !== null && `${100 - share}%`}
-        </span>
-      </div>
-      <div className="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full">
-        <span className="transition-[flex-grow] duration-700 ease-out" style={{ background: coloursOf(first.name).tint, flex: `${share} 1 0` }} />
-        <span className="transition-[flex-grow] duration-700 ease-out" style={{ background: coloursOf(second.name).tint, flex: `${100 - share} 1 0` }} />
-      </div>
-    </div>
-  );
-}
 
 /** How the win chance moved over the match, and the balls that moved it most. */
 export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances: Chances | null; onWhatIf: (ball: Ball) => void }) {
@@ -44,11 +21,12 @@ export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances
         {data.state.result ? 'How the match turned' : leader ? `${leader.name} are ahead` : 'Nothing between them'}
       </h2>
       {chances && <Graph data={data} chances={chances} />}
-      <ul className="mt-2 flex justify-between gap-3 text-sm font-medium">
-        {[first, second].map((team) => (
-          <li key={team.name} className="flex items-center gap-1.5">
-            <span className="size-3.5 rounded-sm" style={{ background: coloursOf(team.name).tint }} />
+      <ul className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-medium">
+        {[first, second].map((team, i) => (
+          <li key={team.name} className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="size-3.5 rounded-sm" style={{ background: COLOURS[i] }} />
             {team.name}
+            {chances && <span className="font-extrabold tabular-nums">{i === 0 ? percent(chances.now) : 100 - percent(chances.now)}%</span>}
           </li>
         ))}
       </ul>
@@ -97,9 +75,9 @@ function Graph({ data, chances }: { data: LiveData; chances: Chances }) {
   return (
     <div role="img" aria-label={label} className="relative mt-3 h-36 overflow-hidden rounded-md bg-page">
       <svg viewBox={`0 0 ${BALLS_IN_MATCH} 100`} preserveAspectRatio="none" className="absolute inset-0 size-full">
-        <rect width={end.x} height="100" fill={coloursOf(second.name).tint} opacity=".55" />
-        <polygon points={`0,100 ${line} ${end.x},100`} fill={coloursOf(first.name).tint} />
-        <polyline points={line} fill="none" stroke="#fff" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <rect width={end.x} height="100" fill={COLOURS[1]} opacity=".9" />
+        <polygon points={`0,100 ${line} ${end.x},100`} fill={COLOURS[0]} />
+        <polyline points={line} fill="none" stroke="var(--color-surface)" strokeWidth="4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         <path d="M0 50H240" stroke="var(--color-muted)" strokeOpacity=".5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
         {innings.length > 1 && <path d="M120 0V100" stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
       </svg>
@@ -107,7 +85,7 @@ function Graph({ data, chances }: { data: LiveData; chances: Chances }) {
         toneOf(ball) === 'wicket' ? (
           <span
             key={ball.seq}
-            className="absolute size-2.5 -translate-1/2 rounded-full border-2 border-surface bg-accent"
+            className="absolute size-2.5 -translate-1/2 rounded-full border-2 border-surface bg-wicket"
             style={{ left: `${(points[i + 1]!.x / BALLS_IN_MATCH) * 100}%`, top: `${points[i + 1]!.y}%` }}
           />
         ) : null,

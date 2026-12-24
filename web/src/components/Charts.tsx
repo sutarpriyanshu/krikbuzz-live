@@ -1,7 +1,6 @@
 import { currentInnings, runRate } from '@cricket/scoring';
 import { OVERS, type Innings } from '@cricket/types';
 import { useLayoutEffect, useState, type PointerEvent } from 'react';
-import { coloursOf } from '../app/teams';
 import { plural } from '../feed/describe';
 import { oversOfInnings, phasesOf, type Over } from '../feed/overs';
 import type { LiveData } from '../feed/types';
@@ -10,13 +9,17 @@ import { BallChip } from './BallChip';
 const HEIGHT = 150;
 /** Room for the numbers on the left. */
 const LEFT = 26;
+/** How far a bar has moved to the right at its top. */
+const lean = (height: number) => height * 0.08;
 const EMPTY = 'The first ball is on its way.';
 
 interface Side {
   team: string;
+  colour: string;
   overs: Over[];
 }
-const sidesOf = ({ state, balls }: LiveData): Side[] => state.innings.map((inn) => ({ team: inn.battingTeam, overs: oversOfInnings(balls, inn.number) }));
+const colourOf = ({ number }: Innings) => `var(--color-${number === 1 ? 'first' : 'second'})`;
+const sidesOf = ({ state, balls }: LiveData): Side[] => state.innings.map((inn) => ({ team: inn.battingTeam, colour: colourOf(inn), overs: oversOfInnings(balls, inn.number) }));
 
 /** Runs in each over of both innings side by side, which commentators call a Manhattan. */
 export function RunsPerOver({ data }: { data: LiveData }) {
@@ -45,7 +48,7 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
   const top = Math.max(step * 2, Math.ceil((Math.max(...values) + 1) / step) * step);
   const y = (value: number) => HEIGHT - (value / top) * (HEIGHT - 10);
   const ticks = Array.from({ length: top / step }, (_, i) => (i + 1) * step).filter((tick) => !isBars || top <= 24 || tick % 12 === 0);
-  const wide = Math.min(12, (slot - 4) / 2);
+  const wide = Math.min(12, sides.length === 1 ? slot - 6 : (slot - 4) / 2);
   const middle = (number: number) => (number - 0.5) * slot;
 
   return (
@@ -53,18 +56,18 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
       <div className="mt-1 text-sm">
         <p className="font-semibold">{isBars ? `Over ${shown}` : `After ${plural(shown, 'over')}`}</p>
         <ul aria-live="off" className="flex min-h-5 flex-wrap gap-x-5">
-          {sides.map(({ team, overs }) => {
+          {sides.map(({ team, colour, overs }) => {
             const over = overs[shown - 1];
             return (
               <li key={team} className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm" style={{ background: coloursOf(team).tint }} />
+                <span className="size-3 rounded-sm" style={{ background: colour }} />
                 <span className="text-muted">{team}</span>
                 <span className="font-semibold tabular-nums">{over ? (isBars ? over.runs : `${over.total}/${over.down}`) : '–'}</span>
               </li>
             );
           })}
           <li className="flex items-center gap-1.5 text-muted">
-            <span className="size-2.5 rounded-full bg-accent" />
+            <span className="size-2.5 rounded-full bg-wicket" />
             Wicket
           </li>
         </ul>
@@ -76,34 +79,32 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
           ))}
           <rect x={(shown - 1) * slot} width={slot} height={HEIGHT} fill="var(--color-raised)" opacity=".7" />
           {isBars
-            ? sides.map(({ team, overs }, side) =>
+            ? sides.map(({ team, colour, overs }, side) =>
                 overs.map(({ number, runs, wickets }) => {
                   const x = middle(number) + (sides.length === 1 ? -wide / 2 : side === 0 ? -wide - 1 : 1);
                   const height = HEIGHT - y(runs);
-                  const round = Math.min(4, height, wide / 2);
                   return (
                     <g key={`${team} ${number}`}>
-                      <path d={`M${x} ${HEIGHT}V${y(runs) + round}q0-${round} ${round}-${round}h${wide - 2 * round}q${round} 0 ${round} ${round}V${HEIGHT}Z`} fill={coloursOf(team).tint} />
+                      <path d={`M${x} ${HEIGHT}l${lean(height)} ${-height}h${wide}l${-lean(height)} ${height}Z`} fill={colour} />
                       {Array.from({ length: wickets }, (_, i) => (
-                        <circle key={i} cx={x + wide / 2} cy={y(runs) - 6 - i * 8} r="3.5" fill="var(--color-accent)" />
+                        <circle key={i} cx={x + wide / 2 + lean(height)} cy={y(runs) - 6 - i * 8} r="3.5" fill="var(--color-wicket)" />
                       ))}
                     </g>
                   );
                 }),
               )
-            : sides.map(({ team, overs }) => {
-                const { tint } = coloursOf(team);
+            : sides.map(({ team, colour, overs }) => {
                 const place = ({ number, total }: Over) => `${middle(number)},${y(total)}`;
                 const last = overs.at(-1);
                 return (
                   <g key={team}>
-                    <polyline points={overs.map(place).join(' ')} fill="none" stroke={tint} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+                    <polyline points={overs.map(place).join(' ')} fill="none" stroke={colour} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
                     {overs
                       .filter(({ wickets }) => wickets > 0)
                       .map((over) => (
-                        <circle key={over.number} cx={middle(over.number)} cy={y(over.total)} r="5" fill="var(--color-accent)" stroke="var(--color-surface)" strokeWidth="2" />
+                        <circle key={over.number} cx={middle(over.number)} cy={y(over.total)} r="5" fill="var(--color-wicket)" stroke="var(--color-surface)" strokeWidth="2" />
                       ))}
-                    {last && last.wickets === 0 && <circle cx={middle(last.number)} cy={y(last.total)} r="6" fill={tint} stroke="var(--color-surface)" strokeWidth="2" />}
+                    {last && last.wickets === 0 && <circle cx={middle(last.number)} cy={y(last.total)} r="6" fill={colour} stroke="var(--color-surface)" strokeWidth="2" />}
                   </g>
                 );
               })}
@@ -233,7 +234,7 @@ function Partnerships({ inn }: { inn: Innings }) {
           <li key={i} className="flex items-center gap-3 text-sm">
             <span className="w-8 shrink-0 text-muted">{ORDINALS[i]}</span>
             <span className="min-w-0 flex-1">
-              <span className="block h-2.5 min-w-0.5 rounded-r-sm" style={{ width: `${(runs / most) * 100}%`, background: coloursOf(inn.battingTeam).tint }} />
+              <span className="block h-3 min-w-0.5 -skew-x-12" style={{ width: `${(runs / most) * 100}%`, background: colourOf(inn) }} />
               <span className="mt-1 block truncate text-muted">{end}</span>
             </span>
             <span className="w-20 shrink-0 text-right tabular-nums">
@@ -276,7 +277,7 @@ function OverByOver({ sides }: { sides: Side[] }) {
                   {number}
                 </th>
                 <td className="py-1.5">
-                  <span className="flex flex-wrap gap-1 [&>span]:size-6 [&>span]:text-xs md:[&>span]:size-8 md:[&>span]:text-sm">
+                  <span className="flex flex-wrap gap-1 [&>span]:h-7 [&>span]:w-auto [&>span]:min-w-6 [&>span]:px-0.5 [&>span]:text-sm md:[&>span]:h-8 md:[&>span]:w-7.5">
                     {balls.map((ball) => (
                       <BallChip key={ball.seq} ball={ball} />
                     ))}

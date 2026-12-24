@@ -5,9 +5,9 @@ const TONES: Record<Tone, string> = {
   dot: 'bg-raised text-muted',
   runs: 'bg-raised text-ink',
   extra: 'border border-dashed border-muted text-ink',
-  four: 'bg-four text-white',
-  six: 'bg-six text-on-six',
-  wicket: 'bg-accent text-on-accent',
+  four: 'bg-ink text-on-accent',
+  six: 'bg-accent text-on-accent',
+  wicket: 'bg-wicket text-on-wicket',
 };
 
 
@@ -18,8 +18,8 @@ export function BallChip({ ball }: { ball: Delivery }) {
     <span
       role="img"
       aria-label={outcomeOf(ball)}
-      className={`inline-grid size-8 shrink-0 place-items-center rounded-md font-bold ${
-        code.length > 2 ? 'text-xs' : 'text-[0.9375rem]'
+      className={`inline-grid h-8.5 w-7.5 shrink-0 -skew-x-10 place-items-center font-bold ${
+        code.length > 2 ? 'text-sm' : 'text-lg'
       } ${TONES[tone]}`}
     >
       {code}

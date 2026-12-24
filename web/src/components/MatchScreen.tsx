@@ -152,7 +152,7 @@ function Skeleton() {
   return (
     <div role="status">
       <span className="sr-only">Loading the match</span>
-      <div className="h-80 animate-pulse bg-surface" />
+      <div className="band h-80 animate-pulse" />
       <div className="mx-auto max-w-7xl space-y-3 px-4 py-6 md:px-8">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="h-12 animate-pulse rounded-lg bg-surface" />

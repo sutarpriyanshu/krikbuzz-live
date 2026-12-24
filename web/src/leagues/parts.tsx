@@ -14,17 +14,17 @@ export function PageHead({ back, title, aside, children }: { back?: { href: stri
     heading.current?.focus({ preventScroll: true });
   }, [title]);
   return (
-    <div className="border-b border-line">
+    <div className="band">
       <div className="mx-auto max-w-7xl px-4 pt-3 pb-5 md:px-8 md:pt-5 md:pb-8">
         {back && (
-          <a href={back.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink">
+          <a href={back.href} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
             {back.label}
           </a>
         )}
         <div className={aside ? 'flex flex-col gap-5 pt-2 sm:flex-row md:gap-10' : ''}>
           {aside}
           <div className="min-w-0 flex-1">
-            <h2 ref={heading} tabIndex={-1} className="font-display text-3xl leading-tight text-balance outline-none! md:text-5xl md:leading-tight">
+            <h2 ref={heading} tabIndex={-1} className="font-display text-5xl leading-none text-balance outline-none! md:text-7xl md:leading-none">
               {title}
             </h2>
             {children}
@@ -105,7 +105,7 @@ export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: s
           <span className="rounded bg-on-accent px-1.5 text-accent">On now</span>
           {[contest, fixture.teams && fixture.stage, fixture.venue].filter(Boolean).join(', ')}
         </span>
-        <span className="mt-1 block font-display text-xl leading-tight md:text-2xl md:leading-tight">{sidesOf(fixture)}</span>
+        <span className="mt-1 block font-display text-2xl leading-tight md:text-3xl md:leading-tight">{sidesOf(fixture)}</span>
         <span className="mt-1 block text-sm">{fixture.day && `Day ${fixture.day}. `}Started {timeOf(fixture.startsAt)}, by the schedule</span>
       </span>
       {watch && (
@@ -115,7 +115,7 @@ export function LiveFixture({ fixture, contest }: { fixture: Fixture; contest: s
       )}
     </>
   );
-  const look = 'flex flex-col gap-4 rounded-xl bg-accent p-4 text-on-accent md:flex-row md:items-center md:p-6';
+  const look = 'flex flex-col gap-4 bg-accent p-4 text-on-accent md:flex-row md:items-center md:p-6';
   if (!watch) return <div className={look}>{content}</div>;
   return (
     <a href={watch.url} target="_blank" rel="noreferrer" className={`${look} hover:brightness-110`}>
@@ -184,7 +184,7 @@ export function Choice({ label, value, options, all, onChoose }: { label: string
       <select
         value={value}
         onChange={(event) => onChoose(event.target.value)}
-        className="mt-1 block min-h-11 max-w-44 rounded-lg border border-line bg-surface px-3 text-base font-semibold md:max-w-full"
+        className="mt-1 block min-h-11 max-w-44 border border-muted/60 bg-surface px-3 text-base font-semibold md:max-w-full"
       >
         {all && <option value={all[0]}>{all[1]}</option>}
         {options.map((option) => (
@@ -204,7 +204,7 @@ export function SeriesRow({ series }: { series: SeriesSummary }) {
   return (
     <li>
       <a href={leagueLink('series', { series: name, season })} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
-        {live.length > 0 && <span className="mr-2 rounded bg-accent px-1.5 text-sm font-semibold text-on-accent">On now</span>}
+        {live.length > 0 && <span className="mr-2 bg-accent px-1.5 text-sm font-bold text-on-accent">On now</span>}
         <span className="font-semibold">
           {name} {season}
         </span>

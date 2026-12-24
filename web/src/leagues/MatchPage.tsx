@@ -19,21 +19,21 @@ export function MatchPage({ id }: { id: string }) {
   return (
     <>
       <PageHead back={{ href: leagueLink(match.league, { series: isSeries ? match.contest : null, season: match.season }), label: `${match.contest} ${match.season}` }} title={teams.map(({ team }) => team).join(' v ')}>
-        <dl className="mt-4 max-w-2xl space-y-1 rounded-xl border border-line bg-surface p-4">
+        <dl className="mt-4 max-w-2xl space-y-1 bg-surface p-4">
           {teams.map(({ team, score }) => (
             <div key={team} className="flex flex-wrap items-center justify-between gap-x-4">
-              <dt className="min-w-0 text-xl font-semibold">
+              <dt className="min-w-0 text-xl font-bold">
                 <a href={teamLink(team, { women: match.isWomens })} className="flex items-center gap-3 hover:underline">
                   <Crest team={team} className="size-8" />
                   {team}
                 </a>
               </dt>
-              <dd className="shrink-0 font-display text-2xl tabular-nums">{score ?? 'Did not bat'}</dd>
+              <dd className="shrink-0 font-display text-3xl tabular-nums">{score ?? 'Did not bat'}</dd>
             </div>
           ))}
         </dl>
         <p className="mt-3 text-lg font-semibold">{match.result}</p>
-        <p className="mt-1 text-muted">
+        <p className="mt-1">
           {[match.format, dateOf(match.playedOn), match.stage, match.venue].filter(Boolean).join(', ')}
         </p>
       </PageHead>
@@ -81,7 +81,7 @@ function Innings({ inn, turn, against }: { inn: CardInnings; turn: number; again
     <section aria-label={turn ? title : `${inn.team} innings`} className="card pb-4">
       <h3 className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
         <span className="title">{title}</span>
-        <span className="shrink-0 font-display text-2xl tabular-nums">
+        <span className="shrink-0 font-display text-3xl tabular-nums">
           {totalOf(inn)} <span className="text-lg text-muted">({lengthOf(inn.balls, perOver)})</span>
         </span>
       </h3>

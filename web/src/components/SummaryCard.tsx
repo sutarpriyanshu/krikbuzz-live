@@ -8,7 +8,7 @@ export function SummaryCard({ summary, isNews }: { summary: InningsSummary; isNe
       <summary className="cursor-pointer text-sm font-semibold">
         Innings recap: {team} {score}
       </summary>
-      <p className="mt-3 font-display text-xl leading-tight">{headline}</p>
+      <p className="mt-3 font-display text-2xl leading-tight">{headline}</p>
       <ul className="mt-3 list-disc space-y-1.5 pl-5">
         {highlights.map((highlight) => (
           <li key={highlight}>{highlight}</li>

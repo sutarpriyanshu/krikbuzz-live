@@ -10,7 +10,7 @@ export const recordCells = (record: TeamRecord) => [record.matches, record.won, 
 const Share = ({ record }: { record: TeamRecord }) => (
   <span className="inline-flex items-center gap-2">
     <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-raised md:block">
-      <span className="block h-full rounded-full bg-muted" style={{ width: `${(record.won / Math.max(1, record.matches)) * 100}%` }} />
+      <span className="block h-full rounded-full bg-accent" style={{ width: `${(record.won / Math.max(1, record.matches)) * 100}%` }} />
     </span>
     {shareWon(record)}
   </span>

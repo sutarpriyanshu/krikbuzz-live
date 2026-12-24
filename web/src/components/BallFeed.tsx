@@ -59,9 +59,9 @@ export function BallFeed({ balls, summary, onWhatIf }: Props) {
 
 /** A bar at the edge, so the story of an over can be read at a glance. */
 const EDGES: Partial<Record<Tone, string>> = {
-  four: 'border-four',
-  six: 'border-six',
-  wicket: 'border-accent bg-accent/10',
+  four: 'border-ink',
+  six: 'border-accent',
+  wicket: 'border-wicket bg-wicket/15',
 };
 
 function BallRow({ ball, onWhatIf }: { ball: Ball; onWhatIf: (ball: Ball) => void }) {
@@ -75,9 +75,9 @@ function BallRow({ ball, onWhatIf }: { ball: Ball; onWhatIf: (ball: Ball) => voi
       </span>
       <BallChip ball={ball} />
       <p className="min-w-0 flex-1">
-        <span className={isBig ? 'text-lg leading-snug font-bold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
+        <span className={isBig ? 'text-xl leading-snug font-extrabold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
         {ball.freeHit && <span className="text-muted"> (free hit)</span>}
-        <span className={`block text-[0.9375rem] text-muted`}>{ball.commentary ?? plainLine(ball)}</span>
+        <span className={`block text-muted`}>{ball.commentary ?? plainLine(ball)}</span>
       </p>
       <WhatIfButton ball={ball} onClick={onWhatIf} isQuiet={!isBig} />
     </div>

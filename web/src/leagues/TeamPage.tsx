@@ -10,8 +10,8 @@ import { RECORD_COLUMNS, recordCells, shareWon, TeamName } from './TeamParts';
 import { useLoad } from './useLoad';
 
 const OUTCOMES: Record<Outcome, { letter: string; word: string; look: string }> = {
-  won: { letter: 'W', word: 'Won', look: 'bg-ink text-page' },
-  lost: { letter: 'L', word: 'Lost', look: 'bg-accent text-on-accent' },
+  won: { letter: 'W', word: 'Won', look: 'bg-accent text-on-accent' },
+  lost: { letter: 'L', word: 'Lost', look: 'bg-wicket text-on-wicket' },
   tied: { letter: 'T', word: 'Tied', look: 'bg-raised' },
   drawn: { letter: 'D', word: 'Drawn', look: 'bg-raised' },
   noResult: { letter: 'N', word: 'No result', look: 'border border-dashed border-muted' },
@@ -61,14 +61,14 @@ export function TeamPage({ id, women, contest, year }: { id: string } & TeamOpti
           </div>
         }
       >
-        <p className="text-muted">
+        <p className="mt-2 text-lg font-semibold">
           {kind}
           {formerNames.length > 0 && `, formerly ${formerNames.join(' and ')}`}
         </p>
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 flex flex-wrap gap-2">
             {rankings.map(({ rank, format }) => (
-              <li key={format} className="rounded-md border border-accent px-2.5 py-1 text-sm font-semibold text-danger">
+              <li key={format} className="slant px-3 py-0.5 font-bold text-on-accent [--slant:var(--color-accent)]">
                 No. {rank} in {format}s
               </li>
             ))}
@@ -88,7 +88,7 @@ export function TeamPage({ id, women, contest, year }: { id: string } & TeamOpti
           {team.years.length > 1 && <Choice label="Year" value={team.year} options={team.years} all={['', 'All']} onChoose={(value) => open({ year: value })} />}
         </div>
         {record.matches > 0 && (
-          <div className="mt-4 max-w-2xl rounded-xl border border-line bg-surface p-4">
+          <div className="mt-4 max-w-2xl bg-surface p-4">
             <dl className="grid grid-cols-4 gap-4">
               <Figure name="Matches">
                 {record.matches}
@@ -134,7 +134,7 @@ function Form({ results }: { results: Team['results'] }) {
               <a
                 href={matchLink(id)}
                 aria-label={`${word}, ${teams.map(({ team }) => team).join(' v ')}, ${dateOf(playedOn)}`}
-                className={`grid size-8 place-items-center rounded-md font-bold ${look}`}
+                className={`grid h-8.5 w-7.5 -skew-x-10 place-items-center text-lg font-bold ${look}`}
               >
                 {letter}
               </a>
@@ -161,7 +161,7 @@ function Record({ team: { byContest, titles, contest, isNational } }: { team: Te
           <ul className="mt-3 flex flex-wrap gap-3">
             {titles.map(({ id, name, years }) => (
               <li key={id} className="flex items-center gap-3 rounded-lg bg-raised px-4 py-3">
-                <span className="font-display text-3xl leading-none">{years.length}</span>
+                <span className="font-display text-5xl leading-none text-accent">{years.length}</span>
                 <span>
                   <span className="block font-semibold">{name}</span>
                   <span className="block text-sm text-muted">{years.join(', ')}</span>
@@ -228,7 +228,7 @@ function Feats({ title, feats }: { title: string; feats: Feat[] }) {
                 v <TextLink href={matchLink(matchId)}>{`${opponent}, ${dateOf(playedOn)}`}</TextLink>
               </span>
             </span>
-            <span className="shrink-0 font-display text-xl tabular-nums">{figures}</span>
+            <span className="shrink-0 font-display text-2xl tabular-nums">{figures}</span>
           </li>
         ))}
       </ol>

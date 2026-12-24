@@ -86,7 +86,7 @@ function Table({ matchId, loop, pushed, userId, scope }: Props & { scope: Scope 
           key={entry.userId}
           className={`flex items-center gap-3 px-4 py-3 ${entry.userId === userId ? 'bg-raised font-semibold text-ink' : ''}`}
         >
-          <span className={`w-10 shrink-0 text-center font-display tabular-nums ${entry.rank <= 3 ? 'text-3xl' : 'text-xl text-muted'}`}>{entry.rank}</span>
+          <span className={`w-10 shrink-0 text-center font-display tabular-nums ${entry.rank <= 3 ? 'text-4xl' : 'text-2xl text-muted'}`}>{entry.rank}</span>
           <span className="min-w-0 flex-1 truncate">
             {entry.name}
             {entry.userId === userId && ' (you)'}

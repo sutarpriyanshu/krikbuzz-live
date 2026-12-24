@@ -18,19 +18,19 @@ export function App() {
   useScrollMemory(hash);
   return (
     <>
-      <header className="border-b border-line">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 px-4 pt-3 md:flex-nowrap md:gap-x-8 md:px-8 md:pt-0">
-          <h1 className="flex shrink-0 items-center gap-2.5 font-display text-lg md:text-xl">
+      <header className="bg-surface">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 px-4 py-2.5 md:flex-nowrap md:gap-x-8 md:px-8 md:py-3">
+          <h1 className="flex shrink-0 items-center gap-2.5 font-display text-xl md:text-2xl">
             <Logo />
             Krikbuzz Live
           </h1>
-          <nav aria-label="Main" className="order-last flex w-full justify-between gap-3 pt-1 md:order-none md:w-auto md:flex-1 md:justify-start md:gap-7 md:pt-0">
+          <nav aria-label="Main" className="order-last flex w-full pt-2 md:order-none md:w-auto md:flex-1 md:pt-0">
             {SECTIONS.map(({ name, href, pages }) => (
               <a
                 key={name}
                 href={href}
                 aria-current={pages.includes(route.page) ? 'page' : undefined}
-                className="flex min-h-11 items-center border-b-3 border-transparent text-[0.9375rem] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-accent aria-[current]:text-ink md:min-h-16"
+                className="slant flex min-h-10 flex-auto items-center justify-center px-2 font-bold whitespace-nowrap text-muted hover:text-ink aria-[current]:text-on-accent aria-[current]:[--slant:var(--color-accent)] md:min-h-11 md:flex-none md:px-6 md:text-lg"
               >
                 {name}
               </a>

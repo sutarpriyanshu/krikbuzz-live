@@ -1,7 +1,7 @@
 import type { CardInnings, Figures, Fixture } from '@leagues/types';
 import { describe, expect, it } from 'vitest';
 import { leagueLink, rankingsLink, readRoute, seriesLink, teamLink, teamsLink } from '../src/app/route';
-import { codeOfTeam, coloursOf, KITS } from '../src/app/teams';
+import { codeOfTeam, KITS, kitOf } from '../src/app/teams';
 import { battingAverage, best, dayOf, economy, fixtureDay, fixtureTime, highest, lengthOf, oversOf, strikeRate, totalOf } from '../src/leagues/format';
 
 describe('addresses', () => {
@@ -44,7 +44,7 @@ describe('teams', () => {
   it('have colours that white text can be read on', () => {
     // Any made-up names, for the colours of teams without their own.
     const others = Array.from({ length: 60 }, (_, i) => `Team ${i}`);
-    for (const team of [...Object.keys(KITS), ...others]) expect(1.05 / (light(coloursOf(team).main) + 0.05), team).toBeGreaterThan(4.5);
+    for (const team of [...Object.keys(KITS), ...others]) expect(1.05 / (light(kitOf(team)) + 0.05), team).toBeGreaterThan(4.5);
   });
 
   it('have a short code for their badge', () => {

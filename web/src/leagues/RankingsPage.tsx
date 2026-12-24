@@ -64,15 +64,15 @@ function Ranked({ row: { rank, name, rating, player }, isWomens }: { row: Rankin
   const isFirst = rank === 1;
   const content = (
     <>
-      <span className={`w-7 shrink-0 text-center font-display ${isFirst ? 'text-3xl' : 'text-xl text-muted'}`}>{rank}</span>
+      <span className={`w-7 shrink-0 text-center font-display ${isFirst ? 'text-4xl' : 'text-2xl text-muted'}`}>{rank}</span>
       {!player && <Crest team={name} className={isFirst ? 'size-14' : 'size-10'} />}
       {player && isFirst && <PlayerPhoto name={name} src={player.photo} className="size-20 rounded-xl" initialsSize="text-3xl" />}
       {player && !isFirst && <Avatar name={name} src={player.photo} />}
       <span className="min-w-0 flex-1">
-        <span className={`block ${isFirst ? 'font-display text-xl leading-tight' : 'truncate font-semibold'}`}>{name}</span>
+        <span className={`block ${isFirst ? 'font-display text-2xl leading-tight' : 'truncate font-semibold'}`}>{name}</span>
         {player && <span className="block text-sm text-muted">{player.country}</span>}
       </span>
-      <span className="shrink-0 font-display text-xl tabular-nums">{rating}</span>
+      <span className="shrink-0 font-display text-2xl tabular-nums">{rating}</span>
     </>
   );
   const look = 'flex items-center gap-3 px-4 py-2.5';
@@ -104,14 +104,14 @@ export function NumberOnes() {
     <Panel id="rankings" title="World number ones">
       <ul className="flex gap-4 overflow-x-auto px-4 pt-1 pb-4">
         {cards.map(({ board, row, player }) => (
-          <li key={`${roleOf(board)} ${board.isWomens}`} className="w-36 shrink-0">
+          <li key={`${roleOf(board)} ${board.isWomens}`} className="w-40 shrink-0">
             <a
               href={player.id ? playerLink(player.id) : rankingsLink({ women: board.isWomens, format: board.format })}
-              className="block h-full overflow-hidden rounded-lg bg-raised hover:brightness-115"
+              className="block h-full overflow-hidden bg-raised hover:brightness-115"
             >
-              <PlayerPhoto name={row.name} src={player.photo} className="h-36 w-full" initialsSize="text-6xl" />
+              <PlayerPhoto name={row.name} src={player.photo} className="h-40 w-full [clip-path:polygon(0_0,100%_0,100%_90%,0_100%)]" initialsSize="text-6xl" />
               <span className="block px-2.5 py-2">
-                <span className="block font-display text-lg leading-tight">{row.name}</span>
+                <span className="block font-display text-xl leading-tight">{row.name}</span>
                 <span className="mt-1 block text-sm leading-snug text-muted">
                   {board.isWomens ? "Women's" : "Men's"} {roleOf(board)}
                 </span>

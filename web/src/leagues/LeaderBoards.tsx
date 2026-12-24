@@ -24,7 +24,7 @@ export function LeaderBoards({ leaders, note }: { leaders: Leaders; note?: strin
               {board.map((leader, i) => (
                 <li key={leader.playerId}>
                   <a href={playerLink(leader.playerId)} className="flex items-center gap-3 px-4 py-2 -outline-offset-3! hover:bg-raised md:px-1">
-                    <span className={`w-7 shrink-0 text-center font-display ${i === 0 ? 'text-2xl' : 'text-lg text-muted'}`}>{i + 1}</span>
+                    <span className={`w-7 shrink-0 text-center font-display ${i === 0 ? 'text-3xl' : 'text-xl text-muted'}`}>{i + 1}</span>
                     <Avatar name={leader.name} src={leader.photo} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{leader.name}</span>
@@ -32,7 +32,7 @@ export function LeaderBoards({ leaders, note }: { leaders: Leaders; note?: strin
                         {leader.team}, {matchCount(leader.matches)}
                       </span>
                     </span>
-                    <span className="shrink-0 font-display text-xl tabular-nums">{leader.value}</span>
+                    <span className="shrink-0 font-display text-2xl tabular-nums">{leader.value}</span>
                   </a>
                 </li>
               ))}

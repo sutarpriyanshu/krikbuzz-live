@@ -1,4 +1,4 @@
-import { codeOfTeam, coloursOf } from '../app/teams';
+import { codeOfTeam, kitOf } from '../app/teams';
 
 const EMBLEMS: Record<string, string> = {
   // A comet with its tail, a sun, a hawk's spread wings and a rhino's two horns.
@@ -13,11 +13,11 @@ export function Crest({ team, className = 'size-9' }: { team: string; className?
   const code = codeOfTeam(team);
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <rect x=".5" y=".5" width="47" height="47" rx="11" fill={coloursOf(team).main} stroke="#fff" strokeOpacity=".22" />
+      <rect x=".5" y=".5" width="47" height="47" rx="3" fill={kitOf(team)} stroke="#fff" strokeOpacity=".45" />
       {EMBLEMS[team] ? (
         <path d={EMBLEMS[team]} fill="#fff" />
       ) : (
-        <text x="24" y={code.length > 3 ? 29 : 30} textAnchor="middle" fill="#fff" className={`font-bold [font-stretch:85%] ${code.length > 3 ? 'text-[14px]' : 'text-[17px]'}`}>
+        <text x="24" y={code.length > 3 ? 29 : 30} textAnchor="middle" fill="#fff" className={`font-bold ${code.length > 3 ? 'text-[16px]' : 'text-[20px]'}`}>
           {code}
         </text>
       )}

@@ -3,7 +3,7 @@ import { applyDelivery, startMatch } from '@cricket/scoring';
 import { nextDelivery } from '@cricket/simulator';
 import { fixtureFor } from '@cricket/teams';
 import { describe, expect, it } from 'vitest';
-import { coloursOf } from '../src/app/teams';
+import { kitOf } from '../src/app/teams';
 import { momentOf } from '../src/components/WhatIf';
 import type { Ball, LiveData } from '../src/feed/types';
 
@@ -27,8 +27,8 @@ describe('what if', () => {
   it('has different colours for the two sides of every match', () => {
     for (let loop = 1; loop <= 12; loop++) {
       const { battingFirst, bowlingFirst } = fixtureFor(loop);
-      expect(coloursOf(battingFirst.name).main).not.toBe(coloursOf(bowlingFirst.name).main);
-      expect(coloursOf(battingFirst.name).main).not.toBe(coloursOf('Nobody').main);
+      expect(kitOf(battingFirst.name)).not.toBe(kitOf(bowlingFirst.name));
+      expect(kitOf(battingFirst.name)).not.toBe(kitOf('Nobody'));
     }
   });
 });

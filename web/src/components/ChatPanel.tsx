@@ -63,7 +63,7 @@ export function ChatPanel({ matchId, messages, addMessages, loadMessages, connec
 
 function Message({ message: { name, text, sentAt }, isMine }: { message: ChatMessage; isMine: boolean }) {
   return (
-    <li className={`w-fit max-w-[88%] min-w-40 rounded-2xl px-4 py-2.5 text-sm ${isMine ? 'ml-auto rounded-br-sm bg-raised' : 'rounded-bl-sm bg-page'}`}>
+    <li className={`w-fit max-w-[88%] min-w-40 rounded-lg px-4 py-2.5 text-sm ${isMine ? 'ml-auto rounded-br-sm bg-raised' : 'rounded-bl-sm bg-page'}`}>
       <p className="flex justify-between gap-3 text-muted">
         <span className="truncate font-medium">
           {name}
