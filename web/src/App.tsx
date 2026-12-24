@@ -1,4 +1,5 @@
 import { readRoute, superLeagueLink, useHash, useScrollMemory, type Route } from './app/route';
+import { CentrePage } from './centre/CentrePage';
 import { AccountMenu, useAccount } from './components/Account';
 import { Logo } from './components/Logo';
 import { MatchScreen } from './components/MatchScreen';
@@ -18,6 +19,7 @@ export function App() {
   const hash = useHash();
   const route = readRoute(hash);
   useScrollMemory(hash);
+  if (route.page === 'centre') return <CentrePage key={route.id} matchId={route.id} account={account} />;
   return (
     <>
       <header className="bg-surface">

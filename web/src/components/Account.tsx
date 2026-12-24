@@ -29,10 +29,8 @@ export function useAccount() {
 
 export type Account = ReturnType<typeof useAccount>;
 
-export function AccountMenu({ user, setUser, logOut, askToLogIn, dialog }: Account) {
-  // A new key each time the dialog closes gives the next visitor an empty form.
-  const [formKey, setFormKey] = useState(0);
-
+export function AccountMenu(account: Account) {
+  const { user, logOut, askToLogIn } = account;
   if (user) {
     return (
       <div className="flex min-w-0 items-center gap-3 text-sm">
@@ -51,21 +49,29 @@ export function AccountMenu({ user, setUser, logOut, askToLogIn, dialog }: Accou
       <button onClick={askToLogIn} className="button-quiet">
         Log in or sign up
       </button>
-      {/* Outside the header, so it doesn't take on the team's colours. */}
-      {createPortal(
-        <dialog
-          ref={dialog}
-          aria-label="Log in or sign up"
-          onClose={() => setFormKey(formKey + 1)}
-          className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-surface p-6 text-ink backdrop:bg-black/70"
-        >
-          <AuthForm key={formKey} onDone={setUser} />
-          <button onClick={() => dialog.current?.close()} className="mt-1 w-full py-2 text-sm font-medium text-muted">
-            Close
-          </button>
-        </dialog>,
-        document.body,
-      )}
+      <LogInDialog {...account} />
     </>
+  );
+}
+
+/** What `askToLogIn` opens. A page without the account menu has to have it too. */
+export function LogInDialog({ user, setUser, dialog }: Account) {
+  // A new key each time the dialog closes gives the next visitor an empty form.
+  const [formKey, setFormKey] = useState(0);
+  if (user) return null;
+  // Outside the header, so it doesn't take on the team's colours.
+  return createPortal(
+    <dialog
+      ref={dialog}
+      aria-label="Log in or sign up"
+      onClose={() => setFormKey(formKey + 1)}
+      className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-surface p-6 text-ink backdrop:bg-black/70"
+    >
+      <AuthForm key={formKey} onDone={setUser} />
+      <button onClick={() => dialog.current?.close()} className="mt-1 w-full py-2 text-sm font-medium text-muted">
+        Close
+      </button>
+    </dialog>,
+    document.body,
   );
 }

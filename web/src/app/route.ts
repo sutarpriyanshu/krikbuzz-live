@@ -17,6 +17,8 @@ export interface TeamOptions {
 
 export type Route =
   | { page: 'live'; id: string }
+  /** A simulated match in the 3D stadium. */
+  | { page: 'centre'; id: string }
   | { page: 'super' }
   | { page: 'leagues' }
   | ({ page: 'league'; id: string } & LeagueOptions)
@@ -38,7 +40,7 @@ export function readRoute(hash: string): Route {
   const id = part ? safeDecode(part) : '';
   const options = new URLSearchParams(query);
   const chosen = { season: options.get('season'), team: options.get('team'), format: options.get('format') };
-  if (page === 'live' && id) return { page, id };
+  if ((page === 'live' || page === 'centre') && id) return { page, id };
   if (page === 'super-league') return { page: 'super' };
   if (page === 'leagues') return id ? { page: 'league', id, series: null, ...chosen } : { page: 'leagues' };
   if (page === 'series') {
@@ -66,6 +68,7 @@ export function leagueLink(id: string, { series, ...options }: Partial<LeagueOpt
 }
 export const superLeagueLink = '#/super-league';
 export const liveLink = (id: string) => (id === DEMO_ID ? '#/' : `#/live/${encodeURIComponent(id)}`);
+export const centreLink = (id: string) => `#/centre/${encodeURIComponent(id)}`;
 export const seriesLink = (options: { team?: string; year?: string; women?: boolean } = {}) => `#/series${queryOf({ ...options, women: options.women ? '1' : '' })}`;
 
 export const rankingsLink = ({ women, format }: { women?: boolean; format?: string } = {}) => `#/rankings${queryOf({ format, women: women ? '1' : '' })}`;

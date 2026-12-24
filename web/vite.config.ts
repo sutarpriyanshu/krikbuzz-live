@@ -4,14 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Tells the service worker which files to store. Of the fonts, only the letters the app uses. */
+/** Tells the service worker which files to store. Of the fonts, only the letters the app uses. The 3D stadium is large and of use only online. */
 function offlineFiles(): Plugin {
   return {
     name: 'offline-files',
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const built = Object.keys(bundle).filter((name) => /^assets\/.*(\.js|\.css|-condensed-latin-\d+-normal-[^.]*\.woff2)$/.test(name));
+      const built = Object.keys(bundle).filter((name) => /^assets\/.*(\.js|\.css|-condensed-latin-\d+-normal-[^.]*\.woff2)$/.test(name) && !name.startsWith('assets/Stage-'));
       const files = ['/', '/manifest.webmanifest', '/icons/logo-192.png', ...built.map((name) => `/${name}`)];
       const worker = bundle['sw.js'];
       const page = bundle['index.html'];

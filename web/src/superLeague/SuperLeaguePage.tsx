@@ -1,6 +1,7 @@
 import type { InningsLine, Standing, SuperFixture, SuperLeader, SuperLeagueView, SuperLive, SuperResult } from '@superLeague/types';
 import { useState, type ReactNode } from 'react';
 import { liveLink } from '../app/route';
+import { CentreLink } from '../centre/CentreLink';
 import { Crest } from '../components/Crest';
 import { Tabs } from '../components/Tabs';
 import { codeOfTeam } from '../app/teams';
@@ -78,27 +79,30 @@ function LiveCard({ match }: { match: SuperLive }) {
   // The side that bats first comes first.
   const teams = innings[0]!.team === home ? [home, away] : [away, home];
   return (
-    <a href={liveLink(match.id)} className="card block border-l-4 border-accent p-4 -outline-offset-3! hover:bg-raised">
-      <p className="flex justify-between gap-3 text-sm text-muted">
-        <span>{nameOf(match)}</span>
-        <span className="bg-accent px-1.5 font-bold text-on-accent">On now</span>
-      </p>
-      {teams.map((team) => {
-        const line = innings.find((inn) => inn.team === team);
-        return (
-          <p key={team} className={`mt-2 flex items-center gap-2.5 ${line === batting ? '' : 'text-muted'}`}>
-            <Crest team={team!} className="size-7" />
-            <span className="min-w-0 flex-1 truncate text-lg font-bold">{team}</span>
-            {line && (
-              <span className="shrink-0 font-display text-2xl leading-none tabular-nums">
-                {line.runs}/{line.wickets} <span className="text-base font-medium">{oversOf(line.balls)}</span>
-              </span>
-            )}
-          </p>
-        );
-      })}
-      <p className="mt-2 text-sm">{target === null ? `${batting.team} batting first` : `Need ${Math.max(0, target - batting.runs)} from ${plural(120 - batting.balls, 'ball')}`}</p>
-    </a>
+    <div className="card flex flex-col border-l-4 border-accent">
+      <a href={liveLink(match.id)} className="block flex-1 p-4 -outline-offset-3! hover:bg-raised">
+        <p className="flex justify-between gap-3 text-sm text-muted">
+          <span>{nameOf(match)}</span>
+          <span className="bg-accent px-1.5 font-bold text-on-accent">On now</span>
+        </p>
+        {teams.map((team) => {
+          const line = innings.find((inn) => inn.team === team);
+          return (
+            <p key={team} className={`mt-2 flex items-center gap-2.5 ${line === batting ? '' : 'text-muted'}`}>
+              <Crest team={team!} className="size-7" />
+              <span className="min-w-0 flex-1 truncate text-lg font-bold">{team}</span>
+              {line && (
+                <span className="shrink-0 font-display text-2xl leading-none tabular-nums">
+                  {line.runs}/{line.wickets} <span className="text-base font-medium">{oversOf(line.balls)}</span>
+                </span>
+              )}
+            </p>
+          );
+        })}
+        <p className="mt-2 text-sm">{target === null ? `${batting.team} batting first` : `Need ${Math.max(0, target - batting.runs)} from ${plural(120 - batting.balls, 'ball')}`}</p>
+      </a>
+      <CentreLink matchId={match.id} of={nameOf(match)} className="px-4" />
+    </div>
   );
 }
 

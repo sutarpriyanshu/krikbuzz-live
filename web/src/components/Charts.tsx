@@ -163,7 +163,7 @@ function valueText(team: string, over: Over | undefined, isBars: boolean) {
 export function Analysis({ data }: { data: LiveData }) {
   const sides = sidesOf(data);
   return (
-    <div className="divide-y divide-line">
+    <div className="@container divide-y divide-line">
       <section aria-label="Score after each over" className="p-4 md:p-5">
         <h3 className="title">{sides.length > 1 ? 'How the innings compare' : 'How the innings grew'}</h3>
         <OverChart sides={sides} kind="lines" />
@@ -188,11 +188,11 @@ function Phases({ side: { team, overs } }: { side: Side }) {
     <table className="mb-3 w-full table-fixed text-sm last:mb-0">
       <thead className="border-y border-line text-muted">
         <tr>
-          <th scope="col" className="py-2 pl-4 text-left font-semibold text-ink md:pl-5">
+          <th scope="col" className="py-2 pl-4 text-left font-semibold text-ink @lg:pl-5">
             {team}
           </th>
           {['Score', 'Rate', '4s, 6s', 'Dots'].map((name) => (
-            <th key={name} scope="col" className="w-14 py-2 text-right font-medium last:pr-4 md:w-20 md:last:pr-5">
+            <th key={name} scope="col" className="w-14 py-2 text-right font-medium last:pr-4 @lg:w-20 @lg:last:pr-5">
               {name}
             </th>
           ))}
@@ -201,12 +201,12 @@ function Phases({ side: { team, overs } }: { side: Side }) {
       <tbody className="divide-y divide-line">
         {phasesOf(overs).map(({ name, note, runs, wickets, legal, boundaries, dots }) => (
           <tr key={name}>
-            <th scope="row" className="py-2 pl-4 text-left font-medium md:pl-5">
+            <th scope="row" className="py-2 pl-4 text-left font-medium @lg:pl-5">
               {name}
               <span className="block font-normal text-muted">{note}</span>
             </th>
             {[`${runs}/${wickets}`, runRate(runs, legal).toFixed(2), boundaries, dots].map((cell, i) => (
-              <td key={i} className={`text-right tabular-nums last:pr-4 md:last:pr-5 ${i === 0 ? 'font-bold' : ''}`}>
+              <td key={i} className={`text-right tabular-nums last:pr-4 @lg:last:pr-5 ${i === 0 ? 'font-bold' : ''}`}>
                 {cell}
               </td>
             ))}
@@ -250,13 +250,13 @@ function Partnerships({ inn }: { inn: Innings }) {
 function OverByOver({ sides }: { sides: Side[] }) {
   return (
     <section aria-label="Every ball" className="py-4">
-      <h3 className="title px-4 pb-2 md:px-5">Every ball</h3>
+      <h3 className="title px-4 pb-2 @lg:px-5">Every ball</h3>
       {sides.toReversed().map(({ team, overs }) => (
         <table key={team} className="mb-3 w-full text-sm last:mb-0">
-          <caption className="px-4 pb-1 text-left font-semibold md:px-5">{team}</caption>
+          <caption className="px-4 pb-1 text-left font-semibold @lg:px-5">{team}</caption>
           <thead className="border-y border-line text-muted">
             <tr>
-              <th scope="col" className="w-14 py-2 pl-4 text-left font-medium md:w-16 md:pl-5">
+              <th scope="col" className="w-14 py-2 pl-4 text-left font-medium @lg:w-16 @lg:pl-5">
                 Over
               </th>
               <th scope="col" className="py-2 text-left font-medium">
@@ -265,7 +265,7 @@ function OverByOver({ sides }: { sides: Side[] }) {
               <th scope="col" className="w-11 py-2 text-right font-medium">
                 Runs
               </th>
-              <th scope="col" className="w-18 py-2 pr-4 text-right font-medium md:pr-5">
+              <th scope="col" className="w-18 py-2 pr-4 text-right font-medium @lg:pr-5">
                 Score
               </th>
             </tr>
@@ -273,18 +273,18 @@ function OverByOver({ sides }: { sides: Side[] }) {
           <tbody className="divide-y divide-line">
             {overs.toReversed().map(({ number, balls, runs, total, down }) => (
               <tr key={number}>
-                <th scope="row" className="pl-4 text-left font-medium md:pl-5">
+                <th scope="row" className="pl-4 text-left font-medium @lg:pl-5">
                   {number}
                 </th>
                 <td className="py-1.5">
-                  <span className="flex flex-wrap gap-1 [&>span]:h-7 [&>span]:w-auto [&>span]:min-w-6 [&>span]:px-0.5 [&>span]:text-sm md:[&>span]:h-8 md:[&>span]:w-7.5">
+                  <span className="flex flex-wrap gap-1 [&>span]:h-7 [&>span]:w-auto [&>span]:min-w-6 [&>span]:px-0.5 [&>span]:text-sm @lg:[&>span]:h-8 @lg:[&>span]:w-7.5">
                     {balls.map((ball) => (
                       <BallChip key={ball.seq} ball={ball} />
                     ))}
                   </span>
                 </td>
                 <td className="text-right font-bold tabular-nums">{runs}</td>
-                <td className="pr-4 text-right tabular-nums md:pr-5">
+                <td className="pr-4 text-right tabular-nums @lg:pr-5">
                   {total}/{down}
                 </td>
               </tr>

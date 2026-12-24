@@ -188,6 +188,15 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 - **A gap is never hidden.** If a ball is missing, the screen reloads the match instead of guessing.
 - **It works from 360 px wide, and by keyboard.** It looks like television graphics: violet, lime and slanted, with one set of colours for every page (`web/src/index.css`). Screen readers hear every wicket and the score after each over.
 
+## How the 3D match centre works
+
+Every simulated match has a "Match centre" button that opens `#/centre/<match id>`: the match in a 3D stadium, with the scorecard, ball by ball, chat, predictions, charts and Ask beside it. On an Android phone it fills the screen and turns to landscape. The code is in `web/src/centre`.
+
+- `scene/choreography.ts` turns a ball into movement: where it pitches, where it is hit, who fields it and when its outcome shows. The runs, wicket, length, shot and direction come from the match. The rest, such as the exact path or how far a six goes, is worked out from the ball's number, so every fan sees the same thing. It makes no difference to the match.
+- `scene/Stadium.ts` draws it with three.js. There are no models or pictures to download: the ground, players and crowd are built from simple shapes. A device that can't keep up gets fewer pixels.
+- The score beside the stadium waits until the ball has got there, about two seconds after the server sent it. After missed balls, in a hidden tab or during a replay, the page goes straight to the newest score (`reveal.ts`).
+- The 3D code is a separate file of about 160 kB that only this page loads. Without 3D, everything beside the stadium still works. With reduced motion, the camera stays still.
+
 ## How "What if?" works
 
 The win chance is worked out, not guessed by an AI. `server/src/cricket/forecast.ts` starts from the last ball of a match and goes backwards, weighing every result a ball can have with the same odds the simulator bowls with. That gives the exact chance for any score, apart from one shortcut for free hits. A test checks it against hundreds of matches played out one ball at a time.
