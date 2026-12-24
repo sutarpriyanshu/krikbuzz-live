@@ -14,7 +14,8 @@ const GONE_MS = 12 * 3_600_000;
 const RECENT_MS = 36 * 3_600_000;
 const CACHE_MS = 15_000;
 /** Matches that most fans here look for come first. */
-const FAVOURITES = /\b(india|premier league|big bash|sa20|world cup|asia cup|champions trophy|test championship)\b/i;
+const FAVOURITES = /\b(indian premier league|women's premier league|big bash|sa20|world cup|asia cup|champions trophy|test championship)\b/i;
+const isIndia = ({ teams }: RealMatch) => teams.some(({ name }) => /^india( women)?$/i.test(name));
 const ORDER = { live: 0, finished: 1, upcoming: 2 };
 
 type Row = typeof realMatches.$inferSelect;
@@ -53,6 +54,8 @@ export class RealCricket {
     const matches = rows
       .filter(({ match, seenAt }) => (match.phase === 'finished' ? Date.parse(match.startsAt) > oldest || (match.isMultiDay && seenAt.getTime() > oldest) : seenAt.getTime() > this.now().getTime() - GONE_MS))
       .map(({ match }) => match)
+      // Without a score or a result there is nothing to show.
+      .filter(({ phase, report, teams }) => phase !== 'finished' || report || teams.some(({ score }) => score))
       .sort(byInterest);
     const value = { isOn: true, updatedAt: usage?.scoresAt?.toISOString() ?? null, matches };
     this.cached = { at: this.now().getTime(), value };
@@ -202,7 +205,7 @@ export class RealCricket {
 const tableOf = ({ leagueId, season }: RealMatch) => and(eq(realTables.leagueId, leagueId), eq(realTables.season, season));
 
 function byInterest(a: RealMatch, b: RealMatch): number {
-  const isFavourite = ({ contest, teams }: RealMatch) => Number(FAVOURITES.test([contest, ...teams.map(({ name }) => name)].join(' ')));
+  const isFavourite = (match: RealMatch) => Number(isIndia(match)) * 2 + Number(FAVOURITES.test(match.contest));
   const byTime = Date.parse(a.startsAt) - Date.parse(b.startsAt);
   // Play that has stopped for the night comes after play that goes on.
   const isResting = ({ status }: RealMatch) => Number(status === 'Stumps');

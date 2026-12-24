@@ -35,10 +35,10 @@ const WAITING = new Set(['Scheduled', 'Match delayed']);
 /** Once such a match has started, no score will come. */
 const WITHOUT_NEWS = new Set(['Unknown', 'No live coverage']);
 
-function startOf(startDate: string, startTime: string | null | undefined): Date {
-  const time = startTime?.match(/^\d{2}:\d{2}/)?.[0];
-  const combined = new Date(`${startDate.slice(0, 10)}T${time ?? '00:00'}:00Z`);
-  return startDate.length > 10 && !Number.isNaN(Date.parse(startDate)) ? new Date(startDate) : combined;
+/** The service calls domestic one-day matches ODIs too. */
+function formatOf(format: string | null | undefined, seriesType: string | null | undefined): string {
+  if (format === 'TEST') return seriesType === 'domestic' ? 'First-class' : 'Test';
+  return format === 'ODI' && seriesType === 'domestic' ? 'One-day' : (format ?? '');
 }
 
 export function readMatches(data: unknown, now = new Date()): RealMatch[] {
@@ -46,7 +46,8 @@ export function readMatches(data: unknown, now = new Date()): RealMatch[] {
     .parse(data)
     .flatMap((match): RealMatch[] => {
       const { league, state, venue } = match;
-      const starts = startOf(match.startDate, match.startTime);
+      // The date always comes with midnight as its time.
+      const starts = new Date(match.startTime ?? match.startDate);
       if (Number.isNaN(starts.getTime())) return [];
       const status = state.description ?? 'Unknown';
       const sideOf = (team: z.infer<typeof side>, which: 'home' | 'away'): RealSide => ({
@@ -54,6 +55,7 @@ export function readMatches(data: unknown, now = new Date()): RealMatch[] {
         short: team.abbreviation || team.name,
         score: state.teams?.[which]?.score || null,
         info: state.teams?.[which]?.info || null,
+        isChasing: /\bT:\d/.test(state.teams?.[which]?.info ?? ''),
       });
       const hasNoNews = WITHOUT_NEWS.has(status);
       return [
@@ -64,9 +66,9 @@ export function readMatches(data: unknown, now = new Date()): RealMatch[] {
           season: league.season,
           isBilateral: league.seriesType === 'bilateral',
           isMultiDay: match.dayType === 'MULTI' || /test/i.test(match.format ?? ''),
-          format: match.format === 'TEST' ? 'Test' : (match.format ?? ''),
+          format: formatOf(match.format, league.seriesType),
           startsAt: starts.toISOString(),
-          venue: [venue?.name, venue?.city].filter(Boolean).join(', ') || null,
+          venue: [venue?.name, venue?.name?.includes(venue.city ?? '') ? null : venue?.city].filter(Boolean).join(', ') || null,
           phase: OVER.has(status) || (hasNoNews && starts <= now) ? 'finished' : WAITING.has(status) || hasNoNews ? 'upcoming' : 'live',
           status,
           report: state.report || null,
@@ -100,7 +102,7 @@ const cardBody = z.object({
           }),
         ),
         inningBowlers: listOf(z.object({ player: person, overs: amount, maidens: amount, concededRuns: amount, wickets: amount, economy: amount })),
-        fallOfWickets: listOf(z.object({ runs: amount, order: amount, overs: amount, dismissalBatsman: person })),
+        fallOfWickets: listOf(z.object({ runs: amount, overs: amount, dismissalBatsman: person })),
       }),
     }),
   ),
@@ -123,6 +125,12 @@ function howOut(status: string | null | undefined, bowler: string | undefined, f
   return status || 'not out';
 }
 
+/** The whole team is listed in batting order, also those who haven't been in. Two are in, besides those who are out. */
+function battedOf({ wickets, inningBatsmen }: { wickets: number; inningBatsmen: { runs: number; balls: number; dismissalStatus?: string | null }[] }): number {
+  const last = inningBatsmen.findLastIndex(({ runs, balls, dismissalStatus }) => runs > 0 || balls > 0 || dismissalStatus);
+  return Math.max(last + 1, wickets + 2);
+}
+
 /** The details of one match arrive as a list with one item. */
 export function readCard(data: unknown, isFinal: boolean): RealCard | null {
   const parsed = cardBody.safeParse(Array.isArray(data) ? data[0] : data);
@@ -134,11 +142,12 @@ export function readCard(data: unknown, isFinal: boolean): RealCard | null {
       .sort((a, b) => a.inningNumber - b.inningNumber)
       .map(({ team }) => ({
         team: team.name,
+        notBatted: team.inningBatsmen.filter((_, i) => i >= battedOf(team)).map(({ player }) => player.name),
         runs: team.runs,
         wickets: team.wickets,
         overs: team.overs,
         extras: team.extras,
-        batting: team.inningBatsmen.map(({ player, dismissalStatus, dismissalBowler, dismissalFielders, runs, balls, fours, sixes }) => ({
+        batting: team.inningBatsmen.slice(0, battedOf(team)).map(({ player, dismissalStatus, dismissalBowler, dismissalFielders, runs, balls, fours, sixes }) => ({
           name: player.name,
           howOut: howOut(dismissalStatus, dismissalBowler?.name, dismissalFielders.map(({ name }) => name)),
           runs,
@@ -147,7 +156,7 @@ export function readCard(data: unknown, isFinal: boolean): RealCard | null {
           sixes,
         })),
         bowling: team.inningBowlers.map(({ player, overs, maidens, concededRuns, wickets, economy }) => ({ name: player.name, overs, maidens, runs: concededRuns, wickets, economy })),
-        fallOfWickets: team.fallOfWickets.map(({ runs, order, overs, dismissalBatsman }) => ({ runs, wicket: order, overs, name: dismissalBatsman.name })),
+        fallOfWickets: team.fallOfWickets.map(({ runs, overs, dismissalBatsman }, i) => ({ runs, wicket: i + 1, overs, name: dismissalBatsman.name })),
       })),
     batters: (inplayData?.batsmen ?? []).map(({ player: { name, statistics } }) => ({ name, runs: statistics.runs, balls: statistics.balls })),
     bowlers: (inplayData?.bowlers ?? []).map(({ player: { name, statistics } }) => ({ name, overs: statistics.overs, runs: statistics.runsConceded, wickets: statistics.wickets })),

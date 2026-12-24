@@ -70,7 +70,7 @@ function Scorecard({ card: { innings, batters, bowlers, isFinal }, cardAt }: { c
       <p className="px-1 text-sm text-muted md:px-0">Scorecard from {momentOf(cardAt)}</p>
       <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-2">
         {innings.map((inn, i) => (
-          <Innings key={i} inn={inn} turn={innings.slice(0, i).filter(({ team }) => team === inn.team).length} />
+          <Innings key={i} inn={inn} isOver={isFinal || i < innings.length - 1} turn={innings.slice(0, i).filter(({ team }) => team === inn.team).length} />
         ))}
       </div>
     </>
@@ -84,7 +84,7 @@ const Figure = ({ name, value }: { name: string; value: string }) => (
   </li>
 );
 
-function Innings({ inn, turn }: { inn: RealInnings; turn: number }) {
+function Innings({ inn, turn, isOver }: { inn: RealInnings; turn: number; isOver: boolean }) {
   const title = turn ? `${inn.team}, 2nd innings` : inn.team;
   return (
     <section aria-label={`${title}, scorecard`} className="card pb-4">
@@ -101,6 +101,7 @@ function Innings({ inn, turn }: { inn: RealInnings; turn: number }) {
       </ScoreTable>
       <div className="space-y-1 px-4 pt-2 text-sm text-muted">
         <p>Extras {inn.extras}</p>
+        {inn.notBatted.length > 0 && <p>{isOver ? 'Did not bat' : 'Yet to bat'}: {inn.notBatted.join(', ')}</p>}
         {inn.fallOfWickets.length > 0 && <p>Wickets fell at: {inn.fallOfWickets.map(({ runs, wicket, name, overs }) => `${runs}/${wicket} (${name}, ${overs})`).join(', ')}</p>}
       </div>
       {inn.bowling.length > 0 && (

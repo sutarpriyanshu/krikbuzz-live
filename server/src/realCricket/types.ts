@@ -23,6 +23,8 @@ export interface RealMatch {
 export interface RealSide {
   name: string;
   short: string;
+  /** Batting second, with a total to reach. */
+  isChasing: boolean;
   /** Such as "137/8", or "261 & 8/1" in a Test. Null before they bat. */
   score: string | null;
   /** Such as "17.2/20 ov, T:138". */
@@ -46,6 +48,8 @@ export interface RealInnings {
   extras: number;
   batting: { name: string; howOut: string; runs: number; balls: number; fours: number; sixes: number }[];
   bowling: { name: string; overs: number; maidens: number; runs: number; wickets: number; economy: number }[];
+  /** Those who haven't batted, or didn't get to. */
+  notBatted: string[];
   fallOfWickets: { runs: number; wicket: number; overs: number; name: string }[];
 }
 

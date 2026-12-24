@@ -9,8 +9,8 @@ import type { RealMatch } from '../src/realCricket/types.js';
 /** In the shapes that Highlightly's guide shows. */
 const sent = (id: number, description: string, extra: object = {}) => ({
   id,
-  startDate: '2026-12-24T08:15:00.000Z',
-  startTime: '08:15',
+  startDate: '2026-12-24T00:00:00.000Z',
+  startTime: '2026-12-24T08:15:00.000Z',
   format: 'T20',
   dayType: 'SINGLE',
   homeTeam: { id: '1', name: 'Melbourne Renegades', abbreviation: 'MR' },
@@ -71,8 +71,8 @@ describe('reading the service', () => {
         phase: 'live',
         isMultiDay: false,
         teams: [
-          { name: 'Melbourne Renegades', short: 'MR', score: '137/8', info: null },
-          { name: 'Hobart Hurricanes', short: 'HH', score: '120/4', info: '17.2/20 ov, T:138' },
+          { name: 'Melbourne Renegades', short: 'MR', score: '137/8', info: null, isChasing: false },
+          { name: 'Hobart Hurricanes', short: 'HH', score: '120/4', info: '17.2/20 ov, T:138', isChasing: true },
         ],
       }),
     ]);
@@ -92,13 +92,23 @@ describe('reading the service', () => {
     expect(readMatches([sent(1, status)], at(time))[0]!.phase).toBe(phase);
   });
 
-  it('reads a start that comes as a date and a time', () => {
-    expect(readMatches([sent(1, 'Scheduled', { startDate: '2026-12-24' })])[0]!.startsAt).toBe('2026-12-24T08:15:00.000Z');
+  it('names formats and venues as fans know them', () => {
+    const [oneDay] = readMatches([sent(1, 'In play', { format: 'ODI', venue: { name: 'Junction Oval, Melbourne', city: 'Melbourne' } })]);
+    expect([oneDay!.format, oneDay!.venue]).toEqual(['One-day', 'Junction Oval, Melbourne']);
+  });
+
+  it('tells those at the crease from those who have not been in', () => {
+    // The service lists all eleven, and those without a dismissal have the same figures.
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ player: person(`P${i + 1}`), runs: 0, balls: 0, fours: 0, sixes: 0, dismissalStatus: i ? null : 'bowled', dismissalBowler: null, dismissalFielders: [] }));
+    const [innings] = readCard([{ statistics: [{ inningNumber: 1, team: { name: 'A', runs: 0, wickets: 1, overs: 0.2, inningBatsmen: eleven } }] }], false)!.innings;
+    expect(innings!.batting.map(({ name }) => name)).toEqual(['P1', 'P2', 'P3']);
+    expect(innings!.notBatted).toHaveLength(8);
   });
 
   it('reads a scorecard and a table', () => {
     const card = readCard([details], false)!;
     expect(card.innings[0]!.batting.map(({ name, howOut }) => [name, howOut])).toEqual([['A One', 'c C Three b B Two'], ['D Four', 'not out']]);
+    expect(card.innings[0]!.fallOfWickets).toEqual([{ runs: 5, wicket: 1, overs: 1.2, name: 'A One' }]);
     expect(card.innings[0]!.bowling[0]).toEqual({ name: 'B Two', overs: 4, maidens: 0, runs: 22, wickets: 2, economy: 5.5 });
     expect(card.batters).toEqual([{ name: 'E Five', runs: 17, balls: 8 }]);
     expect(card.bowlers).toEqual([{ name: 'F Six', overs: 2.1, runs: 21, wickets: 0 }]);
