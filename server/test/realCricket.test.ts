@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connect, runMigrations } from '../src/db/client.js';
 import { realMatches, realTables, realUsage } from '../src/db/schema.js';
 import { PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from '../src/realCricket/plan.js';
-import { readCard, readMatches, readTable } from '../src/realCricket/read.js';
+import { isComplete, readCard, readMatches, readTable, withScoreOf } from '../src/realCricket/read.js';
 import { RealCricket } from '../src/realCricket/service.js';
 import type { RealMatch } from '../src/realCricket/types.js';
 
@@ -102,6 +102,26 @@ describe('reading the service', () => {
     expect([oneDay!.format, oneDay!.venue]).toEqual(['One-day', 'Junction Oval, Melbourne']);
   });
 
+  it('takes the score from the scorecard, which can be a few balls ahead', () => {
+    // As it came on 24 December 2026.
+    const teams = { home: { score: '85/3', info: '7.4/16 ov, T:131' }, away: { score: '153/8', info: null } };
+    const [match] = readMatches([sent(1, 'In play', { state: { description: 'In play', report: 'Renegades need 46 runs in 50 balls.', teams } })]);
+    const innings = (name: string, runs: number, wickets: number, overs: number) => ({ team: { name, runs, wickets, overs } });
+    const read = (...items: object[]) => readCard([{ statistics: items.map((item, i) => ({ inningNumber: i + 1, ...item })) }], false)!;
+    const first = innings('Hobart Hurricanes', 153, 8, 20);
+    const card = read(first, innings('Melbourne Renegades', 87, 3, 8));
+    const synced = withScoreOf(match!, card);
+    expect(synced.teams[0]).toMatchObject({ score: '87/3', info: '8/16 ov, T:131' });
+    expect(synced.teams[1]!.score).toBe('153/8');
+    expect(synced.report).toBe('Renegades need 44 runs in 48 balls.');
+    expect([isComplete(match!, card), isComplete(synced, card)]).toEqual([false, true]);
+
+    // In a Test, only the innings that goes on changes.
+    const test = { ...match!, report: null, teams: [{ ...match!.teams[0], score: '261 & 8/1', info: null }, { ...match!.teams[1], score: '206' }] as RealMatch['teams'] };
+    const long = read(innings('Melbourne Renegades', 261, 10, 80), innings('Hobart Hurricanes', 206, 10, 70), innings('Melbourne Renegades', 12, 1, 5));
+    expect(withScoreOf(test, long).teams.map(({ score }) => score)).toEqual(['261 & 12/1', '206']);
+  });
+
   it('tells those at the crease from those who have not been in', () => {
     // The service lists all eleven, and those without a dismissal have the same figures.
     const eleven = Array.from({ length: 11 }, (_, i) => ({ player: person(`P${i + 1}`), runs: 0, balls: 0, fours: 0, sixes: 0, dismissalStatus: i ? null : 'bowled', dismissalBowler: null, dismissalFielders: [] }));
@@ -184,11 +204,16 @@ describe('the store', () => {
   let paths: string[] = [];
   let answer: () => Response | undefined = () => undefined;
   let games = () => [sent(1, status)];
+  /** The first innings follows the score of the home side. */
+  const detailsOf = (game: ReturnType<typeof sent>) => {
+    const [runs, wickets] = (game.state.teams.home.score ?? '0/0').split('/').map(Number);
+    return { ...details, ...game, statistics: details.statistics.map((item) => ({ ...item, team: { ...item.team, name: game.homeTeam.name, runs, wickets } })) };
+  };
   const fetcher = (async (url: string, init: RequestInit) => {
     expect((init.headers as Record<string, string>)['x-rapidapi-key']).toBe('key');
     const { pathname, searchParams } = new URL(url);
     paths.push(`${pathname}${searchParams.get('date') ?? ''}`);
-    const body = pathname === '/matches' ? { data: games(), pagination: { totalCount: 1 } } : pathname === '/standings' ? standings : [{ ...details, ...games().find(({ id }) => pathname.endsWith(`/${id}`)) }];
+    const body = pathname === '/matches' ? { data: games(), pagination: { totalCount: 1 } } : pathname === '/standings' ? standings : [detailsOf(games().find(({ id }) => pathname.endsWith(`/${id}`))!)];
     return answer() ?? Response.json(body);
   }) as typeof fetch;
   const server = () => new RealCricket(own.db, 'key', { fetcher, now: () => now });
@@ -283,6 +308,18 @@ describe('the store', () => {
     const last = await server().detail('1');
     expect(last.card).not.toBeNull();
     expect(last.cardAt).toBe(last.updatedAt);
+  });
+
+  it('waits for a final scorecard that has every ball', async () => {
+    status = 'Finished';
+    const complete = detailsOf(games()[0]!);
+    const [first] = complete.statistics;
+    answer = () => (paths.at(-1) === '/matches/1' && now < at('09:30:00') ? Response.json([{ ...complete, statistics: [{ ...first, team: { ...first!.team, runs: 131 } }] }]) : undefined);
+    await server().tick();
+    expect((await server().detail('1')).card).toBeNull();
+    now = at('09:31:00');
+    await server().tick();
+    expect((await server().detail('1')).card).toMatchObject({ isFinal: true, innings: [{ runs: 137 }] });
   });
 
   it('uses no request for a scorecard while the score stands still', async () => {

@@ -18,6 +18,8 @@ const QUIET_GAP = 3 * HOUR;
 /** A smaller match is followed too if scores still come this often. */
 const GOOD_GAP = 15 * MINUTE;
 const MAX_FOLLOWED = 3;
+/** A final scorecard that wasn't complete is asked for again after this long. */
+const INCOMPLETE_GAP = 20 * MINUTE;
 /** A match without any scorecard is tried again after this long. */
 const RETRY_GAP = 2 * HOUR;
 /** Tables follow a match by up to an hour. */
@@ -130,7 +132,7 @@ export function nextFinal<T extends CardState>(usage: Usage, states: T[], now: D
   const waited = ({ askedAt }: CardState) => now.getTime() - (askedAt?.getTime() ?? 0);
   return (
     states
-      .filter((state) => state.match.phase === 'finished' && hasScore(state.match) && !state.isFinal && waited(state) >= (state.hasCard ? SHORTEST_GAP : RETRY_GAP))
+      .filter((state) => state.match.phase === 'finished' && hasScore(state.match) && !state.isFinal && waited(state) >= (state.hasCard ? INCOMPLETE_GAP : RETRY_GAP))
       .sort((a, b) => interestOf(b.match) - interestOf(a.match) || waited(b) - waited(a))[0] ?? null
   );
 }

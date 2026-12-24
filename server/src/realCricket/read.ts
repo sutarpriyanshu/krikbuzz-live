@@ -165,6 +165,46 @@ export function readCard(data: unknown, isFinal: boolean): RealCard | null {
   };
 }
 
+/** Such as "261" and "8/1" from "261 & 8/1". */
+const partsOf = (side: RealSide) => side.score?.split(' & ') ?? [];
+
+/** Where the scorecard's innings stands in the score of its team. Undefined if one of the two lacks it. */
+function placeOf(match: RealMatch, { innings }: RealCard, index: number) {
+  const { team } = innings[index]!;
+  const at = innings.slice(0, index).filter((inn) => inn.team === team).length;
+  const side = match.teams.find(({ name }) => name === team);
+  return side && partsOf(side)[at] !== undefined ? { side, at } : undefined;
+}
+
+/** False while the service's scorecard still lacks the last balls of the score. */
+export function isComplete(match: RealMatch, card: RealCard): boolean {
+  return card.innings.every(({ runs }, i) => {
+    const place = placeOf(match, card, i);
+    return !place || Number.parseInt(partsOf(place.side)[place.at]!) === runs;
+  });
+}
+
+/** In one answer, the service's score can be a few balls behind its scorecard. Here the score follows the scorecard. */
+export function withScoreOf(match: RealMatch, card: RealCard): RealMatch {
+  const last = card.innings.length - 1;
+  const place = last < 0 ? undefined : placeOf(match, card, last);
+  if (!place) return match;
+  const { runs, wickets, overs } = card.innings[last]!;
+  const { side, at } = place;
+  const parts = partsOf(side);
+  const isSame = parts[at] === String(runs) || parts[at]!.startsWith(`${runs}/${wickets}`);
+  if (!isSame) parts[at] = wickets === 10 ? String(runs) : `${runs}/${wickets}`;
+  const info = side.info?.replace(/^[\d.]+(?=\/)/, String(overs)) ?? null;
+  const [, limit, target] = info?.match(/\/(\d+) ov, T:(\d+)/)?.map(Number) ?? [];
+  let { report } = match;
+  if (limit && target && target > runs) {
+    const balls = Math.max(0, limit * 6 - Math.floor(overs) * 6 - Math.round((overs % 1) * 10));
+    report = report?.replace(/need \d+ runs? (?:in|from) [\d.]+ (?:balls?|overs?)/, `need ${target - runs} run${target - runs === 1 ? '' : 's'} in ${balls} ball${balls === 1 ? '' : 's'}`) ?? null;
+  }
+  const changed = { ...side, score: parts.join(' & '), info };
+  return { ...match, report, teams: match.teams.map((item) => (item === side ? changed : item)) as [RealSide, RealSide] };
+}
+
 const tableBody = z.object({
   groups: listOf(
     z.object({

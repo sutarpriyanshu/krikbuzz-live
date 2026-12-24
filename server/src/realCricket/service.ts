@@ -3,7 +3,7 @@ import type { Db } from '../db/client.js';
 import { realMatches, realTables, realUsage } from '../db/schema.js';
 import { matchNotFound } from '../match/service.js';
 import { dayOf, followed, interestOf, nextFinal, nextTable, PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from './plan.js';
-import { readCard, readMatches, readTable } from './read.js';
+import { isComplete, readCard, readMatches, readTable, withScoreOf } from './read.js';
 import type { RealCard, RealDetail, RealMatch, RealOverview } from './types.js';
 
 const API = 'https://cricket.highlightly.net';
@@ -175,12 +175,17 @@ export class RealCricket {
   }
 
   /** The answer has the score as well, so the two always belong together. */
-  private async askForCard(match: RealMatch): Promise<{ match: RealMatch; card: RealCard; cardAt: Date } | null> {
+  private async askForCard(match: RealMatch): Promise<{ match: RealMatch; card: RealCard; cardAt?: Date } | null> {
     const now = this.now();
     const body = await this.ask(`/matches/${encodeURIComponent(match.id)}`);
     const current = readMatches(Array.isArray(body) ? body : [body], now).find(({ id }) => id === match.id) ?? match;
-    const card = readCard(body, current.phase === 'finished');
-    return card?.innings.length ? { match: current, card, cardAt: now } : null;
+    const isOver = current.phase === 'finished';
+    const card = readCard(body, isOver);
+    if (!card?.innings.length) return null;
+    if (!isOver) return { match: withScoreOf(current, card), card, cardAt: now };
+    // The last balls can still be missing. It is then asked for again, but not for ever.
+    const isLate = now.getTime() - Date.parse(current.startsAt) > GONE_MS;
+    return isComplete(current, card) || isLate ? { match: current, card, cardAt: now } : { match: current, card: { ...card, isFinal: false } };
   }
 
   private async updateTable() {
