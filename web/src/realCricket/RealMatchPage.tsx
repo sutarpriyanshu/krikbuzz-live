@@ -7,12 +7,12 @@ import { useLoad } from '../leagues/useLoad';
 import { inBattingOrder, momentOf, REFRESH_MS } from './scores';
 
 const NOTE =
-  'Scores come from Highlightly. Our server fetches them on its own timer, 100 times a day at most, so they can be 5 to 30 minutes behind play. Scorecards and points tables are fetched less often, for the biggest matches first.';
+  'Scores come from Highlightly. Our server fetches them on its own timer, 100 times a day at most, so they can be 5 to 45 minutes behind play. A scorecard is always from the same moment as the score.';
 
 export function RealMatchPage({ id }: { id: string }) {
   const loaded = useLoad<RealDetail>(`/api/real-matches/${encodeURIComponent(id)}`, REFRESH_MS);
   if (!loaded.data) return <Waiting of="The match" loaded={loaded} />;
-  const { match, updatedAt, card, cardAt, table } = loaded.data;
+  const { match, updatedAt, card, table } = loaded.data;
   const { teams, contest, phase, status, report, startsAt, format, venue } = match;
   return (
     <>
@@ -36,13 +36,13 @@ export function RealMatchPage({ id }: { id: string }) {
           {phase === 'upcoming' ? `Starts ${dayOf(startsAt)}, ${timeOf(startsAt)}` : (report ?? (phase === 'finished' ? status : null))}
         </p>
         <p className="mt-1">{[contest, format, venue].filter(Boolean).join(', ')}</p>
-        <p className="mt-1 text-sm">Score updated {momentOf(updatedAt)}</p>
+        <p className="mt-1 text-sm">{card ? 'Score and scorecard' : 'Score'} updated {momentOf(updatedAt)}</p>
       </PageHead>
       <PageBody note={NOTE}>
-        {card && cardAt ? (
-          <Scorecard card={card} cardAt={cardAt} />
+        {card ? (
+          <Scorecard card={card} />
         ) : (
-          <p className="card px-4 py-8 text-center text-muted">{phase === 'upcoming' ? 'The scorecard appears once play has started.' : "There is no scorecard for this match yet. They come one at a time, for the biggest matches first."}</p>
+          <p className="card px-4 py-8 text-center text-muted">{phase === 'upcoming' ? 'The scorecard appears once play has started.' : phase === 'live' ? 'The full scorecard of this match comes after it ends. During play, scorecards are for the biggest matches.' : 'The final scorecard is on its way.'}</p>
         )}
         {table?.map((group, i) => (
           <Table key={group.name ?? i} group={group} playing={teams.map(({ name }) => name)} />
@@ -52,7 +52,7 @@ export function RealMatchPage({ id }: { id: string }) {
   );
 }
 
-function Scorecard({ card: { innings, batters, bowlers, isFinal }, cardAt }: { card: RealCard; cardAt: string }) {
+function Scorecard({ card: { innings, batters, bowlers, isFinal } }: { card: RealCard }) {
   return (
     <>
       {!isFinal && batters.length + bowlers.length > 0 && (
@@ -67,7 +67,6 @@ function Scorecard({ card: { innings, batters, bowlers, isFinal }, cardAt }: { c
           </ul>
         </Panel>
       )}
-      <p className="px-1 text-sm text-muted md:px-0">Scorecard from {momentOf(cardAt)}</p>
       <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-2">
         {innings.map((inn, i) => (
           <Innings key={i} inn={inn} isOver={isFinal || i < innings.length - 1} turn={innings.slice(0, i).filter(({ team }) => team === inn.team).length} />

@@ -114,9 +114,9 @@ Teams and players are invented.
 With `HIGHLIGHTLY_API_KEY` set, the server gets scores of matches around the world from [Highlightly](https://highlightly.net). Its free plan allows 100 requests a day, so `server/src/realCricket/plan.ts` plans them:
 
 - A timer on the server makes every request. Fans only read the stored copy, so opening a page never uses one, and two servers share one count in Postgres.
-- About 60 are for scores. One request reads up to 100 matches of a day. During play it is repeated every 5 to 30 minutes, so that the requests last until the final match ends, and about every 3 hours when nothing is on.
-- 30 are for scorecards, one match at a time: India and the big leagues first, then matches that just ended, then the rest in turn.
-- 5 are for points tables, and 5 are spare.
+- One request reads the scores of up to 100 matches of a day. During play it is repeated every 5 to 45 minutes, so that the requests last until the final match ends, and about every 3 hours when nothing is on.
+- With each update, the scorecards of the big matches (India and the big leagues) are fetched too, and saved together with the scores. If no big match is on, one smaller match is followed when there are enough requests. A scorecard that is older than its score is never shown.
+- Every other match gets its scorecard once, after it ends. Up to 25 requests are held back for these, 5 are for points tables, and 5 are spare.
 - If the service fails or the limit is reached, fans keep the last scores, with their time.
 
 There is no ball by ball for these matches, because the source has none. Without the key, the pages show only the schedule. `/api/status` shows the day's count and the last error.

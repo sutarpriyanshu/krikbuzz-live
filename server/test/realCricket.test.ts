@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connect, runMigrations } from '../src/db/client.js';
 import { realMatches, realTables, realUsage } from '../src/db/schema.js';
-import { PER_DAY, scoresDueAt, usageToday, type Usage } from '../src/realCricket/plan.js';
+import { PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from '../src/realCricket/plan.js';
 import { readCard, readMatches, readTable } from '../src/realCricket/read.js';
 import { RealCricket } from '../src/realCricket/service.js';
 import type { RealMatch } from '../src/realCricket/types.js';
@@ -121,16 +121,20 @@ describe('reading the service', () => {
   });
 });
 
+const stateOf = (item: RealMatch): CardState => ({ match: item, askedAt: null, hasCard: false, isFinal: false });
+
 /** Plays a day through, with a fan always looking, and gives the times of the requests. */
-function dayOfRequests(matches: (now: Date) => RealMatch[], spend = { cards: 30, tables: 5 }) {
+function dayOfRequests(matches: (now: Date) => RealMatch[], spend = { cards: 0, tables: 5 }) {
   let usage: Usage = usageToday(undefined, at('00:00:00'));
   usage = { ...usage, asked: spend.cards + spend.tables, askedFor: { scores: 0, ...spend } };
   const asked: Date[] = [];
   for (let now = at('00:00:00'); now < new Date('2026-12-25T00:00:00Z'); now = new Date(now.getTime() + 60_000)) {
     // Only what the last answer said is known.
-    if (now < scoresDueAt(usage, matches(asked.at(-1) ?? now), now)) continue;
+    if (now < scoresDueAt(usage, matches(asked.at(-1) ?? now).map(stateOf), now)) continue;
     asked.push(now);
-    usage = { ...usage, asked: usage.asked + 1, scoresAskedAt: now };
+    // A followed match takes one more.
+    const live = matches(now).filter(({ phase, status }) => phase === 'live' && status !== 'Stumps').length;
+    usage = { ...usage, asked: usage.asked + 1 + live, scoresAskedAt: now };
   }
   return { asked, usage };
 }
@@ -147,13 +151,13 @@ describe('the plan for a day', () => {
     const { asked, usage } = dayOfRequests((now) => games.map((game) => game(now)));
     expect(usage.asked).toBeLessThanOrEqual(PER_DAY);
     const gaps = asked.slice(1).map((time, i) => (time.getTime() - asked[i]!.getTime()) / 60_000);
-    // Each result arrives soon after the end, and scores are never more than half an hour apart until then.
+    // Each result arrives soon after the end, and scores are never more than 45 minutes apart until then.
     for (const end of ['08:00:00', '12:00:00', '17:00:00', '23:00:00']) {
       const late = asked.find((time) => time >= at(end))!.getTime() - at(end).getTime();
-      expect(late).toBeLessThanOrEqual(30 * 60_000);
+      expect(late).toBeLessThanOrEqual(45 * 60_000);
     }
     // The two hours without a match are at 12 and 17.
-    const longAfter = asked.filter((_, i) => (gaps[i] ?? 0) > 30 && asked[i]! < at('23:00:00')).map((time) => time.getUTCHours());
+    const longAfter = asked.filter((_, i) => (gaps[i] ?? 0) > 45 && asked[i]! < at('23:00:00')).map((time) => time.getUTCHours());
     expect([12, 17]).toEqual(expect.arrayContaining(longAfter));
   });
 
@@ -161,7 +165,7 @@ describe('the plan for a day', () => {
     const game = playedFrom('08:15:00', 3.5);
     const { asked } = dayOfRequests((now) => [game(now)]);
     const during = asked.filter((time) => time >= at('08:15:00') && time < at('11:45:00'));
-    expect(during.length).toBeGreaterThanOrEqual(38);
+    expect(during.length).toBeGreaterThanOrEqual(30);
     expect(asked.length - during.length).toBeLessThan(10);
   });
 
@@ -179,11 +183,12 @@ describe('the store', () => {
   let status = 'In play';
   let paths: string[] = [];
   let answer: () => Response | undefined = () => undefined;
+  let games = () => [sent(1, status)];
   const fetcher = (async (url: string, init: RequestInit) => {
     expect((init.headers as Record<string, string>)['x-rapidapi-key']).toBe('key');
     const { pathname, searchParams } = new URL(url);
     paths.push(`${pathname}${searchParams.get('date') ?? ''}`);
-    const body = pathname === '/matches' ? { data: [sent(1, status)], pagination: { totalCount: 1 } } : pathname === '/standings' ? standings : [details];
+    const body = pathname === '/matches' ? { data: games(), pagination: { totalCount: 1 } } : pathname === '/standings' ? standings : [{ ...details, ...games().find(({ id }) => pathname.endsWith(`/${id}`)) }];
     return answer() ?? Response.json(body);
   }) as typeof fetch;
   const server = () => new RealCricket(own.db, 'key', { fetcher, now: () => now });
@@ -195,6 +200,7 @@ describe('the store', () => {
     status = 'In play';
     paths = [];
     answer = () => undefined;
+    games = () => [sent(1, status)];
   });
   afterAll(() => own.pool.end());
 
@@ -235,15 +241,14 @@ describe('the store', () => {
     const game = (id: number, start: string, hours: number, extra: object) => {
       const starts = at(start).getTime();
       const passed = (now.getTime() - starts) / 3_600_000;
-      const state = { report: null, teams: { home: { score: passed < 0 ? null : '10/1', info: null }, away: { score: null, info: null } } };
+      const state = { report: null, teams: { home: { score: passed < 0 ? null : `${Math.floor(Math.min(passed, hours) * 60)}/1`, info: null }, away: { score: null, info: null } } };
       return sent(id, '', { startTime: at(start).toISOString(), ...extra, state: { ...state, description: passed < 0 ? 'Scheduled' : passed < hours ? 'In play' : 'Finished' } });
     };
-    const day = () => [
+    games = () => [
       ...Array.from({ length: 18 }, (_, i) => game(100 + i, '03:30:00', 7, { format: 'ODI', league: { id: '5', season: 2026, name: 'Vijay Hazare Trophy', seriesType: 'domestic' } })),
       game(1, '08:15:00', 3.5, {}),
       game(2, '13:30:00', 3.5, { homeTeam: { id: '7', name: 'India' }, league: { id: '6', season: 2026, name: 'Sri Lanka in India', seriesType: 'bilateral' } }),
     ];
-    answer = () => (paths.at(-1)!.startsWith('/matches2026') ? Response.json({ data: day() }) : undefined);
     const one = server();
     for (now = at('00:00:00'); now <= at('23:58:00'); now = new Date(now.getTime() + 120_000)) await one.tick();
     now = at('23:59:00');
@@ -257,6 +262,36 @@ describe('the store', () => {
     expect(final).toEqual(expect.arrayContaining(['1', '2']));
     expect(final.filter(Boolean).length).toBeGreaterThanOrEqual(18);
     for (const id of [1, 2]) expect(paths.filter((path) => path === `/matches/${id}`).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('shows a scorecard only with the score of the same moment', async () => {
+    await server().tick();
+    const first = await server().detail('1');
+    expect(first.cardAt).toBe(first.updatedAt);
+
+    // The score moves on, but its scorecard doesn't come.
+    const later = { home: { score: '137/8', info: null }, away: { score: '131/5', info: '18.4/20 ov, T:138' } };
+    games = () => [sent(1, status, { state: { description: 'In play', report: null, teams: later } })];
+    answer = () => (paths.at(-1) === '/matches/1' ? new Response('no', { status: 500 }) : undefined);
+    now = at('09:45:00');
+    await server().tick();
+    expect(await server().detail('1')).toMatchObject({ match: { teams: [{}, { score: '131/5' }] }, card: null, cardAt: null });
+
+    answer = () => undefined;
+    now = at('10:30:00');
+    await server().tick();
+    const last = await server().detail('1');
+    expect(last.card).not.toBeNull();
+    expect(last.cardAt).toBe(last.updatedAt);
+  });
+
+  it('uses no request for a scorecard while the score stands still', async () => {
+    await server().tick();
+    now = at('09:45:00');
+    await server().tick();
+    expect(paths.filter((path) => path === '/matches/1')).toHaveLength(1);
+    const detail = await server().detail('1');
+    expect([detail.cardAt, detail.updatedAt]).toEqual([now.toISOString(), now.toISOString()]);
   });
 
   it('keeps the old scores when the service fails, and stops for the day when the limit is reached', async () => {

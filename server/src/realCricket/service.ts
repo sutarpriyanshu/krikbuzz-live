@@ -2,9 +2,9 @@ import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { realMatches, realTables, realUsage } from '../db/schema.js';
 import { matchNotFound } from '../match/service.js';
-import { dayOf, interestOf, nextCard, nextTable, PER_DAY, scoresDueAt, usageToday, type Usage } from './plan.js';
+import { dayOf, followed, interestOf, nextFinal, nextTable, PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from './plan.js';
 import { readCard, readMatches, readTable } from './read.js';
-import type { RealDetail, RealMatch, RealOverview } from './types.js';
+import type { RealCard, RealDetail, RealMatch, RealOverview } from './types.js';
 
 const API = 'https://cricket.highlightly.net';
 const TIMEOUT_MS = 8000;
@@ -51,10 +51,10 @@ export class RealCricket {
     return { close: () => clearInterval(timer) };
   }
 
-  /** Makes the requests that are due: at most one each for scores, a scorecard and a table. */
+  /** Makes the requests that are due: scores with the scorecards that belong to them, a final scorecard and a table. */
   async tick() {
     await this.updateScores();
-    await this.updateCard();
+    await this.updateFinal();
     await this.updateTable();
   }
 
@@ -82,9 +82,11 @@ export class RealCricket {
   async detail(id: string): Promise<RealDetail> {
     const [row] = await this.db.select().from(realMatches).where(eq(realMatches.id, id));
     if (!row) throw matchNotFound();
-    const { match, seenAt, card, cardAt } = row;
+    const { match, seenAt, cardAt } = row;
+    // An older scorecard would contradict the score above it.
+    const card = isInStep(row) ? row.card : null;
     const [table] = await this.db.select().from(realTables).where(tableOf(match));
-    return { match, updatedAt: seenAt.toISOString(), card, cardAt: cardAt?.toISOString() ?? null, table: table?.groups.length ? table.groups : null };
+    return { match, updatedAt: seenAt.toISOString(), card, cardAt: (card && cardAt?.toISOString()) ?? null, table: table?.groups.length ? table.groups : null };
   }
 
   private now() {
@@ -104,7 +106,7 @@ export class RealCricket {
   private async updateScores() {
     const now = this.now();
     const [stored, rows] = await Promise.all([this.usage(), this.current(now)]);
-    const due = scoresDueAt(usageToday(stored, now), rows.map(({ match }) => match), now);
+    const due = scoresDueAt(usageToday(stored, now), rows.map(stateOf), now);
     if (now < due || !(await this.tryClaim('scores', stored))) return;
 
     // A match that began on an earlier date may be listed only there, so those dates take turns with today.
@@ -119,22 +121,48 @@ export class RealCricket {
     const { data, pagination } = body as { data?: unknown; pagination?: { totalCount?: number } };
     this.total = pagination?.totalCount ?? null;
     const found = readMatches(data, now);
-    if (found.length > 0) {
+    const known = new Map(rows.map((row) => [row.id, row]));
+    const states = found.map((match) => {
+      const row = known.get(match.id);
+      return row ? { ...stateOf(row), match } : { match, askedAt: null, hasCard: false, isFinal: false };
+    });
+    const withCard = followed(usageToday(await this.usage(), now), states, now);
+    const values = await Promise.all(
+      found.map(async (match): Promise<typeof realMatches.$inferInsert> => {
+        const row = known.get(match.id);
+        const plain = { id: match.id, day, match, seenAt: now };
+        // With the same score as before, the scorecard is still right.
+        if (row && isInStep(row) && isSameScore(row.match, match)) return { ...plain, cardAt: now };
+        if (!withCard.has(match.id) || !(await this.claim('cards'))) return plain;
+        return { ...plain, cardAskedAt: now, ...(await this.askForCard(match)) };
+      }),
+    );
+    if (values.length > 0) {
+      // All at once, so that no page shows a new score with an old scorecard.
       await this.db
         .insert(realMatches)
-        .values(found.map((match) => ({ id: match.id, day, match, seenAt: now })))
-        .onConflictDoUpdate({ target: realMatches.id, set: { day: sql`excluded.day`, match: sql`excluded.match`, seenAt: now } });
+        .values(values)
+        .onConflictDoUpdate({
+          target: realMatches.id,
+          set: {
+            day: sql`excluded.day`,
+            match: sql`excluded.match`,
+            seenAt: now,
+            card: sql`coalesce(excluded.card, ${realMatches.card})`,
+            cardAt: sql`coalesce(excluded.card_at, ${realMatches.cardAt})`,
+            cardAskedAt: sql`coalesce(excluded.card_asked_at, ${realMatches.cardAskedAt})`,
+          },
+        });
     }
     await this.db.update(realUsage).set({ scoresAt: now });
     await this.db.delete(realMatches).where(lt(realMatches.seenAt, sql`${now.toISOString()}::timestamptz - ${KEEP}`));
     this.cached = undefined;
   }
 
-  private async updateCard() {
+  private async updateFinal() {
     const now = this.now();
     const [stored, rows] = await Promise.all([this.usage(), this.current(now)]);
-    const states = rows.map(({ match, card, cardAskedAt }) => ({ match, askedAt: cardAskedAt, hasCard: card !== null, isFinal: card?.isFinal ?? false }));
-    const next = nextCard(usageToday(stored, now), states, now);
+    const next = nextFinal(usageToday(stored, now), rows.map(stateOf), now);
     if (!next) return;
     const { match, askedAt } = next;
     // Of two servers that pick the same match, the first one gets through.
@@ -142,8 +170,17 @@ export class RealCricket {
     const isThis = eq(realMatches.id, match.id);
     const first = await this.db.update(realMatches).set({ cardAskedAt: now }).where(and(isThis, isUnchanged)).returning({ id: realMatches.id });
     if (first.length === 0 || !(await this.claim('cards'))) return;
-    const card = readCard(await this.ask(`/matches/${encodeURIComponent(match.id)}`), match.phase === 'finished');
-    if (card?.innings.length) await this.db.update(realMatches).set({ card, cardAt: now }).where(isThis);
+    const fresh = await this.askForCard(match);
+    if (fresh) await this.db.update(realMatches).set({ ...fresh, seenAt: now }).where(isThis);
+  }
+
+  /** The answer has the score as well, so the two always belong together. */
+  private async askForCard(match: RealMatch): Promise<{ match: RealMatch; card: RealCard; cardAt: Date } | null> {
+    const now = this.now();
+    const body = await this.ask(`/matches/${encodeURIComponent(match.id)}`);
+    const current = readMatches(Array.isArray(body) ? body : [body], now).find(({ id }) => id === match.id) ?? match;
+    const card = readCard(body, current.phase === 'finished');
+    return card?.innings.length ? { match: current, card, cardAt: now } : null;
   }
 
   private async updateTable() {
@@ -202,6 +239,14 @@ export class RealCricket {
     }
   }
 }
+
+const stateOf = ({ match, card, cardAskedAt }: Row): CardState => ({ match, askedAt: cardAskedAt, hasCard: card !== null, isFinal: card?.isFinal ?? false });
+
+/** Whether the stored scorecard shows the same moment as the stored score. */
+const isInStep = ({ card, cardAt, seenAt }: Row) => card !== null && (card.isFinal || (cardAt !== null && cardAt >= seenAt));
+
+const isSameScore = (a: RealMatch, b: RealMatch) =>
+  a.phase === b.phase && a.teams.every(({ score, info }, i) => score === b.teams[i]!.score && info === b.teams[i]!.info);
 
 const tableOf = ({ leagueId, season }: RealMatch) => and(eq(realTables.leagueId, leagueId), eq(realTables.season, season));
 
