@@ -12,6 +12,7 @@ import { AskPanel, useAsk } from './AskPanel';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
+import { RealCricket, RealMatchBar } from '../leagues/RealMatches';
 import { OnNow } from './OnNow';
 import { PredictionCard } from './PredictionCard';
 import { Scoreboard } from './Scoreboard';
@@ -47,7 +48,9 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
   return (
     <>
       <OnNow current={matchId} />
+      <RealMatchBar />
       <Live matchId={matchId} account={account} feed={feed} data={data} />
+      <RealCricket />
     </>
   );
 }
@@ -64,7 +67,7 @@ function Live({ matchId, account, feed, data }: { matchId: string; account: Acco
       <ConnectionNote connection={connection} lastBallAt={data.balls.at(-1)?.bowledAt} />
       <Scoreboard data={data} chances={chances} />
       {catchUp && <CatchUpCard catchUp={catchUp} onDismiss={feed.dismissCatchUp} />}
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 pt-4 pb-10 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-start md:gap-6 md:px-8 md:pt-6">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 pt-4 pb-4 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-start md:gap-6 md:px-8 md:pt-6 md:pb-6">
         <div className="contents md:order-2 md:grid md:gap-6">
           <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} isOffline={connection === 'offline'} isOnce={data.isOnce} />
           <WinChance data={data} chances={chances} onWhatIf={showWhatIf} />

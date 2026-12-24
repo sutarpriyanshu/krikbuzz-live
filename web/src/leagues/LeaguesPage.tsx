@@ -1,12 +1,13 @@
-import type { LeagueSummary, SearchResults, Section, SeriesSummary } from '@leagues/types';
+import type { LeagueSummary, SearchResults, Section } from '@leagues/types';
 import { useEffect, useState, type ReactNode } from 'react';
 import { leagueLink, playerLink, seriesLink, teamLink } from '../app/route';
 import { Crest } from '../components/Crest';
 import { plural } from '../feed/describe';
 import { fixtureDay, matchCount, timeOf } from './format';
-import { LiveFixture, MoreLink, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
+import { MoreLink, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
 import { Avatar } from './PlayerPhoto';
 import { NumberOnes } from './RankingsPage';
+import { RealMatches, useOverview } from './RealMatches';
 import { MainTeams } from './TeamsPage';
 import { useLoad } from './useLoad';
 
@@ -49,8 +50,6 @@ export function LeaguesPage() {
   );
 }
 
-type Overview = { leagues: LeagueSummary[]; series: SeriesSummary[] };
-
 const SECTIONS: { id: Section; title: string; short: string }[] = [
   { id: 'tournaments', title: 'ICC and Asia Cup tournaments', short: 'ICC tournaments' },
   { id: 'formats', title: 'Internationals by format', short: 'By format' },
@@ -59,27 +58,19 @@ const SECTIONS: { id: Section; title: string; short: string }[] = [
 ];
 
 function Dashboard() {
-  const loaded = useLoad<Overview>('/api/leagues');
+  const loaded = useOverview();
   if (!loaded.data) return <Waiting of="The overview" loaded={loaded} />;
   const { leagues, series } = loaded.data;
-  const live = [
-    ...series.flatMap((item) => item.live.map((fixture) => ({ fixture, contest: item.name }))),
-    ...leagues.flatMap((item) => item.live.map((fixture) => ({ fixture, contest: item.name }))),
-  ];
   return (
     <>
       <nav aria-label="On this page" className="flex gap-2 overflow-x-auto py-1">
-        {[{ id: 'teams', short: 'Teams' }, { id: 'rankings', short: 'ICC rankings' }, { id: 'series', short: 'Series' }, ...SECTIONS].map(({ id, short }) => (
+        {[{ id: 'series', short: 'Series' }, { id: 'teams', short: 'Teams' }, { id: 'rankings', short: 'ICC rankings' }, ...SECTIONS].map(({ id, short }) => (
           <button key={id} onClick={() => goTo(id)} className="button-quiet shrink-0">
             {short}
           </button>
         ))}
       </nav>
-      {live.map(({ fixture, contest }) => (
-        <LiveFixture key={fixture.id} fixture={fixture} contest={contest} />
-      ))}
-      <MainTeams />
-      <NumberOnes />
+      <RealMatches overview={loaded.data} />
       <Panel id="series" title="International series">
         <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
           {series.map((item) => (
@@ -88,6 +79,8 @@ function Dashboard() {
         </ul>
         <MoreLink href={seriesLink()}>All series, men and women</MoreLink>
       </Panel>
+      <MainTeams />
+      <NumberOnes />
       {SECTIONS.map(({ id, title }) => (
         <Panel key={id} id={id} title={title}>
           <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
