@@ -1,50 +1,59 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Bands, facing, many, solid, tinted, type Edge } from './builder';
 import { canvasOf, FONT, spot, textureOf } from './canvas';
 import type { Arc, Facade, Ground, Roof, Stand, Tier } from './grounds';
 import { Painter, placeAt, toned } from './painter';
 import { COLOURS } from './palette';
+import { bricks, matter, ridges, seatBack, shining } from './surfaces';
 
 /** The stands of a real ground, with their roofs, walls and floodlights. */
 
 const { degToRad, lerp } = THREE.MathUtils;
 /** The aisles are where the blocks meet. */
 export const BLOCKS = 28;
+const BLOCK = 360 / BLOCKS;
 /** The front of the upper tier, where the ribbon of lights runs. */
 const RIBBON_TIER = 99;
+const CONCRETE = '#c3c4c6';
+const SHADE = '#77797f';
 
 const last = (stand: Stand): Tier => stand.tiers.at(-1)!;
 const backOf = (stand: Stand) => last(stand).outer + 3;
-const steps = ([from, to]: Arc) => Math.max(4, Math.ceil((to - from) / 4));
-const lathe = (points: [number, number][], arc: Arc) =>
-  new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), steps(arc), degToRad(arc[0]), degToRad(arc[1] - arc[0]));
-
-/** Repeats a picture that belongs all the way round, for a part of the ring. */
-function spread(shape: THREE.BufferGeometry, times: number): THREE.BufferGeometry {
-  const uv = shape.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * times);
-  return shape;
-}
+const heightOf = (stand: Stand) => last(stand).top + 1.5;
 
 /** The places where the ribbon of lights can hang. */
 export const ribbonArcs = (ground: Ground): Arc[] => ground.stands.filter(({ tiers }) => tiers[1]?.inner === RIBBON_TIER).map(({ arc }) => arc);
 
-/** The concrete, from the front row to the back wall. */
+/** How the seats of a tier rise: every row is a step. */
+export function rowsOf({ inner, outer, bottom, top, isGrass }: Tier) {
+  const count = Math.round((outer - inner) / (isGrass ? 1.8 : 0.95));
+  const [run, rise] = [(outer - inner) / count, (top - bottom) / count];
+  return Array.from({ length: count }, (_, row) => ({ radius: inner + row * run, y: bottom + row * rise, run, rise }));
+}
+
+/** A tunnel opens in the middle of every other block, over some rows. The part is how far through the block. */
+export const isTunnel = (row: number, count: number, block: number): boolean => {
+  if (count < 14 || Math.floor(block) % 2) return false;
+  const from = Math.floor(count * 0.38);
+  return row >= from && row < from + 4 && Math.abs(block - Math.floor(block) - 0.5) < 0.13;
+};
+
+/** The outline of a stand, to close its ends. */
 function profileOf({ tiers }: Stand): [number, number][] {
   const points: [number, number][] = [[tiers[0]!.inner - 1, 0]];
   tiers.forEach((tier, i) => {
-    points.push([tier.inner - 1, tier.bottom - 0.6], [tier.outer, tier.top]);
+    points.push([tier.inner - 1, tier.bottom], [tier.outer, tier.top]);
     const next = tiers[i + 1];
     if (next) points.push([tier.outer + 0.8, tier.top + 1], [Math.min(tier.outer + 0.8, next.inner), next.bottom - 1]);
   });
   const { outer, top } = tiers.at(-1)!;
-  points.push([outer + 1, top + 1.5], [outer + 3, top + 1.5]);
+  points.push([outer + 1, top + 1.5], [outer + 3, top + 1.5], [outer + 3, 0]);
   return points;
 }
 
-/** Closes a stand at one of its ends. */
 function endWall(stand: Stand, degrees: number): THREE.BufferGeometry {
-  const profile = [...profileOf(stand), [backOf(stand), 0] as [number, number]];
-  const shape = new THREE.ShapeGeometry(new THREE.Shape(profile.map(([x, y]) => new THREE.Vector2(x, y))));
+  const shape = new THREE.ShapeGeometry(new THREE.Shape(profileOf(stand).map(([x, y]) => new THREE.Vector2(x, y))));
   return shape.rotateY(degToRad(degrees - 90));
 }
 
@@ -52,116 +61,419 @@ export function buildStands(ground: Ground, isLight: boolean) {
   const group = new THREE.Group();
   const lampPlaces: number[] = [];
   const mistPlaces: THREE.Vector3[] = [];
-  const beams: number[] = [];
   const painter = new Painter();
+  const step = isLight ? 4 : 3;
+  const concrete = new Bands();
+  const grass = new Bands();
+  const backs = new Bands();
+  const pans = new Bands();
+  const glass = new Bands();
+  const lit = new Bands();
+  const lounges = new Bands();
+  const stairs: THREE.Matrix4[] = [];
+  const tunnels: THREE.Matrix4[] = [];
+  const posts: THREE.Matrix4[] = [];
   const walls = facades(ground);
-  const roofs = new Map<string, THREE.MeshBasicMaterial>();
+  const roofs = new Map<string, Bands>();
+  const tents = new Map<string, THREE.BufferGeometry[]>();
+  const [light, dark] = [toned(CONCRETE), toned(SHADE)];
 
   for (const stand of ground.stands) {
-    const { arc, roof } = stand;
-    const isGrass = stand.tiers[0]!.isGrass;
-    const colour = new THREE.Color(COLOURS.stand).lerp(toned(stand.seats, 0.2), isGrass ? 0.95 : COLOURS.isDay ? 0.85 : 0.38);
-    const material = new THREE.MeshLambertMaterial({ color: colour, emissive: COLOURS.isDay ? colour.clone().multiplyScalar(0.12) : new THREE.Color(COLOURS.standGlow), side: THREE.DoubleSide, flatShading: true });
-    group.add(new THREE.Mesh(lathe(profileOf(stand), arc), material));
-    if (arc[1] - arc[0] < 360) for (const end of arc) painter.add(endWall(stand, end), isGrass ? stand.seats : ground.facade.colour);
-    const height = last(stand).top + 1.5;
-    if (isGrass) group.add(new THREE.Mesh(lathe([[backOf(stand), height], [backOf(stand) + 9, 0]], arc), material));
-    else {
-      const wall = new THREE.CylinderGeometry(backOf(stand), backOf(stand), height, steps(arc), 1, true, degToRad(arc[0]), degToRad(arc[1] - arc[0]));
-      const face = new THREE.Mesh(spread(wall, walls.around(arc, backOf(stand))), walls.material(height));
-      face.position.y = height / 2;
-      group.add(face);
+    const { arc, roof, tiers } = stand;
+    const isGrass = tiers[0]!.isGrass;
+    const height = heightOf(stand);
+    const back = backOf(stand);
+    if (isGrass) {
+      const tier = tiers[0]!;
+      const green = toned('#4c8a3a');
+      concrete.along(arc, [[tier.inner - 1, 0], [tier.inner - 1, tier.bottom], [tier.inner, tier.bottom]], { colour: light, step });
+      grass.along(arc, [[tier.inner, tier.bottom], [tier.outer, tier.top], [back, height], [back + 9, 0]], { colour: green, step });
+      for (const end of arc) painter.add(endWall(stand, end), '#5c8f45');
+      continue;
     }
+    if (arc[1] - arc[0] < 360) for (const end of arc) painter.add(endWall(stand, end), CONCRETE);
+    tiers.forEach((tier, i) => {
+      const rows = rowsOf(tier);
+      const front = tier.inner - 1.3;
+      const colour = toned(stand.seats, 0.95);
+      const isUnder = Boolean(roof) || i < tiers.length - 1;
+      // The wall in front, with glass on top of it.
+      const foot = i ? tier.bottom - 2.2 : 0;
+      const wall = i ? light : toned(stand.seats, 0.55);
+      concrete.along(arc, [[front, foot], [front, tier.bottom + 0.25], [front + 0.3, tier.bottom + 0.25], [front + 0.3, tier.bottom], [tier.inner, tier.bottom]], { colour: wall, step });
+      if (i) concrete.add(arc, [Math.min(tier.outer, tiers[i - 1]!.outer + 0.9), foot], [front, foot], { colour: dark, end: light, step });
+      glass.add(arc, [front + 0.15, tier.bottom + 0.25], [front + 0.15, tier.bottom + 1.1], { colour: new THREE.Color('#ffffff'), step });
+      rows.forEach(({ radius, y, run, rise }, row) => {
+        // Further back there is less light from the sky.
+        const depth = isUnder ? 1 - 0.5 * (row / rows.length) ** 1.5 : 1;
+        const tread = light.clone().multiplyScalar(0.72 * depth);
+        concrete.add(arc, [radius, y], [radius + run, y], { colour: tread, end: tread.clone().multiplyScalar(0.5), step });
+        concrete.add(arc, [radius + run, y], [radius + run, y + rise], { colour: tread.clone().multiplyScalar(0.45), end: tread, step });
+        const seat = colour.clone().multiplyScalar(depth);
+        pans.add(arc, [radius + run * 0.36, y + 0.4], [radius + run * 0.72, y + 0.36], { colour: seat, step });
+        backs.add(arc, [radius + run * 0.72, y + 0.34], [radius + run * 0.86, y + 0.86], { colour: seat, step });
+        for (let block = Math.ceil(arc[0] / BLOCK); block * BLOCK < arc[1]; block++) {
+          if (block * BLOCK < arc[0] + 0.6 || block * BLOCK > arc[1] - 0.6) continue;
+          stairs.push(facing(block * BLOCK, radius + run * 0.3, y + rise * 0.25, [1.25, rise * 0.5, run * 0.6]), facing(block * BLOCK, radius + run * 0.78, y + rise * 0.5, [1.25, rise, run * 0.45]));
+        }
+        if (row !== Math.floor(rows.length * 0.38)) return;
+        for (let block = Math.ceil(arc[0] / BLOCK); (block + 1) * BLOCK <= arc[1]; block++) {
+          if (isTunnel(row, rows.length, block + 0.5)) tunnels.push(facing((block + 0.5) * BLOCK, radius + run * 2, y - 0.2, [1, 1, 1]));
+        }
+      });
+      const next = tiers[i + 1];
+      if (next) {
+        // Glass boxes for guests in the gap between two tiers.
+        const [from, to] = [tier.top + 0.9, next.bottom - 2.2];
+        concrete.add(arc, [tier.outer, tier.top], [tier.outer, from], { colour: dark, step });
+        if (to - from > 1) lounges.add(arc, [tier.outer, from], [tier.outer, to], { colour: new THREE.Color('#ffffff'), step });
+        for (let angle = arc[0] + 1; angle < arc[1]; angle += 360 / 84) posts.push(facing(angle, tier.outer - 0.2, from, [0.35, Math.max(0.1, to - from), 0.5]));
+      }
+    });
+    const { outer, top } = last(stand);
+    concrete.along(arc, [[outer, top], [outer, top + 1.5], [back, top + 1.5]], { colour: dark, end: light, step });
+    group.add(walls.build(arc, back, height, step));
+    dressWall(stand);
     if (roof) addRoof(stand, roof);
+  }
+
+  /** Pillars, floors and doors that stand out from the wall. */
+  function dressWall(stand: Stand) {
+    const { arc } = stand;
+    const { style, colour, trim } = ground.facade;
+    const back = backOf(stand);
+    const height = heightOf(stand);
+    const sign = signHeight(height);
+    const wide = arc[1] - arc[0];
+    const pale = toned(colour, 0.95);
+    const slab = (y: number, out: number, thick: number, tint = pale) =>
+      concrete.along(arc, [[back, y + thick], [back + out, y + thick]].map(([r, h]): Edge => [r!, h!]), { colour: tint, step }).add(arc, [back + out, y + thick], [back + out, y], { colour: tint, step }).add(arc, [back + out, y], [back, y], { colour: tint.clone().multiplyScalar(0.5), step });
+    const floors = Math.max(1, Math.round((height - sign) / 6.7));
+    for (let floor = 1; floor < floors; floor++) slab(((height - sign) * floor) / floors, style === 'glass' ? 0.5 : 1.1, 0.35);
+    slab(height - sign - 0.4, 1.3, 0.4, toned(trim));
+    slab(height, 1.3, 0.35, toned(trim));
+    slab(0, 0.6, 0.9, toned(colour, 0.6));
+    const metres = degToRad(wide) * back;
+    const count = Math.max(2, Math.round(metres / (style === 'glass' ? 3.8 : style === 'columns' ? 5.8 : 6.6)));
+    for (let i = 0; i <= count; i++) {
+      const angle = lerp(arc[0] + 0.25, arc[1] - 0.25, i / count);
+      const until = height - sign - 0.4;
+      if (style === 'columns') {
+        // Columns that open like a Y to carry the seats.
+        const half = (metres / count / back) * 28;
+        const knee = placeAt(angle, back + 1.5, until * 0.5);
+        painter.bar(placeAt(angle, back + 1.7), knee, 0.42, '#eceae4', 7);
+        for (const side of [-1, 1]) painter.bar(knee, placeAt(angle + side * half * 0.8, back + 0.9, until), 0.32, '#eceae4', 6);
+      } else if (style === 'glass') painter.box(angle, back + 0.45, 0, [0.22, until, 0.9], '#cfd6df');
+      else {
+        painter.box(angle, back + 0.45, 0, [1.1, until, 0.9], style === 'brick' ? colour : trim);
+        painter.box(angle, back + 0.55, 0, [1.5, 1.4, 1.3], '#d8d3c8').box(angle, back + 0.55, until - 0.8, [1.5, 0.8, 1.2], '#efe9dc');
+      }
+    }
+    // Gates with a roof of their own and light inside.
+    const gates = Math.max(1, Math.round(wide / 36));
+    for (let i = 0; i < gates; i++) {
+      const angle = lerp(arc[0], arc[1], (i + 0.5) / gates);
+      painter.box(angle, back + 2.4, 5.4, [13, 0.6, 6], trim).box(angle, back + 0.9, 0, [12, 5.4, 1.4], '#3a3f4c');
+      for (const x of [-6, 6]) painter.pillar(placeAt(angle, back + 5).add(placeAt(angle + 90, x)), 5.4, 0.3, 0.3, '#e8e8ea', 8);
+      for (let door = -2; door <= 2; door++) {
+        const at = placeAt(angle, back + 1.7, 2.1).add(placeAt(angle + 90, door * 2.2));
+        painter.add(new THREE.BoxGeometry(1.8, 3.9, 0.2).rotateY(degToRad(angle)).translate(at.x, at.y, at.z), COLOURS.isDay ? '#46586f' : '#ffd79a', COLOURS.isDay ? 0.5 : 1.5);
+      }
+    }
   }
 
   function addRoof(stand: Stand, roof: Roof) {
     const { arc } = stand;
     const { inner, outer, low, high } = roof;
     const width = arc[1] - arc[0];
+    const steel = '#dfe2e7';
+    const back = Math.min(outer - 1, backOf(stand) - 1.2);
+    const heightAt = (radius: number) => {
+      const part = THREE.MathUtils.clamp((radius - inner) / (outer - inner), 0, 1);
+      return lerp(low, high, roof.kind === 'sail' ? part ** 1.8 : part);
+    };
     if (roof.kind === 'tents') {
       const count = Math.max(1, Math.round(width / 13));
-      for (let i = 0; i < count; i++) painter.add(tent(roof, [arc[0] + (width * i) / count, arc[0] + (width * (i + 1)) / count]), roof.colour);
+      const cloth = tents.get(roof.colour) ?? [];
+      tents.set(roof.colour, cloth);
+      for (let i = 0; i < count; i++) {
+        const part: Arc = [arc[0] + (width * i) / count, arc[0] + (width * (i + 1)) / count];
+        cloth.push(tent(roof, part, isLight ? 10 : 16));
+        const middle = (part[0] + part[1]) / 2;
+        const centre = (inner + outer) / 2;
+        // A mast pushes the middle up, cables hold the corners down.
+        painter.bar(placeAt(middle, centre, low - 6), placeAt(middle, centre, high + 2.5), 0.28, steel, 8);
+        for (const angle of part) {
+          painter.bar(placeAt(angle, back, last(stand).top), placeAt(angle, back, low + 0.6), 0.34, steel, 8);
+          painter.bar(placeAt(angle, back, low - 0.4), placeAt(angle, inner, low - 0.2), 0.2, steel).bar(placeAt(middle, centre, low - 6), placeAt(angle, back, low - 3), 0.12, steel).bar(placeAt(middle, centre, low - 6), placeAt(angle, inner, low - 0.2), 0.12, steel);
+        }
+      }
     } else {
-      const line: [number, number][] =
-        roof.kind === 'flat' ? [[inner, low], [outer, high]] : [0, 0.25, 0.5, 0.75, 1].map((part) => [lerp(inner, outer, part), lerp(low, high, part ** 1.8)]);
-      const below = new THREE.MeshLambertMaterial({ color: toned(roof.colour, 0.5), emissive: toned(roof.colour, 0.6).multiplyScalar(COLOURS.isDay ? 0.55 : 0.3), side: THREE.FrontSide });
-      // Paint faces up, so the profile runs from the outside in.
-      const top = roofs.get(roof.colour) ?? new THREE.MeshBasicMaterial({ map: roofTexture(roof.colour, ground.sign) });
-      roofs.set(roof.colour, top);
-      const shape = lathe(line, arc);
-      const above = lathe(line.map(([x, y]): [number, number] => [x, y + 0.7]).reverse(), arc);
-      group.add(new THREE.Mesh(shape, below), new THREE.Mesh(spread(above, Math.max(1, Math.round((width / 360) * 6)) / 2), top));
+      const parts = roof.kind === 'flat' ? [0, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1];
+      const line = parts.map((part): Edge => [lerp(inner, outer, part), heightAt(lerp(inner, outer, part))]);
+      const skin = roofs.get(roof.colour) ?? new Bands();
+      roofs.set(roof.colour, skin);
+      const paint = toned(roof.colour, 0.78);
+      const isCloth = roof.kind === 'sail';
+      const bays = Math.max(1, Math.round(width / 6));
+      // Cloth hangs a little between its beams.
+      const lift = isCloth ? (along: number, across: number) => -0.75 * Math.sin(Math.PI * ((along * bays) % 1)) * Math.sin(Math.PI * Math.min(1, across + 0.25)) : undefined;
+      const detail = isCloth ? width / bays / 4 : step;
+      if (lift) {
+        for (let i = 1; i < line.length; i++) skin.add(arc, [line[i - 1]![0], line[i - 1]![1] + 0.9], [line[i]![0], line[i]![1] + 0.9], { colour: paint, step: detail, lift: (along) => lift(along, 0.4) });
+      } else skin.add(arc, [line[0]![0], line[0]![1] + 0.9], [line[1]![0], line[1]![1] + 0.9], { colour: paint, step });
+      // The underside, and the edges all round.
+      const under = paint.clone().multiplyScalar(isCloth ? 0.75 : 0.42);
+      concrete.along(arc, line.toReversed(), { colour: under, step });
+      concrete.add(arc, [inner, low], [inner, low + 1.5], { colour: toned(ground.facade.trim), step }).add(arc, [outer, high + 1.2], [outer, high], { colour: paint, step });
+      // Beams with a zigzag of thin bars, as one sees them from the seats.
+      const depth = 2.6;
+      for (let i = 0; i <= bays; i++) {
+        const angle = lerp(arc[0] + 0.5, arc[1] - 0.5, i / bays);
+        const cells = isLight ? 5 : 7;
+        const at = (cell: number, isLow: boolean) => {
+          const radius = lerp(inner + 0.4, back, cell / cells);
+          return placeAt(angle, radius, heightAt(radius) - (isLow ? depth * Math.min(1, 0.25 + cell / cells) : 0.15));
+        };
+        for (let cell = 0; cell < cells; cell++) {
+          painter.bar(at(cell, true), at(cell + 1, true), 0.17, steel, 4).bar(at(cell, cell % 2 === 0), at(cell + 1, cell % 2 === 1), 0.1, steel, 3);
+        }
+        painter.bar(placeAt(angle, back, last(stand).top + 1), placeAt(angle, back, heightAt(back)), 0.4, steel, 8);
+        painter.bar(placeAt(angle, back, lerp(last(stand).top, high, 0.35)), placeAt(angle, lerp(back, inner, 0.42), heightAt(lerp(back, inner, 0.42)) - depth), 0.2, steel, 6);
+        if (!roof.hasMasts || i % 2) continue;
+        const mast = placeAt(angle, outer + 1, high + 15);
+        painter.bar(placeAt(angle, outer + 1, 0), mast, 0.55, '#f4f4f4', 10);
+        for (const [part, up] of [[0.05, 1], [0.35, 1], [0.7, 1]] as const) painter.bar(mast, placeAt(angle, lerp(inner, outer, part), heightAt(lerp(inner, outer, part)) + up), 0.09, '#f4f4f4', 4);
+      }
+      for (const part of [0.3, 0.65]) {
+        const radius = lerp(inner, back, part);
+        concrete.add(arc, [radius, heightAt(radius) - 0.7], [radius, heightAt(radius)], { colour: toned(steel), step });
+      }
     }
-    const back = backOf(stand) - 1.5;
-    const count = Math.max(2, Math.round(width / 10));
-    for (let i = 0; i <= count; i++) {
-      const angle = lerp(arc[0] + 0.6, arc[1] - 0.6, i / count);
-      const [foot, head] = [placeAt(angle, back, last(stand).top), placeAt(angle, Math.min(outer, back + 2), high)];
-      beams.push(...foot, ...head);
-      if (roof.kind !== 'tents') beams.push(...placeAt(angle, inner, low - 0.2), ...placeAt(angle, outer, high - 0.2));
-      if (!roof.hasMasts || i % 2) continue;
-      const mast = placeAt(angle, outer + 1, high + 15);
-      painter.bar(placeAt(angle, outer + 1, 0), mast, 0.5, '#f4f4f4');
-      beams.push(...mast, ...placeAt(angle, inner + 3, low + 1), ...mast, ...placeAt(angle, lerp(inner, outer, 0.5), lerp(low, high, 0.3) + 1));
-    }
+    // A row of lamps under the edge: the main lights where there are no towers.
+    const every = roof.hasLamps ? 1.3 : 3;
+    for (let angle = arc[0] + 1; angle < arc[1]; angle += every) painter.box(angle, inner + 0.5, low - 0.55, [roof.hasLamps ? 1.9 : 0.9, 0.5, 0.5], '#fffbe8', COLOURS.isDay ? 1 : roof.hasLamps ? 9 : 4);
     if (!roof.hasLamps) return;
-    for (let angle = arc[0] + 1; angle < arc[1]; angle += isLight ? 3.6 : 2.6) lampPlaces.push(...placeAt(angle, inner - 0.6, low - 0.5));
+    for (let angle = arc[0] + 1; angle < arc[1]; angle += 5.2) lampPlaces.push(...placeAt(angle, inner - 0.6, low - 0.5));
     for (let angle = arc[0] + 15; angle < arc[1]; angle += 30) mistPlaces.push(placeAt(angle, inner - 4, low - 3));
-    const edge = Array.from({ length: steps(arc) + 1 }, (_, i) => placeAt(lerp(arc[0], arc[1], i / steps(arc)), inner, low));
-    painter.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), steps(arc) * 2, 0.4, 5), '#fff4d8', true);
+    lit.add(arc, [inner - 0.05, low], [inner - 0.05, low + 0.35], { colour: shining('#fff4d8', COLOURS.isDay ? 1 : 5), step });
   }
 
+  const heads: { place: THREE.Vector3; angle: number }[] = [];
   if (ground.towers) {
     const { at, radius, height, style, colour } = ground.towers;
     for (const angle of at) {
-      const head = tower(painter, angle, radius, height, style, colour);
-      lampPlaces.push(...head.flatMap((place) => [...place]));
-      mistPlaces.push(placeAt(angle, radius - 4, height));
+      tower(painter, angle, radius, height, style, colour);
+      const place = placeAt(angle, radius - 2.4, height + 3);
+      lampPlaces.push(...place);
+      mistPlaces.push(place);
+      heads.push({ place, angle });
     }
   }
-  const solid = painter.mesh();
-  if (solid) group.add(solid);
-  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(beams, 3)), new THREE.LineBasicMaterial({ color: COLOURS.isDay ? '#8a93a8' : COLOURS.beam })));
-  group.add(stairs(ground));
+  group.add(...painter.meshes());
+  group.add(concrete.mesh(matter({}, 0.5)), grass.mesh(matter({ roughness: 1 }, 0.9)), pans.mesh(matter({ roughness: 0.5 }, 0.1)));
+  const seat = seatBack().clone();
+  seat.repeat.set(2, 1 / 0.54);
+  const back = backs.mesh(new THREE.MeshStandardMaterial({ map: seat, vertexColors: true, alphaTest: 0.5, roughness: 0.45, side: THREE.DoubleSide }));
+  back.castShadow = false;
+  group.add(back);
+  const pane = glass.mesh(new THREE.MeshLambertMaterial({ color: '#cfe6f2', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  pane.castShadow = false;
+  group.add(pane, lounges.mesh(loungeMaterial()), lit.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const stripes = matter({}, 0.2);
+  const cube = tinted(new THREE.BoxGeometry(1, 1, 1), '#ffffff');
+  if (stairs.length) group.add(many(cube, stripes, stairs, stairs.map((_, i) => toned(i % 2 ? '#b8b9bd' : '#d8d3b4', 0.7))));
+  if (posts.length) group.add(many(cube.clone().translate(0, 0.5, 0), stripes, posts, posts.map(() => toned('#d9dbe0'))));
+  if (tunnels.length) group.add(many(tunnelShape(), matter({}, 0.3), tunnels));
+  for (const [colour, skin] of roofs) group.add(skin.mesh(roofMaterial(colour), true));
+  for (const [colour, pieces] of tents) {
+    group.add(solid(new THREE.Mesh(mergeGeometries(pieces), clothMaterial(colour))));
+    pieces.forEach((piece) => piece.dispose());
+  }
+  for (const sign of roofSigns(ground)) group.add(sign);
 
-  const lamps = new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(150,130,255,0)'), size: 13, opacity: COLOURS.isDay ? 0.25 : 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const lamps = new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(150,140,255,0)'), size: 13, opacity: COLOURS.isDay ? 0.12 : 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   group.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lampPlaces, 3)), lamps));
   if (!COLOURS.isDay) {
     // Mist in the light of each group of lamps.
-    const mist = new THREE.SpriteMaterial({ map: spot('rgba(170,150,255,.3)', 'rgba(90,50,220,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const mist = new THREE.SpriteMaterial({ map: spot('rgba(180,170,255,.2)', 'rgba(90,60,220,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     for (const place of mistPlaces) {
       const sprite = new THREE.Sprite(mist);
       sprite.position.copy(place);
-      sprite.scale.set(ground.towers ? 58 : 78, ground.towers ? 44 : 52, 1);
+      sprite.scale.set(ground.towers ? 52 : 66, ground.towers ? 40 : 40, 1);
       group.add(sprite);
     }
+    if (heads.length) group.add(beams(heads));
   }
   return { group, lamps };
 }
 
-/** A cone of cloth over one part of a stand: four corners held down, the middle pulled up. */
-function tent({ inner, outer, low, high }: Roof, [from, to]: Arc): THREE.BufferGeometry {
-  const across = 6;
-  const along = 6;
-  const at = (u: number, v: number) => {
-    const away = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) * 2;
-    return placeAt(lerp(from, to, u), lerp(inner, outer, v), low + (high - low) * (1 - away) ** 1.7 + (away === 1 ? -Math.sin(Math.PI * (Math.abs(u - 0.5) > Math.abs(v - 0.5) ? v : u)) * -1.6 : 0));
-  };
-  const places: number[] = [];
-  for (let i = 0; i < across; i++) {
-    for (let j = 0; j < along; j++) {
-      const [a, b, c, d] = [at(i / across, j / along), at((i + 1) / across, j / along), at(i / across, (j + 1) / along), at((i + 1) / across, (j + 1) / along)];
-      places.push(...a, ...c, ...b, ...b, ...c, ...d);
-    }
-  }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+/** Light that one can see on its way down to the pitch. */
+function beams(heads: { place: THREE.Vector3; angle: number }[]): THREE.InstancedMesh {
+  const shape = new THREE.CylinderGeometry(4.5, 26, 1, 20, 1, true).translate(0, -0.5, 0);
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `varying float along; varying float edge; void main() {
+      along = -position.y;
+      vec4 view = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      vec3 n = normalize(mat3(modelViewMatrix * instanceMatrix) * vec3(position.x, 0.0, position.z));
+      edge = abs(dot(n, normalize(view.xyz)));
+      gl_Position = projectionMatrix * view;
+    }`,
+    fragmentShader: `varying float along; varying float edge; void main() {
+      float strength = pow(1.0 - along, 2.2) * pow(edge, 2.0) * 0.045;
+      gl_FragColor = vec4(vec3(0.72, 0.74, 1.0) * strength, 1.0);
+      #include <colorspace_fragment>
+    }`,
+  });
+  const mesh = new THREE.InstancedMesh(shape, material, heads.length);
+  heads.forEach(({ place, angle }, i) => {
+    const way = placeAt(angle, -14).sub(place);
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), way.clone().normalize());
+    mesh.setMatrixAt(i, new THREE.Matrix4().compose(place, turn, new THREE.Vector3(1, way.length() * 0.92, 1)));
+  });
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  return mesh;
 }
 
-/** One floodlight tower. Gives the places of its lamps. */
-function tower(painter: Painter, angle: number, radius: number, height: number, style: 'mast' | 'lattice' | 'crown', steel = '#c9ced8'): THREE.Vector3[] {
+/** The mouth of a tunnel, with walls beside it and the dark inside. */
+function tunnelShape(): THREE.BufferGeometry {
+  const painter = new Painter();
+  const box = (x: number, y: number, z: number, size: [number, number, number], colour: string) => painter.add(new THREE.BoxGeometry(...size).translate(x, y, z), colour);
+  for (const x of [-1.75, 1.75]) box(x, 1.4, 0, [0.3, 3.4, 4], '#d2d3d6');
+  box(0, 2.95, 1.2, [3.8, 0.3, 1.8], '#d2d3d6');
+  box(0, 0.1, 0, [3.3, 0.3, 4], '#8b8d93');
+  box(0, 1.5, 1.7, [3.3, 2.8, 0.2], '#0c0d12');
+  const [mesh] = painter.meshes();
+  return mesh!.geometry;
+}
+
+/** Guests behind glass, in warm light. */
+function loungeMaterial(): THREE.Material {
+  const [canvas, ctx] = canvasOf(1024, 64);
+  for (let i = 0; i < 16; i++) {
+    const warm = ctx.createLinearGradient(0, 0, 0, 64);
+    warm.addColorStop(0, i % 5 === 3 ? '#8fb2d8' : '#ffd9a0');
+    warm.addColorStop(1, i % 5 === 3 ? '#2b3b56' : '#7a4a26');
+    ctx.fillStyle = warm;
+    ctx.fillRect(i * 64, 0, 64, 64);
+    ctx.fillStyle = 'rgba(20,16,26,.82)';
+    for (let person = 0; person < 3; person++) {
+      const x = i * 64 + 8 + person * 18 + Math.random() * 8;
+      const y = 28 + Math.random() * 8;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.2, 0, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(x - 7, y + 5, 14, 40, 5);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#e8eaee';
+    ctx.fillRect(i * 64 - 2, 0, 4, 64);
+  }
+  const texture = textureOf(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.repeat.set(1 / 48, 1 / 3.4);
+  return new THREE.MeshStandardMaterial({ map: texture, emissiveMap: texture, emissive: '#ffffff', emissiveIntensity: COLOURS.isDay ? 0.12 : 0.75, roughness: 0.42, vertexColors: true });
+}
+
+function roofMaterial(colour: string): THREE.Material {
+  const { b, r } = new THREE.Color(colour);
+  // Dark blue roofs are solar panels, white ones cloth or painted steel.
+  const isSolar = b > r * 2.5;
+  const normalMap = ridges().clone();
+  normalMap.repeat.set(1 / 2.2, 1 / 2.2);
+  return matter({ normalMap, normalScale: new THREE.Vector2(0.7, 0.2), roughness: isSolar ? 0.22 : 0.72, metalness: isSolar ? 0.5 : 0.05, side: THREE.DoubleSide }, 0.22);
+}
+
+function clothMaterial(colour: string): THREE.Material {
+  // Light shines through a little.
+  return new THREE.MeshStandardMaterial({ color: toned(colour, 0.7), roughness: 0.92, side: THREE.DoubleSide, emissive: colour, emissiveIntensity: 0.05 });
+}
+
+/** The name of the ground on its roof, for those who look from above. */
+function roofSigns(ground: Ground): THREE.Mesh[] {
+  const texture = signTexture(ground.sign, null, '#ffffff');
+  const made: THREE.Mesh[] = [];
+  for (const { arc, roof } of ground.stands) {
+    if (!roof || roof.kind !== 'flat') continue;
+    const [inner, outer] = [lerp(roof.inner, roof.outer, 0.24), lerp(roof.inner, roof.outer, 0.76)];
+    const middle = (inner + outer) / 2;
+    const high = outer - inner;
+    const long = THREE.MathUtils.radToDeg((high * 8) / middle);
+    const count = Math.floor((arc[1] - arc[0]) / (long * 1.15));
+    const part = Math.min(1, ((arc[1] - arc[0]) * 0.9) / long);
+    for (let i = 0; i < Math.max(1, count); i++) {
+      const centre = lerp(arc[0], arc[1], (i + 0.5) / Math.max(1, count));
+      const half = (long * part) / 2;
+      const [low, top] = [outer, inner].map((r) => lerp(roof.low, roof.high, (r - roof.inner) / (roof.outer - roof.inner)) + 1.05) as [number, number];
+      const shift = (high * (1 - part)) / 2;
+      const mesh = new Bands().add([centre - half, centre + half], [inner + shift, top], [outer - shift, low], { colour: new THREE.Color(isPale(roof.colour) ? '#26324f' : '#f4f6fa'), step: 2 }).mesh(new THREE.MeshStandardMaterial({ map: texture, transparent: true, vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
+      // Read from outside the stadium, where the far edge is the bottom.
+      const uv = mesh.geometry.getAttribute('uv');
+      const columns = uv.count / 2;
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, Math.floor(j / 2) / (columns - 1), 1 - (j % 2));
+      mesh.castShadow = false;
+      made.push(mesh);
+    }
+  }
+  return made;
+}
+
+const isPale = (hex: string) => {
+  const { r, g, b } = new THREE.Color(hex);
+  return r * 0.3 + g * 0.59 + b * 0.11 > 0.3;
+};
+
+/** Words in one line, eight times as wide as high. */
+function signTexture(words: string, background: string | null, ink: string): THREE.CanvasTexture {
+  const [canvas, ctx] = canvasOf(1024, 128);
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, 1024, 128);
+  }
+  ctx.fillStyle = ink;
+  ctx.font = `800 92px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(words, 512, 70, 960);
+  return textureOf(canvas);
+}
+
+/** A cone of cloth over one part of a stand: four corners held down, the middle pulled up. */
+function tent({ inner, outer, low, high }: Roof, [from, to]: Arc, detail: number): THREE.BufferGeometry {
+  const places: number[] = [];
+  const faces: number[] = [];
+  for (let i = 0; i <= detail; i++) {
+    for (let j = 0; j <= detail; j++) {
+      const [u, v] = [i / detail, j / detail];
+      const [x, y] = [Math.abs(u - 0.5) * 2, Math.abs(v - 0.5) * 2];
+      const away = Math.min(1, Math.hypot(x, y) * (1 - 0.22 * Math.min(x, y)));
+      const edge = Math.max(x, y);
+      // Between two corners the hem curves up.
+      const hem = edge ** 6 * Math.cos((Math.min(x, y) * Math.PI) / 2) * 1.7;
+      places.push(...placeAt(lerp(from, to, u), lerp(inner, outer, v) + (v < 0.5 ? 1 : -1) * edge ** 6 * Math.cos((x * Math.PI) / 2) * 1.2, low + (high - low) * (1 - away) ** 1.9 + hem));
+      if (i === detail || j === detail) continue;
+      const a = i * (detail + 1) + j;
+      faces.push(a, a + 1, a + detail + 1, a + detail + 1, a + 1, a + detail + 2);
+    }
+  }
+  const shape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** One floodlight tower. */
+function tower(painter: Painter, angle: number, radius: number, height: number, style: 'mast' | 'lattice' | 'crown', steel = '#c9ced8') {
   const foot = placeAt(angle, radius);
   const [wide, tall] = style === 'crown' ? [15, 13] : style === 'lattice' ? [12, 9] : [10, 7];
+  painter.box(angle, radius, 0, [style === 'lattice' ? 9 : 6, 1.2, style === 'lattice' ? 9 : 6], CONCRETE);
   if (style === 'lattice') {
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
     const corner = (i: number, part: number) => {
@@ -169,160 +481,163 @@ function tower(painter: Painter, angle: number, radius: number, height: number, 
       const spread = lerp(3.4, 1.1, part);
       return new THREE.Vector3(foot.x + x * spread, part * height, foot.z + z * spread);
     };
+    const floors = 11;
     for (let i = 0; i < 4; i++) {
-      painter.bar(corner(i, 0), corner(i, 1), 0.32, steel);
-      for (let floor = 0; floor < 7; floor++) painter.bar(corner(i, floor / 7), corner(i + 1, (floor + 1) / 7), 0.18, steel);
-    }
-  } else painter.pillar(foot, height, style === 'crown' ? 2.6 : 1.5, style === 'crown' ? 1.6 : 0.7, steel);
-  // The head leans towards the pitch.
-  const turn = new THREE.Matrix4().makeTranslation(...placeAt(angle, radius - 1.6, height + tall / 2 - 1).toArray()).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(degToRad(-22), degToRad(angle + 180), 0, 'YXZ')).multiply(new THREE.Matrix4().makeRotationX(degToRad(44))));
-  painter.add(new THREE.BoxGeometry(wide, tall, 0.7).applyMatrix4(turn), '#5a6172');
-  const lamps: THREE.Vector3[] = [];
-  const [columns, rows] = [5, 3];
-  for (let i = 0; i < columns; i++) {
-    for (let j = 0; j < rows; j++) {
-      const place = new THREE.Vector3(((i + 0.5) / columns - 0.5) * wide, ((j + 0.5) / rows - 0.5) * tall, 0.5);
-      painter.add(new THREE.BoxGeometry(wide / columns - 0.5, tall / rows - 0.6, 0.3).translate(...place.toArray()).applyMatrix4(turn), '#fffbea', true);
-      if ((i + j) % 2 === 0) lamps.push(place.setZ(1).applyMatrix4(turn));
-    }
-  }
-  return lamps;
-}
-
-/** Lit stairs between the blocks. */
-function stairs(ground: Ground): THREE.InstancedMesh {
-  const helper = new THREE.Object3D();
-  const places: THREE.Matrix4[] = [];
-  for (const { arc, tiers } of ground.stands) {
-    for (const tier of tiers) {
-      if (tier.isGrass) continue;
-      const [run, rise] = [tier.outer - tier.inner, tier.top - tier.bottom];
-      for (let block = Math.ceil((arc[0] / 360) * BLOCKS); block * (360 / BLOCKS) < arc[1]; block++) {
-        const angle = (block / BLOCKS) * 360;
-        helper.position.copy(placeAt(angle, (tier.inner + tier.outer) / 2, (tier.bottom + tier.top) / 2 + 0.2));
-        helper.rotation.set(-Math.atan2(rise, run), degToRad(angle), 0, 'YXZ');
-        helper.scale.set(1, 1, Math.hypot(run, rise));
-        helper.updateMatrix();
-        places.push(helper.matrix.clone());
+      painter.bar(corner(i, 0), corner(i, 1), 0.3, steel, 6);
+      for (let floor = 0; floor < floors; floor++) {
+        painter.bar(corner(i, floor / floors), corner(i + 1, (floor + 1) / floors), 0.13, steel, 4).bar(corner(i + 1, floor / floors), corner(i, (floor + 1) / floors), 0.13, steel, 4);
+        painter.bar(corner(i, floor / floors), corner(i + 1, floor / floors), 0.13, steel, 4);
       }
     }
+  } else {
+    const [thick, thin] = style === 'crown' ? [2.6, 1.6] : [1.4, 0.75];
+    painter.pillar(foot, height, thick, thin, steel, 16);
+    for (const part of [0.33, 0.66]) painter.pillar(foot.clone().setY(height * part), 0.5, lerp(thick, thin, part) + 0.18, lerp(thick, thin, part) + 0.18, steel, 16);
+    // A ladder up the back.
+    for (const side of [-0.35, 0.35]) painter.bar(placeAt(angle, radius + thick + 0.2, 1).add(placeAt(angle + 90, side)), placeAt(angle, radius + thin + 0.2, height).add(placeAt(angle + 90, side)), 0.06, '#8b93a1', 3);
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.1, 1), new THREE.MeshBasicMaterial({ color: COLOURS.stairs }), places.length);
-  places.forEach((place, i) => mesh.setMatrixAt(i, place));
-  return mesh;
+  // The head leans towards the pitch.
+  const turn = new THREE.Matrix4().makeTranslation(...placeAt(angle, radius - 1.6, height + tall / 2 - 1).toArray()).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(degToRad(22), degToRad(angle + 180), 0, 'YXZ')));
+  const [columns, rows] = style === 'crown' ? [8, 7] : [7, 5];
+  for (let j = 0; j <= rows; j++) painter.add(new THREE.BoxGeometry(wide, 0.18, 0.5).translate(0, (j / rows - 0.5) * tall, 0).applyMatrix4(turn), '#6d7585');
+  for (let i = 0; i <= columns; i += columns) painter.add(new THREE.BoxGeometry(0.25, tall, 0.5).translate((i / columns - 0.5) * wide, 0, 0).applyMatrix4(turn), '#6d7585');
+  painter.add(new THREE.BoxGeometry(wide, tall, 0.12).translate(0, 0, -0.45).applyMatrix4(turn), '#464d5c');
+  painter.add(new THREE.BoxGeometry(wide + 1.6, 0.2, 2.6).translate(0, -tall / 2 - 0.5, 0.4).applyMatrix4(turn), '#6d7585');
+  const size = Math.min(wide / columns, tall / rows) * 0.42;
+  for (let i = 0; i < columns; i++) {
+    for (let j = 0; j < rows; j++) {
+      const [x, y] = [((i + 0.5) / columns - 0.5) * wide, ((j + 0.5) / rows - 0.5) * tall];
+      painter.add(new THREE.CylinderGeometry(size, size * 0.6, 0.6, 10, 1, true).rotateX(Math.PI / 2).translate(x, y, 0.05).applyMatrix4(turn), '#aab1bd');
+      painter.add(new THREE.CircleGeometry(size * 0.92, 10).translate(x, y, 0.25).applyMatrix4(turn), '#fffcf0', COLOURS.isDay ? 1.05 : 11);
+    }
+  }
 }
 
 const WALL_SCALE = 11;
 /** One picture of the wall goes this far along it, in metres. */
 const WALL_LENGTH = 2048 / WALL_SCALE;
+const signHeight = (height: number) => Math.min(6.4, height * 0.3);
 
-/** Pictures of the outer wall, one for each height. */
+/** The outer walls, one picture for each height. */
 function facades({ facade, sign }: Ground) {
-  const known = new Map<number, THREE.MeshBasicMaterial>();
-  return {
-    /** Whole or half pictures only, so that no word is cut. */
-    around: ([from, to]: Arc, radius: number) => Math.max(1, Math.round((degToRad(to - from) * radius * 2) / WALL_LENGTH)) / 2,
-    material(height: number) {
-      const found = known.get(height);
-      if (found) return found;
-      const texture = textureOf(facadePicture(facade, sign, height));
+  const known = new Map<number, THREE.MeshStandardMaterial>();
+  const material = (height: number) => {
+    const found = known.get(height);
+    if (found) return found;
+    const maps = facadePictures(facade, sign, height).map((canvas, i) => {
+      const texture = textureOf(canvas);
+      if (i === 2) texture.colorSpace = THREE.NoColorSpace;
       texture.wrapS = THREE.RepeatWrapping;
-      const material = new THREE.MeshBasicMaterial({ map: texture });
-      known.set(height, material);
-      return material;
+      return texture;
+    });
+    const made = matter({ map: maps[0]!, emissiveMap: maps[1]!, emissive: '#ffffff', emissiveIntensity: COLOURS.isDay ? 0 : 1.15, roughnessMap: maps[2]!, roughness: 1, metalness: facade.style === 'glass' ? 0.25 : 0 }, 0.25);
+    known.set(height, made);
+    return made;
+  };
+  return {
+    build(arc: Arc, radius: number, height: number, step: number): THREE.Mesh {
+      const mesh = new Bands().add(arc, [radius, height], [radius, 0], { colour: new THREE.Color('#ffffff'), step }).mesh(material(height));
+      // Whole or half pictures only, so that no word is cut.
+      const times = Math.max(1, Math.round((degToRad(arc[1] - arc[0]) * radius * 2) / WALL_LENGTH)) / 2;
+      const uv = mesh.geometry.getAttribute('uv');
+      const columns = uv.count / 2 - 1;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.floor(i / 2) / columns) * times, 1 - (i % 2));
+      return mesh;
     },
   };
 }
 
-function facadePicture({ colour, trim, style }: Facade, sign: string, height: number): HTMLCanvasElement {
+/** What the wall looks like, where it shines, and how rough it is. */
+function facadePictures({ colour, trim, style }: Facade, sign: string, height: number): HTMLCanvasElement[] {
   const tall = Math.round(height * WALL_SCALE);
-  const [canvas, ctx] = canvasOf(2048, tall);
-  const css = (hex: string, night: number) => `#${toned(hex, night).getHexString()}`;
-  const fade = ctx.createLinearGradient(0, 0, 0, tall);
-  fade.addColorStop(0, css(colour, 0.5));
-  fade.addColorStop(1, css(colour, 0.72));
-  ctx.fillStyle = fade;
+  const [[canvas, ctx], [glowing, glow], [roughness, rough]] = [canvasOf(2048, tall), canvasOf(2048, tall), canvasOf(1024, Math.ceil(tall / 2))];
+  const css = (hex: string, share: number) => `#${toned(hex, share).getHexString()}`;
+  ctx.fillStyle = css(colour, 0.9);
   ctx.fillRect(0, 0, 2048, tall);
-  const lit = COLOURS.isDay ? 'rgba(70,90,130,.45)' : 'rgba(255,222,160,.9)';
-  const dim = COLOURS.isDay ? 'rgba(90,110,150,.3)' : 'rgba(255,205,140,.28)';
-  const band = Math.min(96, tall * 0.34);
-  const floors = Math.max(1, Math.floor((tall - band - 60) / 74));
-  const floorHeight = (tall - band - 56) / floors;
-  const bays = style === 'arches' ? 32 : style === 'glass' ? 64 : 48;
+  if (style === 'brick') {
+    ctx.globalCompositeOperation = 'multiply';
+    const pattern = ctx.createPattern(bricks().image as HTMLCanvasElement, 'repeat')!;
+    pattern.setTransform(new DOMMatrix().scale(0.32));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, 2048, tall);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  rough.scale(0.5, 0.5);
+  rough.fillStyle = '#ffd800';
+  rough.fillRect(0, 0, 2048, tall);
+  glow.fillStyle = '#000000';
+  glow.fillRect(0, 0, 2048, tall);
+  // Lamps in the ground shine up the wall.
+  for (let x = 32; x < 2048; x += 64) {
+    const wash = glow.createRadialGradient(x, tall, 4, x, tall, tall * 0.62);
+    wash.addColorStop(0, 'rgba(255,190,120,.34)');
+    wash.addColorStop(1, 'rgba(255,170,100,0)');
+    glow.fillStyle = wash;
+    glow.fillRect(0, 0, 2048, tall);
+  }
+  const band = signHeight(height) * WALL_SCALE;
+  const floors = Math.max(1, Math.round((height - signHeight(height)) / 6.7));
+  const floorHeight = (tall - band) / floors;
+  const bays = style === 'arches' ? 28 : style === 'glass' ? 96 : style === 'columns' ? 64 : 42;
   const bay = 2048 / bays;
   for (let floor = 0; floor < floors; floor++) {
-    const y = band + 14 + floor * floorHeight;
+    const y = band + floor * floorHeight + (style === 'glass' ? 5 : 12);
     for (let i = 0; i < bays; i++) {
-      ctx.fillStyle = (i * 7 + floor * 11) % 5 < 2 ? lit : dim;
-      const [x, width, high] = [i * bay + bay * 0.2, bay * 0.6, floorHeight - 20];
-      if (style === 'arches') {
-        ctx.beginPath();
-        ctx.arc(x + width / 2, y + width / 2, width / 2, Math.PI, 0);
-        ctx.lineTo(x + width, y + high);
-        ctx.lineTo(x, y + high);
-        ctx.fill();
-      } else ctx.fillRect(x, y, width, style === 'brick' ? high * 0.7 : high);
+      const inset = style === 'glass' ? 0.05 : style === 'columns' ? 0.08 : 0.22;
+      const [x, width, high] = [i * bay + bay * inset, bay * (1 - inset * 2), floorHeight - (style === 'glass' ? 10 : style === 'brick' ? 34 : 24)];
+      const outline = (to: CanvasRenderingContext2D) => {
+        to.beginPath();
+        if (style === 'arches') {
+          to.arc(x + width / 2, y + width / 2, width / 2, Math.PI, 0);
+          to.lineTo(x + width, y + high);
+          to.lineTo(x, y + high);
+        } else to.rect(x, y, width, high);
+        to.fill();
+      };
+      if (style !== 'glass' && style !== 'columns') {
+        ctx.fillStyle = css(trim, 0.9);
+        ctx.fillRect(x - 4, y + high, width + 8, 5);
+      }
+      const pane = ctx.createLinearGradient(0, y, 0, y + high);
+      const isOpen = style === 'columns';
+      pane.addColorStop(0, isOpen ? '#23252c' : '#2c3d52');
+      pane.addColorStop(1, isOpen ? '#4b4d55' : '#6f8aa3');
+      ctx.fillStyle = pane;
+      outline(ctx);
+      rough.fillStyle = isOpen ? '#ffe000' : '#ff2000';
+      outline(rough);
+      const pick = (i * 7 + floor * 11 + ((i * i) % 5)) % 9;
+      glow.fillStyle = pick < 4 ? '#e8ac62' : pick < 6 ? '#8a5c30' : '#141820';
+      outline(glow);
+      // Frames inside the window.
+      ctx.fillStyle = 'rgba(230,236,244,.55)';
+      glow.fillStyle = '#000000';
+      for (const to of isOpen ? [] : [ctx, glow]) {
+        to.fillRect(x + width / 2 - 1, y, 2, high);
+        to.fillRect(x, y + high * 0.45, width, 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.fillRect(x, y, width, 5);
     }
-    ctx.fillStyle = css(trim, 0.35);
-    if (style !== 'glass') ctx.fillRect(0, y + floorHeight - 14, 2048, 5);
   }
-  if (style === 'columns') {
-    // Columns that open like a Y to carry the seats.
-    ctx.strokeStyle = css('#ffffff', 0.45);
-    ctx.lineWidth = 9;
-    for (let x = 32; x < 2048; x += 64) {
-      ctx.beginPath();
-      ctx.moveTo(x, tall);
-      ctx.lineTo(x, lerp(band, tall, 0.55));
-      ctx.lineTo(x - 26, band);
-      ctx.moveTo(x, lerp(band, tall, 0.55));
-      ctx.lineTo(x + 26, band);
-      ctx.stroke();
-    }
-  }
-  if (style === 'brick') {
-    ctx.fillStyle = 'rgba(60,20,10,.12)';
-    for (let y = 0; y < tall; y += 9) ctx.fillRect(0, y, 2048, 2);
-  }
-  for (let i = 0; i < 8; i++) {
-    ctx.fillStyle = COLOURS.isDay ? '#5d6a8c' : '#ffe9b8';
-    ctx.fillRect(i * 256 + 96, tall - 44, 64, 44);
-  }
-  ctx.fillStyle = css(trim, 0.15);
+  const fall = ctx.createLinearGradient(0, band, 0, tall);
+  fall.addColorStop(0, 'rgba(10,14,30,.3)');
+  fall.addColorStop(0.12, 'rgba(10,14,30,0)');
+  fall.addColorStop(0.85, 'rgba(10,14,30,0)');
+  fall.addColorStop(1, 'rgba(10,14,30,.35)');
+  ctx.fillStyle = fall;
+  ctx.fillRect(0, band, 2048, tall - band);
+  ctx.fillStyle = css(trim, 0.92);
   ctx.fillRect(0, 0, 2048, band);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `800 ${band * 0.72}px ${FONT}`;
-  ctx.fillStyle = inkOn(css(trim, 0.15));
-  [sign, 'KRIKBUZZ LIVE'].forEach((word, i) => ctx.fillText(word, 512 + i * 1024, band * 0.54, 940));
-  return canvas;
-}
-
-function inkOn(background: string): string {
-  const { r, g, b } = new THREE.Color(background);
-  return r * 0.3 + g * 0.59 + b * 0.11 > 0.32 ? '#131833' : '#ffffff';
-}
-
-/** What is painted on a roof, for those who look from above. */
-function roofTexture(colour: string, sign: string): THREE.CanvasTexture {
-  const [canvas, ctx] = canvasOf(2048, 256);
-  const [near, far] = [`#${toned(colour, 0.42).getHexString()}`, `#${toned(colour, 0.68).getHexString()}`];
-  const fade = ctx.createLinearGradient(0, 0, 0, 256);
-  // The bottom of the picture is the first point of the profile, at the back of the stand.
-  fade.addColorStop(0, near);
-  fade.addColorStop(1, far);
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 2048, 256);
-  ctx.fillStyle = COLOURS.isDay ? 'rgba(40,50,90,.16)' : 'rgba(5,6,30,.4)';
-  for (let i = 0; i < 32; i++) ctx.fillRect(i * 64, 0, 3, 256);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `800 104px ${FONT}`;
-  ctx.fillStyle = inkOn(near);
-  [sign, 'KRIKBUZZ LIVE'].forEach((word, i) => ctx.fillText(word, 512 + i * 1024, 134, 900));
-  const texture = textureOf(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  return texture;
+  const ink = isPale(trim) ? '#131833' : '#ffffff';
+  for (const to of [ctx, glow]) {
+    to.textAlign = 'center';
+    to.textBaseline = 'middle';
+    to.font = `800 ${band * 0.72}px ${FONT}`;
+    to.fillStyle = to === glow ? '#fff2dc' : ink;
+    [sign, 'KRIKBUZZ LIVE'].forEach((word, i) => to.fillText(word, 512 + i * 1024, band * 0.54, 940));
+  }
+  return [canvas, glowing, roughness];
 }
 
 /** How high a camera has to be, at a place, to stay out of the stands, the roofs and the city. */

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Ground, Landmark } from './grounds';
 import { Painter, placeAt, toned } from './painter';
 import { COLOURS } from './palette';
+import { matter } from './surfaces';
 
 /** What everyone knows a ground by, on the skyline or in the stands. */
 
@@ -9,7 +10,11 @@ const { degToRad, lerp, smoothstep } = THREE.MathUtils;
 const GLASS = '#5f7898';
 const LIT = '#ffe2a6';
 /** Windows shine after sunset. */
+const SHINE = () => (COLOURS.isDay ? 0.55 : 0.8);
 const windows = () => (COLOURS.isDay ? GLASS : LIT);
+
+/** Behind one window in three nobody has left the light on. */
+const pane = ({ x, y, z }: THREE.Vector3): [colour: string, glow: number] => (Math.abs(Math.round(x * 7 + y * 3 + z * 5)) % 3 ? [windows(), SHINE()] : [GLASS, COLOURS.isDay ? 0.4 : 0.12]);
 
 const PAINT: Record<Landmark, (painter: Painter) => void> = {
   // A steel bridge that hangs from two towers, with its arms reaching to the middle.
@@ -56,7 +61,12 @@ const PAINT: Record<Landmark, (painter: Painter) => void> = {
       const radius = 92;
       for (let floor = 0; floor < floors; floor++) {
         painter.box(degrees, radius, floor * 6, [width, 5.4, 15], floor % 2 ? '#f6ecd6' : '#efe0c2');
-        painter.box(degrees, radius - 7.6, floor * 6 + 1.6, [width - 4, 2.8, 0.4], windows(), true);
+        painter.box(degrees, radius - 7.6, floor * 6 + 1.6, [width - 4, 2.8, 0.4], windows(), SHINE());
+        for (let i = 0; i < 6; i++) {
+          const at = placeAt(degrees, radius + 7.5, floor * 6 + 2.8).add(placeAt(degrees + 90, ((i + 0.5) / 6 - 0.5) * (width - 2)));
+          painter.add(new THREE.BoxGeometry(2.9, 3.6, 0.3).rotateY(degToRad(degrees)).translate(at.x, at.y, at.z), '#a3302a');
+          painter.add(new THREE.BoxGeometry(2.2, 2.9, 0.5).rotateY(degToRad(degrees)).translate(at.x, at.y, at.z), ...pane(at));
+        }
         painter.box(degrees, radius - 0.5, floor * 6 + 5.4, [width + 3, 0.7, 19], roof);
       }
       const at = placeAt(degrees, radius, floors * 6 + 3);
@@ -104,15 +114,24 @@ const PAINT: Record<Landmark, (painter: Painter) => void> = {
       const degrees = 180 + i * 7.4;
       painter.box(degrees, 92, 0, [12.6, 19, 16], brick);
       for (const y of [4.6, 10.4, 16]) painter.box(degrees, 83.2, y, [12.6, 1.1, 3.4], white);
-      for (const y of [1.4, 7, 12.6]) painter.box(degrees, 83.8, y, [9, 2.6, 0.5], windows(), true);
+      for (const y of [1.4, 7, 12.6]) painter.box(degrees, 83.8, y, [9, 2.6, 0.5], windows(), SHINE());
       painter.box(degrees, 92, 19, [12.6, 1.6, 17], white);
+      // The street side: tall windows between pale bands.
+      for (const y of [6.2, 12.4]) painter.box(degrees, 100.2, y, [12.7, 0.6, 0.5], white);
+      for (const x of [-3.9, 0, 3.9]) {
+        for (const y of [1.4, 7.8, 14]) {
+          const at = placeAt(degrees, 100.1, y + 1.7).add(placeAt(degrees + 90, x));
+          painter.add(new THREE.BoxGeometry(2.6, 4, 0.3).rotateY(degToRad(degrees)).translate(at.x, at.y, at.z), white);
+          painter.add(new THREE.BoxGeometry(2, 3.4, 0.5).rotateY(degToRad(degrees)).translate(at.x, at.y, at.z), ...pane(at));
+        }
+      }
     }
     for (const side of [-1, 1]) {
       const degrees = 180 + side * 21;
-      painter.box(degrees, 90, 0, [11, 27, 13], brick).box(degrees, 83.4, 9, [6, 9, 0.6], windows(), true).box(degrees, 90, 27, [12.4, 1.4, 14.4], white);
+      painter.box(degrees, 90, 0, [11, 27, 13], brick).box(degrees, 83.4, 9, [6, 9, 0.6], windows(), SHINE()).box(degrees, 90, 27, [12.4, 1.4, 14.4], white);
       painter.add(new THREE.ConeGeometry(8.4, 9, 4).rotateY(Math.PI / 4 + degToRad(degrees)).translate(...placeAt(degrees, 90, 32.8).toArray()), '#6e6a68');
     }
-    painter.box(180, 96, 20, [30, 6, 10], brick).box(180, 90.6, 21.4, [24, 3, 0.5], windows(), true);
+    painter.box(180, 96, 20, [30, 6, 10], brick).box(180, 90.6, 21.4, [24, 3, 0.5], windows(), SHINE());
   },
   // Ramparts on a green slope, the clock tower, and the lighthouse behind.
   galleFort(painter) {
@@ -127,7 +146,7 @@ const PAINT: Record<Landmark, (painter: Painter) => void> = {
     const clock = placeAt(-16, 147, 18);
     painter.pillar(clock, 25, 3.6, 3, '#efe4cc', 4).pillar(clock.clone().setY(43), 7, 3.6, 0.2, '#9c5a40', 4);
     painter.box(-16, 143.6, 35, [4, 4, 0.5], COLOURS.isDay ? '#ffffff' : '#fff3c4', true);
-    painter.pillar(placeAt(30, 178), 38, 3, 2, '#ffffff', 12).pillar(placeAt(30, 178, 38), 4, 2, 2, windows(), 10, true).pillar(placeAt(30, 178, 42), 3, 2.4, 0.2, '#b4463a', 10);
+    painter.pillar(placeAt(30, 178), 38, 3, 2, '#ffffff', 12).pillar(placeAt(30, 178, 38), 4, 2, 2, windows(), 10, SHINE()).pillar(placeAt(30, 178, 42), 3, 2.4, 0.2, '#b4463a', 10);
     for (let i = 0; i < 26; i++) {
       const [angle, radius] = [-42 + (i * 37) % 86, 166 + ((i * 53) % 32)];
       painter.box(angle, radius, 6, [9, 7, 8], '#f1e2c6');
@@ -157,7 +176,7 @@ const PAINT: Record<Landmark, (painter: Painter) => void> = {
     painter.box(degrees, radius, 0, [104, 9, 15], '#ffffff');
     for (let deck = 0; deck < 5; deck++) {
       painter.box(degrees, radius, 9 + deck * 4, [86 - deck * 9, 3.6, 13], '#ffffff');
-      painter.box(degrees, radius - 6.7, 10 + deck * 4, [82 - deck * 9, 1.5, 0.3], windows(), true);
+      painter.box(degrees, radius - 6.7, 10 + deck * 4, [82 - deck * 9, 1.5, 0.3], windows(), SHINE());
     }
     painter.box(degrees, radius, 0, [105, 1.6, 15.4], '#1f5fa8');
     const funnel = placeAt(degrees, radius, 29).add(placeAt(degrees + 90, 16));
@@ -172,7 +191,7 @@ const PAINT: Record<Landmark, (painter: Painter) => void> = {
   lighthouse(painter) {
     const foot = placeAt(38, 216);
     for (let i = 0; i < 6; i++) painter.pillar(foot.clone().setY(i * 8), 8, 4.2 - i * 0.2, 4 - i * 0.2, i % 2 ? '#ffffff' : '#cf3b34', 12);
-    painter.pillar(foot.clone().setY(48), 5, 3.4, 3.4, windows(), 12, true).pillar(foot.clone().setY(53), 4, 4, 0.3, '#cf3b34', 12);
+    painter.pillar(foot.clone().setY(48), 5, 3.4, 3.4, windows(), 12, SHINE()).pillar(foot.clone().setY(53), 4, 4, 0.3, '#cf3b34', 12);
     for (let i = 0; i < 9; i++) {
       const boat = placeAt(52 + i * 9, 228 + ((i * 29) % 60));
       painter.pillar(boat, 1.3, 1.2, 2.4, i % 2 ? '#2f7fc2' : '#d9a22e', 4);
@@ -182,69 +201,80 @@ const PAINT: Record<Landmark, (painter: Painter) => void> = {
   // The members' building: glass boxes and white balconies between the tiers.
   clubhouse(painter) {
     for (let i = -4; i <= 4; i++) {
-      painter.box(i * 5, 110.4, 25.3, [9, 2.4, 1], windows(), true);
+      painter.box(i * 5, 110.4, 25.3, [9, 2.4, 1], windows(), SHINE());
       painter.box(i * 5, 98.8, 12.2, [8.4, 0.9, 1.4], '#ffffff');
     }
     painter.box(0, 132, 0, [74, 30, 9], '#f3ede0');
     for (let i = -5; i <= 5; i++) painter.box(i * 2.9, 137, 0, [1.6, 27, 1.6], '#ffffff');
   },
   threeTierPavilion(painter) {
-    for (let i = -6; i <= 6; i++) painter.box(i * 4.2, 114.6, 27.8, [7.2, 2.8, 0.8], windows(), true);
+    for (let i = -6; i <= 6; i++) painter.box(i * 4.2, 114.6, 27.8, [7.2, 2.8, 0.8], windows(), SHINE());
   },
 };
 
 export function landmarks(ground: Ground): THREE.Object3D[] {
   const painter = new Painter();
   for (const name of ground.landmarks) PAINT[name](painter);
-  const mesh = painter.mesh();
-  return mesh ? [mesh] : [];
+  return painter.meshes();
 }
 
-/** The same bumps every time, so that a mountain never changes its shape. */
-const bumps = (at: number, seed: number) =>
-  0.5 + 0.24 * Math.sin(at * 7.1 + seed) + 0.16 * Math.sin(at * 17.3 + seed * 2.1) + 0.1 * Math.sin(at * 39.7 + seed * 3.7) + 0.05 * Math.sin(at * 83.1 + seed);
+/** Bumps that are the same every time, so that a mountain never changes its shape. */
+function rough(x: number, y: number): number {
+  const at = (i: number, j: number) => {
+    const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const [u, v] = [smoothstep(x - i, 0, 1), smoothstep(y - j, 0, 1)];
+  return lerp(lerp(at(i, j), at(i + 1, j), u), lerp(at(i, j + 1), at(i + 1, j + 1), u), v);
+}
+const bumps = (x: number, y: number, octaves = 5) => {
+  let [sum, share, total] = [0, 1, 0];
+  for (let i = 0; i < octaves; i++, share *= 0.52) {
+    sum += rough(x * 2 ** i + i * 17, y * 2 ** i + i * 9) * share;
+    total += share;
+  }
+  return sum / total;
+};
+/** Sharp crests, as on high mountains. */
+const crests = (x: number, y: number) => {
+  let [sum, share, total] = [0, 1, 0];
+  for (let i = 0; i < 6; i++, share *= 0.5) {
+    sum += (1 - Math.abs(rough(x * 2 ** i + i * 13, y * 2 ** i + i * 7) * 2 - 1)) ** 1.6 * share;
+    total += share;
+  }
+  return sum / total;
+};
 
 export function hills(ground: Ground): THREE.Object3D[] {
   return (ground.hills ?? []).map(({ arc: [from, to], kind, height }, index) => {
-    const across = Math.round((to - from) * 1.1);
-    const up = 9;
-    const [near, far] = kind === 'green' ? [335, 420] : [385, 466];
-    const ridge = (part: number) => {
-      const ends = smoothstep(part, 0, 0.16) * (1 - smoothstep(part, 0.84, 1));
+    const across = Math.round((to - from) * 1.6);
+    const up = kind === 'snow' || kind === 'table' ? 34 : 20;
+    const [near, far] = kind === 'green' ? [335, 440] : kind === 'dry' ? [385, 480] : [380, 520];
+    /** How high the land is at a place: along the arc and from the near edge to the far one. */
+    const landAt = (part: number, rise: number) => {
       const degrees = lerp(from, to, part);
-      if (kind !== 'table') return ends * height * (kind === 'snow' ? 0.55 + 0.75 * Math.abs(bumps(part * 3.2, index + 2) - 0.42) * 1.6 : bumps(part * 2, index + 4) + 0.2);
+      const ends = smoothstep(part, 0, 0.16) * (1 - smoothstep(part, 0.84, 1));
+      const [x, y] = [degrees * 0.075 + index * 31, rise * 2.4];
+      if (kind === 'snow') return ends * height * rise ** 0.9 * (0.42 + 0.95 * crests(x * 1.15, y * 1.1));
+      if (kind === 'green') return ends * height * Math.sin(Math.min(1, rise * 1.25) * 1.5708) * (0.35 + 0.95 * bumps(x * 1.2, y * 0.6));
+      if (kind === 'dry') return ends * height * rise ** 0.8 * (0.3 + 0.95 * crests(x * 1.3, y * 0.9));
       // Flat on top, with the point of Devil's Peak on the left and Lion's Head on the right.
       const table = smoothstep(degrees, -34, -27) * (1 - smoothstep(degrees, 22, 30));
       const devil = Math.max(0, 1 - Math.abs(degrees - 44) / 15) * 0.93;
       const lion = Math.max(0, 1 - Math.abs(degrees + 53) / 10) * 0.62;
-      return ends * height * Math.max(table * (0.97 + bumps(part * 4, 1) * 0.05), devil, lion, 0.22 + bumps(part * 3, 5) * 0.12);
+      const top = Math.max(table, devil, lion, 0.2);
+      // Green slopes at the foot, then the cliff.
+      const buttress = 0.13 * (crests(x * 4.5, y * 0.4) - 0.5);
+      const cliff = smoothstep(rise + buttress, 0.52, 0.72);
+      return ends * height * Math.min(top * (0.97 + bumps(x * 3, 4) * 0.04), top * (0.42 * smoothstep(rise, 0, 0.6) + 0.58 * cliff) + (crests(x * 3, y * 3) - 0.5) * 0.07 * (1 - cliff));
     };
     const places: number[] = [];
-    const colours: number[] = [];
-    const tint = {
-      snow: ['#4d7a4c', '#75808c', '#f7faff'],
-      green: ['#5b8f4c', '#6d9c55', '#86ad66'],
-      table: ['#5e8c50', '#8d8a80', '#a89f92'],
-      dry: ['#a7955f', '#b99a68', '#c9aa7a'],
-    }[kind].map((hex) => toned(hex, kind === 'snow' ? 0.35 : 0.6));
-    const air = new THREE.Color(COLOURS.fog);
-    const vertex = (i: number, j: number) => {
-      const part = i / across;
-      const rise = j / up;
-      const rough = bumps(part * 9 + j * 0.7, 3) - 0.5;
-      const radius = lerp(near, far, kind === 'table' ? rise ** 2.4 : rise) + rough * 26 * Math.sin(Math.PI * rise);
-      const at = placeAt(lerp(from, to, part) + rough * 0.8, radius, ridge(part) * rise);
-      places.push(at.x, at.y - 0.4, at.z);
-      const share = at.y / height + rough * 0.22;
-      const colour = share < 0.42 ? tint[0]!.clone().lerp(tint[1]!, smoothstep(share, 0.2, 0.42)) : tint[1]!.clone().lerp(tint[2]!, smoothstep(share, kind === 'snow' ? 0.46 : 0.5, kind === 'snow' ? 0.6 : 0.95));
-      // Ridges in the light and gullies in the shade, and the air in between.
-      colour.multiplyScalar(0.62 + 0.75 * bumps(part * (kind === 'table' ? 16 : 11) + rise * 0.8, 6)).lerp(air, 0.24);
-      colours.push(colour.r, colour.g, colour.b);
-    };
     const faces: number[] = [];
     for (let i = 0; i <= across; i++) {
       for (let j = 0; j <= up; j++) {
-        vertex(i, j);
+        const at = placeAt(lerp(from, to, i / across), lerp(near, far, j / up), landAt(i / across, j / up));
+        places.push(at.x, at.y - 0.4, at.z);
         if (i === across || j === up) continue;
         const a = i * (up + 1) + j;
         faces.push(a, a + 1, a + up + 1, a + 1, a + up + 2, a + up + 1);
@@ -252,8 +282,25 @@ export function hills(ground: Ground): THREE.Object3D[] {
     }
     const shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
-    shape.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
     shape.setIndex(faces);
-    return new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+    shape.computeVertexNormals();
+    // Grass where it is flat, rock where it is steep, snow where it is high.
+    const tint = { snow: ['#3f6b3c', '#59606b', '#f4f8ff'], green: ['#3f6f33', '#55803f', '#6f9450'], table: ['#4f7a40', '#8b8478', '#a39b8d'], dry: ['#8a7a4c', '#a88a5c', '#bd9c6c'] }[kind].map((hex) => toned(hex, 0.8));
+    const air = new THREE.Color(COLOURS.fog);
+    const normals = shape.getAttribute('normal');
+    const colours: number[] = [];
+    for (let i = 0; i < normals.count; i++) {
+      const [x, y, z] = [places[i * 3]!, places[i * 3 + 1]!, places[i * 3 + 2]!];
+      const level = Math.abs(normals.getY(i));
+      const mottle = bumps(x * 0.06 + 50, z * 0.06 + y * 0.05, 3) - 0.5;
+      const share = y / height;
+      const colour = tint[0]!.clone().lerp(tint[1]!, smoothstep(kind === 'snow' ? share + mottle * 0.3 : 1 - level + mottle * 0.25, kind === 'snow' ? 0.16 : 0.2, kind === 'snow' ? 0.36 : 0.5));
+      if (kind === 'snow') colour.lerp(tint[2]!, smoothstep(share + mottle * 0.3 + (level - 0.6) * 0.55, 0.36, 0.52));
+      else colour.lerp(tint[2]!, smoothstep(share + mottle * 0.4, 0.45, 0.95) * 0.7);
+      colour.multiplyScalar(0.85 + mottle * 0.7).lerp(air, COLOURS.isDay ? 0.2 : 0.1);
+      colours.push(colour.r, colour.g, colour.b);
+    }
+    shape.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    return new THREE.Mesh(shape, matter({ side: THREE.DoubleSide, fog: false, roughness: 0.95 }, 0.12));
   });
 }

@@ -5,8 +5,9 @@ import type { VenueId } from '@cricket/venues';
 import { COLOURS, paintFor } from './palette';
 import { Arena, Wicket } from './arena';
 import { spot, textureOf } from './canvas';
-import { GROUNDS } from './grounds';
-import { placeAt, toned } from './painter';
+import { addLight, Lens } from './daylight';
+import { GROUNDS, type Ground } from './grounds';
+import { Painter, placeAt } from './painter';
 import { clearanceOf } from './stands';
 import { ballAt, BOUNDARY, CREASE, fieldFor, planFor, STUMPS, type Plan, type Point } from './choreography';
 import { Figure, SHOTS } from './figure';
@@ -88,7 +89,8 @@ export class Stadium {
   private partner = new Figure('batter', 4);
   private umpires = [new Figure('umpire', 6), new Figure('umpire', 2)];
   private field = fieldFor(0);
-  private shadows: THREE.InstancedMesh;
+  private shadow: THREE.Mesh;
+  private lens: Lens;
   private ball: THREE.Mesh;
   private halo: THREE.Sprite;
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
@@ -119,31 +121,25 @@ export class Stadium {
     private options: { isLight: boolean; isCalm: boolean; isDay: boolean; venue: VenueId },
   ) {
     paintFor(options.isDay);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.quality = Math.min(devicePixelRatio, options.isLight ? 1.75 : 2);
+    // The lens smooths the edges itself.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.quality = Math.min(devicePixelRatio, options.isLight ? 1.6 : 2);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     const ground = GROUNDS[options.venue];
     this.clearance = clearanceOf(ground);
     this.arena = new Arena(ground, options.isLight);
     const { scene } = this;
-    scene.fog = new THREE.Fog(COLOURS.fog, 280, options.isDay ? 1000 : 760);
+    scene.fog = new THREE.Fog(COLOURS.fog, 280, options.isDay ? 1100 : 900);
+    addLight(scene, this.renderer, ground.land.soil, options.isLight);
+    this.lens = new Lens(this.renderer, scene, this.camera);
     scene.add(this.arena.group, this.wickets.striker.group, this.wickets.bowler.group, this.sparks.points, this.flames.group);
-    scene.add(new THREE.HemisphereLight('#d6d0ff', '#2f6a33', 1.7));
-    // Two banks of lamps, so that nobody has a black side.
-    for (const [x, z, power] of [[60, -70, 2.1], [-70, 50, 1.3]] as const) {
-      const light = new THREE.DirectionalLight('#ffffff', power);
-      light.position.set(x, 60, z);
-      scene.add(light);
-    }
     for (const figure of this.people()) scene.add(figure.root);
 
-    // Four soft shadows each, as under four floodlights.
-    const shadow = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.42);
-    this.shadows = new THREE.InstancedMesh(shadow, new THREE.MeshBasicMaterial({ map: spot('rgba(0,12,4,.5)', 'rgba(0,12,4,0)'), transparent: true, depthWrite: false }), this.people().length * 4 + 1);
-    this.shadows.frustumCulled = false;
-    this.shadows.renderOrder = 1;
-    scene.add(this.shadows);
+    // Under the ball. The players throw their own.
+    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: spot('rgba(0,12,4,.6)', 'rgba(0,12,4,0)'), transparent: true, depthWrite: false }));
+    this.shadow.renderOrder = 1;
+    scene.add(this.shadow);
 
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: spot('rgba(255,255,255,.9)', 'rgba(200,255,46,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -154,28 +150,40 @@ export class Stadium {
     this.screen.width = 1024;
     this.screen.height = 512;
     this.screenTexture = textureOf(this.screen);
-    const { at, radius, height, hang } = ground.screens;
-    for (const angle of at) {
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(27, 13.5), new THREE.MeshBasicMaterial({ map: this.screenTexture, toneMapped: false }));
-      const dark = new THREE.MeshBasicMaterial({ color: toned('#6d7690') });
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(28, 14.5, 0.8), dark);
-      frame.position.z = -0.5;
-      face.add(frame);
-      face.position.copy(placeAt(angle, radius, height));
-      face.lookAt(0, 8, 0);
-      scene.add(face);
-      if (hang) continue;
-      for (const side of [-8, 8]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(1, height, 1), new THREE.MeshBasicMaterial({ color: toned('#8a92a3') }));
-        leg.position.copy(placeAt(angle, radius + 1.2, height / 2)).add(placeAt(angle + 90, side));
-        scene.add(leg);
-      }
-    }
+    this.addScreens(ground.screens);
     if (options.isCalm) this.intro = INTRO_SECONDS;
     this.takeGuard(true);
     this.setTeams('#0a4bd1', '#b03c0c', '', '');
     this.setScreen({ title: 'KRIKBUZZ LIVE', score: '', line: '' });
     this.addDragging();
+  }
+
+  /** Big screens, in a frame with beams at the back and a walkway below. */
+  private addScreens({ at, radius, height, hang }: Ground['screens']) {
+    const picture = new THREE.MeshBasicMaterial({ map: this.screenTexture, color: new THREE.Color('#ffffff').multiplyScalar(this.options.isDay ? 0.95 : 1.15) });
+    const painter = new Painter({ roughness: 0.5, metalness: 0.2 });
+    for (const angle of at) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(27, 13.5), picture);
+      face.position.copy(placeAt(angle, radius, height));
+      face.lookAt(0, 8, 0);
+      face.updateMatrix();
+      this.scene.add(face);
+      const box = (x: number, y: number, z: number, size: [number, number, number], colour: string) => painter.add(new THREE.BoxGeometry(...size).translate(x, y, z).applyMatrix4(face.matrix), colour);
+      box(0, 0, -0.55, [28.2, 14.7, 1], '#20242f');
+      box(0, 7.6, -0.2, [28.8, 0.5, 1.9], '#c9ced8');
+      box(0, -7.6, 0, [28.8, 0.3, 2.6], '#c9ced8');
+      for (let i = -4; i <= 4; i++) box(i * 3.3, 0, -1.35, [0.25, 14.4, 0.7], '#8a92a3');
+      for (const y of [-4.6, 0, 4.6]) box(0, y, -1.5, [28, 0.25, 0.4], '#8a92a3');
+      if (hang) {
+        for (const x of [-10, 10]) box(x, 11, -0.6, [0.2, 7, 0.2], '#c9ced8');
+        continue;
+      }
+      for (const side of [-9, 9]) {
+        for (const back of [1.6, 5]) painter.bar(placeAt(angle, radius + back).add(placeAt(angle + 90, side)), placeAt(angle, radius + 1.6, height + (back > 2 ? 2 : 6)).add(placeAt(angle + 90, side)), 0.4, '#aeb5c2', 8);
+        for (let y = 4; y < height - 4; y += 6) painter.bar(placeAt(angle, radius + 1.6, y).add(placeAt(angle + 90, side)), placeAt(angle, radius + 1.6, y + 6).add(placeAt(angle + 90, -side)), 0.18, '#aeb5c2');
+      }
+    }
+    this.scene.add(...painter.meshes());
   }
 
   private people(): Figure[] {
@@ -297,15 +305,14 @@ export class Stadium {
       return tube;
     });
     if (pieces.length === 0) return;
-    this.shots = new THREE.Mesh(mergeGeometries(pieces), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, toneMapped: false }));
+    this.shots = new THREE.Mesh(mergeGeometries(pieces), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 }));
     pieces.forEach((piece) => piece.dispose());
     this.scene.add(this.shots);
   }
 
   resize(width: number, height: number) {
     this.size = { width: Math.max(1, width), height: Math.max(1, height) };
-    this.renderer.setPixelRatio(this.quality);
-    this.renderer.setSize(this.size.width, this.size.height, false);
+    this.lens.resize(this.size.width, this.size.height, this.quality);
     this.camera.aspect = this.size.width / this.size.height;
     // The buttons cover the bottom of the picture, which on a phone is much of it.
     const covered = Math.min(this.size.height * 0.16, 52);
@@ -330,6 +337,7 @@ export class Stadium {
     this.slow = damp(this.slow, seconds, 0.8, seconds);
     if (this.clock > 3 && this.slow > 1 / 38 && this.quality > 0.8) {
       this.quality = Math.max(0.8, this.quality - 0.3);
+      if (this.quality < 1.2) this.lens.giveUpGlow();
       this.slow = 0;
       this.resize(this.size.width, this.size.height);
     }
@@ -341,17 +349,19 @@ export class Stadium {
     this.scene.traverse((item) => {
       if (!(item instanceof THREE.Mesh || item instanceof THREE.Points || item instanceof THREE.LineSegments)) return;
       item.geometry.dispose();
-      for (const material of [item.material].flat() as (THREE.Material & { map?: THREE.Texture | null })[]) {
-        material.map?.dispose();
+      for (const material of [item.material].flat() as THREE.Material[]) {
+        for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
         material.dispose();
       }
     });
+    this.scene.environment?.dispose();
+    this.lens.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    this.lens.render();
   }
 
   private begin(ball: SceneBall, onReveal: (() => void) | undefined, within: number, isReplay: boolean) {
@@ -399,7 +409,7 @@ export class Stadium {
     this.arena.update(real, this.size.height * this.quality * (1 / Math.tan((this.camera.fov * Math.PI) / 360)) * 0.5);
     this.sparks.update(real);
     this.flames.update(real, this.clock);
-    this.moveShadows();
+    this.moveShadow();
     this.moveCamera(real);
     this.tag();
   }
@@ -673,25 +683,11 @@ export class Stadium {
     this.scene.add(this.trail);
   }
 
-  private moveShadows() {
-    const helper = new THREE.Object3D();
-    let i = 0;
-    for (const { root } of this.people()) {
-      for (const turn of [0.5, 2.1, 3.7, 5.2]) {
-        helper.position.set(root.position.x, 0.035 + i * 0.0002, root.position.z);
-        helper.rotation.set(0, turn, 0);
-        helper.scale.set(0.75, 1, 2);
-        helper.updateMatrix();
-        this.shadows.setMatrixAt(i++, helper.matrix);
-      }
-    }
+  private moveShadow() {
     const { x, z } = this.ball.position;
-    helper.position.set(x, 0.05, z - 0.42 * 0.5);
-    helper.rotation.set(0, 0, 0);
-    helper.scale.setScalar(this.ball.visible ? 0.5 : 0);
-    helper.updateMatrix();
-    this.shadows.setMatrixAt(i, helper.matrix);
-    this.shadows.instanceMatrix.needsUpdate = true;
+    this.shadow.visible = this.ball.visible;
+    this.shadow.position.set(x, 0.05, z);
+    this.shadow.scale.setScalar(0.5);
   }
 
   private wantedShot(): Shot {
@@ -851,7 +847,7 @@ class Sparks {
     const shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.BufferAttribute(this.places, 3));
     shape.setAttribute('color', new THREE.BufferAttribute(this.colours, 3));
-    this.points = new THREE.Points(shape, new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(255,255,255,0)'), size: 1.9, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.points = new THREE.Points(shape, new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(255,255,255,0)'), size: 1.9, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.points.frustumCulled = false;
     this.points.visible = false;
   }
