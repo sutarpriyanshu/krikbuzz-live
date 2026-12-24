@@ -5,7 +5,7 @@ import { request } from '../api';
 import { saved } from './saved';
 import type { Ball, ChatMessage, FeedSnapshot, InningsSummary, Leaderboard, LiveData, MatchInfo } from './types';
 
-/** A ball is due every 2.5 seconds, so a quiet socket has died without telling us. */
+/** A ball is due every 2.5 to 3.5 seconds, so a quiet socket has died without telling us. */
 const SILENCE_MS = 10_000;
 const MAX_RETRY_MS = 10_000;
 /** Browsers often claim to be online when nothing gets through. After this many tries, don't believe it. */
@@ -243,6 +243,9 @@ export class MatchFeed {
 
   private watchForSilence() {
     clearTimeout(this.silenceTimer);
+    const { data } = this.snapshot;
+    // Nothing more comes from a league match that is over, except the odd chat message.
+    if (data?.isOnce && data.state.result) return;
     this.silenceTimer = window.setTimeout(() => this.scheduleReconnect(this.connect), SILENCE_MS);
   }
 
@@ -268,6 +271,7 @@ function buildData(match: MatchInfo, balls: Ball[]): LiveData {
   const loop = balls[0]?.loop ?? match.loop;
   const isSameLoop = loop === match.loop;
   const empty: LiveData = {
+    isOnce: match.isOnce,
     loop,
     lastSeq: balls[0] ? balls[0].seq - 1 : match.lastSeq,
     state: startMatch(isSameLoop ? match.fixture : fixtureFor(loop)),

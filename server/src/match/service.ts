@@ -1,14 +1,16 @@
-import { and, asc, desc, eq, gt, gte, isNotNull, lt, lte, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte, max, sql } from 'drizzle-orm';
 import { BUCKETS, finishedOverRuns, pointsFor, type Bucket } from '../cricket/predictions.js';
 import { applyDelivery, currentInnings, scoreOf, startMatch, totalRuns } from '../cricket/scoring.js';
 import { nextDelivery, type ForcedEvent, type Random } from '../cricket/simulator.js';
 import { fixtureFor } from '../cricket/teams.js';
-import type { MatchState } from '../cricket/types.js';
+import type { Fixture, MatchState } from '../cricket/types.js';
 import type { Db, Transaction } from '../db/client.js';
 import { balls, matches, matchLoops, overResults, type Ball, type Match } from '../db/schema.js';
 import { ApiError } from '../errors.js';
 
 export const DEMO_MATCH_ID = 'demo';
+/** Finished matches stay a while for fans who open them, but not for ever. */
+const MAX_SNAPSHOTS = 40;
 const KEEP_BALLS_FOR = sql`interval '7 days'`;
 
 export interface BallMessage extends Omit<Ball, 'bowledAt'> {
@@ -71,8 +73,20 @@ export class MatchService {
     await this.db.insert(matches).values({ id: DEMO_MATCH_ID, title: 'Krikbuzz T20 Demo' }).onConflictDoNothing();
   }
 
+  /** Creates a match that is played once, ready for its first ball. */
+  async create(tx: Transaction, match: { id: string; title: string; fixture: Fixture }) {
+    const { id, title, fixture } = match;
+    await tx.insert(matches).values({ id, title, loop: 1, isOnce: true });
+    await tx.insert(matchLoops).values({ matchId: id, loop: 1, fixture, firstSeq: 1 });
+  }
+
+  /** Every match that is on, the demo match first. */
   async list(): Promise<LiveMatch[]> {
-    const ids = await this.db.select({ id: matches.id }).from(matches).orderBy(asc(matches.id));
+    const ids = await this.db
+      .select({ id: matches.id })
+      .from(matches)
+      .where(isNull(matches.endedAt))
+      .orderBy(desc(eq(matches.id, DEMO_MATCH_ID)), asc(matches.id));
     return Promise.all(ids.map(({ id }) => this.get(id)));
   }
 
@@ -117,11 +131,11 @@ export class MatchService {
   }
 
   /** Reads the match and stops any ball from being bowled until the transaction ends. */
-  async hold(tx: Transaction, matchId: string): Promise<{ loop: number; state: MatchState }> {
+  async hold(tx: Transaction, matchId: string): Promise<{ loop: number; state: MatchState; isEnded: boolean }> {
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('share');
     if (!match) throw matchNotFound();
     const { loop, state } = await this.sync(tx, match);
-    return { loop, state };
+    return { loop, state, isEnded: match.endedAt !== null };
   }
 
   /**
@@ -177,6 +191,7 @@ export class MatchService {
       const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update');
       if (!match) throw matchNotFound();
 
+      if (match.endedAt) throw matchOver();
       let { loop } = match;
       let { state } = await this.sync(tx, match);
       if (loop === 0 || state.result) {
@@ -192,7 +207,8 @@ export class MatchService {
       const score = scoreOf(state.innings[inningsIndex]!);
 
       const [ball] = await tx.insert(balls).values({ matchId, seq, loop, ...delivery, score }).returning();
-      await tx.update(matches).set({ loop, lastSeq: seq }).where(eq(matches.id, matchId));
+      const endedAt = match.isOnce && state.result ? sql`now()` : null;
+      await tx.update(matches).set({ loop, lastSeq: seq, endedAt }).where(eq(matches.id, matchId));
       const { innings, over } = delivery;
       const runs = finishedOverRuns(state, { innings, over });
       if (runs !== null) {
@@ -255,19 +271,28 @@ export class MatchService {
 
   private remember(matchId: string, snapshot: Snapshot) {
     const known = this.snapshots.get(matchId);
-    if (!known || snapshot.seq > known.seq) this.snapshots.set(matchId, snapshot);
+    if (!known || snapshot.seq > known.seq) {
+      // Set again at the end, so the first one is always the least used.
+      this.snapshots.delete(matchId);
+      this.snapshots.set(matchId, snapshot);
+      if (this.snapshots.size > MAX_SNAPSHOTS) this.snapshots.delete(this.snapshots.keys().next().value!);
+    }
   }
 }
+
+export const matchOver = () => new ApiError(409, 'match_over', 'This match is over.');
 
 export const matchNotFound = () => new ApiError(404, 'match_not_found', 'There is no match with this id.');
 
 /** The parts of a match that a scoreboard needs. */
-export function toMatchSummary({ id, title, loop, lastSeq, state }: LiveMatch) {
+export function toMatchSummary({ id, title, loop, lastSeq, state, isOnce, endedAt }: LiveMatch) {
   const { battingFirst, bowlingFirst } = state.fixture;
   return {
     id,
     title,
-    status: 'live' as const,
+    status: endedAt ? ('finished' as const) : ('live' as const),
+    /** Played once, rather than again and again like the demo match. */
+    isOnce,
     loop,
     lastSeq,
     teams: [battingFirst, bowlingFirst].map(({ name, short }) => ({ name, short })),

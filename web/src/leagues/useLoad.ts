@@ -13,7 +13,8 @@ export interface Loaded<T> {
   retry: () => void;
 }
 
-export function useLoad<T>(path: string): Loaded<T> {
+/** With `refreshMs`, the page also asks again that often, as long as it can be seen. */
+export function useLoad<T>(path: string, refreshMs?: number): Loaded<T> {
   const [state, setState] = useState<{ path: string; data: T | null; error: string }>({ path, data: null, error: '' });
   const [attempt, setAttempt] = useState(0);
 
@@ -29,6 +30,17 @@ export function useLoad<T>(path: string): Loaded<T> {
     );
     return () => void (isCurrent = false);
   }, [path, attempt]);
+
+  useEffect(() => {
+    if (!refreshMs) return;
+    const refresh = () => document.visibilityState === 'visible' && setAttempt((n) => n + 1);
+    const timer = setInterval(refresh, refreshMs);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [refreshMs]);
 
   const retry = useCallback(() => {
     setState({ path, data: null, error: '' });

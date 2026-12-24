@@ -60,8 +60,8 @@ export class SummaryService {
     return summary;
   }
 
-  /** Called once for every innings that ends. `state` is the match just after its last ball. */
-  async write(matchId: string, loop: number, innings: 1 | 2, state: MatchState): Promise<InningsSummary> {
+  /** Called once for every innings that ends. `state` is the match just after its last ball. `isPlain` leaves the AI out. */
+  async write(matchId: string, loop: number, innings: 1 | 2, state: MatchState, isPlain = false): Promise<InningsSummary> {
     const inn = state.innings[innings - 1]!;
     // Leaves out the innings that hasn't started and earlier matches.
     const ended = { ...state, innings: state.innings.slice(0, innings) };
@@ -69,7 +69,7 @@ export class SummaryService {
       ({ topic }) => state.result !== null || (topic !== 'result' && topic !== 'chase' && topic !== 'atCrease'),
     );
     const plain = plainSummary(facts, inn.battingTeam);
-    const words = await this.askAi(facts, plain).catch(() => null);
+    const words = isPlain ? null : await this.askAi(facts, plain).catch(() => null);
     const summary: InningsSummary = {
       matchId,
       loop,

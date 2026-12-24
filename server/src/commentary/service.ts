@@ -110,6 +110,14 @@ export class CommentaryService {
     this.schedule();
   }
 
+  /** For the league matches: a line the AI wrote for a ball of the same kind, so they cost nothing from the free limit. */
+  reuse(ball: BallMessage) {
+    this.library
+      .find(ball)
+      .then((text) => (text ? this.store(ball.matchId, [{ seq: ball.seq, text }]) : undefined))
+      .catch(this.options.onError);
+  }
+
   close() {
     clearTimeout(this.timer);
   }
@@ -202,7 +210,10 @@ export class CommentaryService {
     this.waiting = [...again, ...this.waiting].sort((a, b) => a.ball.seq - b.ball.seq).slice(-MAX_WAITING);
     if (lines.length === 0) return;
 
-    const { matchId } = group[0]!.ball;
+    await this.store(group[0]!.ball.matchId, lines);
+  }
+
+  private async store(matchId: string, lines: CommentaryMessage['lines']) {
     const rows = sql.join(lines.map(({ seq, text }) => sql`(${seq}::int, ${text}::text)`), sql`, `);
     await this.db
       .update(balls)

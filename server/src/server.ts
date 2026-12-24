@@ -13,14 +13,18 @@ import { prepareForecast } from './cricket/forecast.js';
 import { connect, runMigrations } from './db/client.js';
 import { startLeagueLoads } from './leagues/loader.js';
 import { LeagueService } from './leagues/service.js';
-import { startDemo } from './match/runner.js';
-import { MatchService } from './match/service.js';
+import { startBowling } from './match/runner.js';
+import { DEMO_MATCH_ID, MatchService } from './match/service.js';
 import { PredictionService } from './predictions/service.js';
 import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
+import { SuperLeague } from './superLeague/service.js';
 import { WhatIfService } from './whatIf/service.js';
+
+/** League matches run a little slower than the demo match, which saves database writes. */
+const LEAGUE_PACE = 1.4;
 
 /** Starts one complete server: API, WebSocket hub and the ball simulator. */
 export async function startServer(config: Config, options: { ai?: Ai } = {}) {
@@ -33,11 +37,12 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     onBall: (ball, before, after) => {
       bus.publish(ball);
       // Everything from here on happens after fans have the ball.
-      commentary.add(ball, before, after);
+      if (ball.matchId === DEMO_MATCH_ID) commentary.add(ball, before, after);
+      else commentary.reuse(ball);
       if (ball.wicket) alerts.onWicket(ball, after).catch((error) => app.log.error(error, 'Wicket alerts were not sent'));
       if (after.innings[ball.innings - 1]!.closed) {
         summaries
-          .write(ball.matchId, ball.loop, ball.innings, after)
+          .write(ball.matchId, ball.loop, ball.innings, after, ball.matchId !== DEMO_MATCH_ID)
           .catch((error) => app.log.error(error, 'The innings summary was not written'));
       }
     },
@@ -51,7 +56,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const predictions = new PredictionService(db, matches);
   const alerts = new AlertService(db, matches, config.SITE_URL);
   const spectators = {
-    isWatched: () => hub.viewers > 0 || bus.isWatchedElsewhere,
+    isWatched: () => hub.viewersOf(DEMO_MATCH_ID) > 0 || bus.isWatchedElsewhere,
     publish: (event: MatchEvent) => bus.publish(event),
     onError: (error: unknown) => app.log.error(error, 'Commentary was not stored'),
   };
@@ -59,6 +64,8 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const summaries = new SummaryService(db, ai, spectators);
   const ask = new AskService(matches, ai);
   const leagues = new LeagueService(db);
+  const leagueIntervalMs = config.BALL_INTERVAL_MS * LEAGUE_PACE;
+  const superLeague = new SuperLeague(db, matches, { ballMs: leagueIntervalMs });
   const whatIf = new WhatIfService(matches, ai);
   // Done before the first ball, because it holds everything else up for a moment.
   prepareForecast();
@@ -79,6 +86,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     alerts,
     whatIf,
     leagues,
+    superLeague,
     status: async () => ({
       instance: bus.instance,
       realtime: bus.mode,
@@ -93,19 +101,25 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   });
   const bus = new Bus(config.REDIS_URL, app.log);
   bus.onEvent((event) => hub.receive(event));
-  const viewerReports = setInterval(() => bus.reportViewers(hub.viewers), 5000);
+  const viewerReports = setInterval(() => bus.reportViewers(hub.viewersOf(DEMO_MATCH_ID)), 5000);
   const sockets = serveSockets(app.server, hub, (error) => app.log.error(error, 'WebSocket error'));
 
   await app.listen({ host: config.HOST, port: config.PORT });
   chat.recheckRecent().catch((error) => app.log.error(error, 'Chat messages were not rechecked'));
-  const demo = startDemo({ pool, service: matches, intervalMs: config.BALL_INTERVAL_MS, log: app.log });
+  const bowling = startBowling({
+    pool,
+    service: matches,
+    intervalMs: config.BALL_INTERVAL_MS,
+    league: { service: superLeague, intervalMs: leagueIntervalMs },
+    log: app.log,
+  });
 
   const loads = startLeagueLoads({ pool, db, url: config.LEAGUE_DATA_URL, log: app.log });
 
   return {
     port: (app.server.address() as AddressInfo).port,
     async close() {
-      await Promise.all([demo.stop(), loads.stop()]);
+      await Promise.all([bowling.stop(), loads.stop()]);
       clearInterval(viewerReports);
       commentary.close();
       sockets.close();

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, runMigrations } from '../src/db/client.js';
 import { balls, matches, matchLoops, overResults } from '../src/db/schema.js';
-import { startDemo } from '../src/match/runner.js';
+import { startBowling } from '../src/match/runner.js';
 import { DEMO_MATCH_ID, MatchService } from '../src/match/service.js';
 
 const { pool, db } = connect(process.env.TEST_DATABASE_URL!);
@@ -62,9 +62,9 @@ it('lets one server bowl at a time and hands over when it stops', async () => {
   const log = (name: string) => ({ info: () => leaders.push(name), error: () => {} });
   const service = new MatchService(db);
   await service.ensureDemo();
-  const first = startDemo({ pool, service, intervalMs: 50, log: log('first') });
+  const first = startBowling({ pool, service, intervalMs: 50, log: log('first') });
   await expect.poll(() => leaders).toEqual(['first']);
-  const second = startDemo({ pool, service: new MatchService(db), intervalMs: 50, log: log('second') });
+  const second = startBowling({ pool, service: new MatchService(db), intervalMs: 50, log: log('second') });
   await new Promise((resolve) => setTimeout(resolve, 1200));
   expect(leaders).toEqual(['first']);
 

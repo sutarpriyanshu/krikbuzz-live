@@ -1,7 +1,10 @@
 import type { InningsSummary, LiveData } from './types';
 
 /** Change the number whenever the shape of the stored data changes. */
-const keyFor = (matchId: string) => `krikbuzz.match.2.${matchId}`;
+const PREFIX = 'krikbuzz.match.2.';
+const keyFor = (matchId: string) => PREFIX + matchId;
+/** Kept with the match that was open last. More would soon fill the phone's storage. */
+const DEMO_KEY = keyFor('demo');
 
 interface SavedMatch {
   data: LiveData;
@@ -12,6 +15,9 @@ interface SavedMatch {
 export const saved = {
   write(matchId: string, match: SavedMatch) {
     try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(PREFIX) && key !== DEMO_KEY && key !== keyFor(matchId)) localStorage.removeItem(key);
+      }
       localStorage.setItem(keyFor(matchId), JSON.stringify(match));
     } catch {
       // The phone's storage is full or switched off. Only the offline scorecard is lost.

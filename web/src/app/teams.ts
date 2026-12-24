@@ -1,9 +1,13 @@
-/** The teams of the live match. Like the kits below, dark enough for white text. */
+/** The invented teams. Like the kits below, dark enough for white text. */
 const LIVE_TEAMS: Record<string, string> = {
   'Coastal Comets': '#0a4bd1',
   'Desert Dynamos': '#b03c0c',
   'Highland Hawks': '#0a6b5e',
   'River Rhinos': '#756600',
+  'Metro Mavericks': '#3c4454',
+  'Valley Vipers': '#3d7312',
+  'Northern Nomads': '#961a62',
+  'Lagoon Lancers': '#0a6d92',
 };
 
 /** Close to what real teams wear, and dark enough for white text. */
@@ -65,7 +69,7 @@ const SPARE = ['#1748b0', '#8f1d3f', '#0b6a5d', '#5a2a9c', '#96400a', '#2d6b1f',
 export const kitOf = (team: string): string =>
   LIVE_TEAMS[team] ?? KITS[team] ?? SPARE[[...team].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 0) % SPARE.length]!;
 
-const CODES: Record<string, string> = { 'Sunrisers Hyderabad': 'SRH', 'Punjab Kings': 'PBKS', 'MI Cape Town': 'MICT', 'MI New York': 'MINY', 'MI Emirates': 'MIE', 'MI London': 'MIL', 'United Arab Emirates': 'UAE', 'United States of America': 'USA', 'Papua New Guinea': 'PNG' };
+const CODES: Record<string, string> = { 'Coastal Comets': 'COM', 'Desert Dynamos': 'DYN', 'Highland Hawks': 'HAW', 'River Rhinos': 'RHI', 'Metro Mavericks': 'MAV', 'Valley Vipers': 'VIP', 'Northern Nomads': 'NOM', 'Lagoon Lancers': 'LAN', 'Sunrisers Hyderabad': 'SRH', 'Punjab Kings': 'PBKS', 'MI Cape Town': 'MICT', 'MI New York': 'MINY', 'MI Emirates': 'MIE', 'MI London': 'MIL', 'United Arab Emirates': 'UAE', 'United States of America': 'USA', 'Papua New Guinea': 'PNG' };
 
 /** What fits on a badge, such as "IND" or "CSK". */
 export function codeOfTeam(team: string): string {

@@ -3,7 +3,7 @@ import { hasStarted, POINTS_EXACT, type Bucket, type OverRef } from '../cricket/
 import type { Db } from '../db/client.js';
 import { matches, overResults, predictions, users } from '../db/schema.js';
 import { ApiError } from '../errors.js';
-import { matchNotFound, type MatchService } from '../match/service.js';
+import { matchNotFound, matchOver, type MatchService } from '../match/service.js';
 
 const LEADERBOARD_SIZE = 100;
 
@@ -48,6 +48,7 @@ export class PredictionService {
   predict(matchId: string, userId: string, input: OverRef & { bucket: Bucket; loop?: number }): Promise<Prediction> {
     return this.db.transaction(async (tx) => {
       const match = await this.matches.hold(tx, matchId);
+      if (match.isEnded) throw matchOver();
       const { innings, over, bucket } = input;
       // Once a match has a result, the next ball starts a new one, so predictions are for that.
       const isBetweenMatches = match.loop === 0 || match.state.result !== null;

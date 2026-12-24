@@ -5,6 +5,8 @@ import { plural } from '../feed/describe';
 import { dateOf, fixtureDay, fixtureTime, timeOf } from './format';
 import type { Loaded } from './useLoad';
 
+const BODY = 'mx-auto max-w-7xl space-y-4 px-3 pt-4 pb-10 md:space-y-6 md:px-8 md:pt-6';
+
 /** The band at the top of every league page. */
 export function PageHead({ back, title, aside, children }: { back?: { href: string; label: string }; title: string; aside?: ReactNode; children?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -35,9 +37,18 @@ export function PageHead({ back, title, aside, children }: { back?: { href: stri
   );
 }
 
-export function PageBody({ children }: { children: ReactNode }) {
+/** `note` takes the place of the credits for real matches. */
+export function PageBody({ note, children }: { note?: string; children: ReactNode }) {
+  if (note) {
+    return (
+      <div className={BODY}>
+        {children}
+        <p className="px-1 text-sm text-muted md:px-0">{note}</p>
+      </div>
+    );
+  }
   return (
-    <div className="mx-auto max-w-7xl space-y-4 px-3 pt-4 pb-10 md:space-y-6 md:px-8 md:pt-6">
+    <div className={BODY}>
       {children}
       <p className="px-1 text-sm text-muted md:px-0">
         Results and figures contain information from{' '}

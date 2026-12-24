@@ -92,6 +92,13 @@
       "when": 1798058465271,
       "tag": "0012_player_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798089433814,
+      "tag": "0013_super_league",
+      "breakpoints": true
     }
   ]
 }

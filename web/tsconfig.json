@@ -3,7 +3,7 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx",
     "strict": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true,
-    "noEmit": true, "paths": { "@cricket/*": ["../server/src/cricket/*"], "@leagues/*": ["../server/src/leagues/*"] }, "types": ["vite/client", "node"]
+    "noEmit": true, "paths": { "@cricket/*": ["../server/src/cricket/*"], "@leagues/*": ["../server/src/leagues/*"], "@superLeague/*": ["../server/src/superLeague/*"] }, "types": ["vite/client", "node"]
   },
   "include": ["src", "test", "vite.config.ts"], "exclude": ["src/sw"]
 }

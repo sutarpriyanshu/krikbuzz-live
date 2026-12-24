@@ -16,7 +16,8 @@ export interface TeamOptions {
 }
 
 export type Route =
-  | { page: 'live' }
+  | { page: 'live'; id: string }
+  | { page: 'super' }
   | { page: 'leagues' }
   | ({ page: 'league'; id: string } & LeagueOptions)
   | { page: 'series'; team: string | null; year: string | null; women: boolean }
@@ -26,6 +27,8 @@ export type Route =
   | { page: 'match'; id: string }
   | { page: 'player'; id: string };
 
+const DEMO_ID = 'demo';
+
 /** Pages live after the #, so the server and the stored offline app need to know only one address. */
 export function readRoute(hash: string): Route {
   const [path = '', query] = hash.replace(/^#\/?/, '').split('?');
@@ -33,6 +36,8 @@ export function readRoute(hash: string): Route {
   const id = part ? safeDecode(part) : '';
   const options = new URLSearchParams(query);
   const chosen = { season: options.get('season'), team: options.get('team'), format: options.get('format') };
+  if (page === 'live' && id) return { page, id };
+  if (page === 'super-league') return { page: 'super' };
   if (page === 'leagues') return id ? { page: 'league', id, series: null, ...chosen } : { page: 'leagues' };
   if (page === 'series') {
     if (id) return { page: 'league', id: 'series', series: id, ...chosen };
@@ -42,7 +47,7 @@ export function readRoute(hash: string): Route {
   if (page === 'teams') return { page, women: options.get('women') === '1' };
   if (page === 'rankings') return { page: 'rankings', women: options.get('women') === '1', format: chosen.format };
   if ((page === 'match' || page === 'player') && id) return { page, id };
-  return { page: 'live' };
+  return { page: 'live', id: DEMO_ID };
 }
 
 function safeDecode(text: string): string {
@@ -57,6 +62,8 @@ export function leagueLink(id: string, { series, ...options }: Partial<LeagueOpt
   const path = series ? `series/${encodeURIComponent(series)}` : `leagues/${encodeURIComponent(id)}`;
   return `#/${path}${queryOf(options)}`;
 }
+export const superLeagueLink = '#/super-league';
+export const liveLink = (id: string) => (id === DEMO_ID ? '#/' : `#/live/${encodeURIComponent(id)}`);
 export const seriesLink = (options: { team?: string; year?: string; women?: boolean } = {}) => `#/series${queryOf({ ...options, women: options.women ? '1' : '' })}`;
 
 export const rankingsLink = ({ women, format }: { women?: boolean; format?: string } = {}) => `#/rankings${queryOf({ format, women: women ? '1' : '' })}`;

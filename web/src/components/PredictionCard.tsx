@@ -1,6 +1,7 @@
 import { BUCKETS, nextOver, POINTS_EXACT, POINTS_NEIGHBOUR } from '@cricket/predictions';
 import type { MatchState } from '@cricket/types';
 import { useId } from 'react';
+import { superLeagueLink } from '../app/route';
 import { plural } from '../feed/describe';
 import { overName, summarise } from '../predictions/summary';
 import { usePredictions } from '../predictions/usePredictions';
@@ -12,14 +13,30 @@ interface Props {
   state: MatchState;
   account: Account;
   isOffline: boolean;
+  /** The match won't start again. */
+  isOnce: boolean;
 }
 
-export function PredictionCard({ matchId, loop, state, account, isOffline }: Props) {
+export function PredictionCard({ matchId, loop, state, account, isOffline, isOnce }: Props) {
   const { predictions, find, predict, sending, error } = usePredictions(matchId, loop, account);
   const heading = useId();
   const over = nextOver(state);
   const chosen = over && find(over)?.bucket;
   const { points, news, inProgress } = summarise(state, predictions);
+
+  if (isOnce && state.result) {
+    return (
+      <section aria-labelledby={heading} className="card p-4 md:p-5">
+        <h2 id={heading} className="title">
+          This match is over
+        </h2>
+        <p className="mt-1">{predictions.length > 0 ? `You made ${plural(points, 'point')} from ${plural(predictions.length, 'prediction')}.` : 'Pick another match to predict its next over.'}</p>
+        <a href={superLeagueLink} className="button mt-4">
+          Points table and next matches
+        </a>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby={heading} className="card p-4 md:p-5">
@@ -46,7 +63,7 @@ export function PredictionCard({ matchId, loop, state, account, isOffline }: Pro
           ))}
         </div>
       ) : (
-        <p className="mt-1 text-sm">Predictions open again when the next match starts.</p>
+        <p className="mt-1 text-sm">{isOnce ? 'Predictions for this match are closed.' : 'Predictions open again when the next match starts.'}</p>
       )}
 
       {/* Results are read out, but not the running total, which changes with every ball. */}

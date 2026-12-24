@@ -9,7 +9,7 @@ import { TeamPage } from './TeamPage';
 import { TeamsPage } from './TeamsPage';
 
 /** Schedules, scorecards and figures of real leagues, apart from the live match. */
-export function Leagues({ route }: { route: Exclude<Route, { page: 'live' }> }) {
+export function Leagues({ route }: { route: Exclude<Route, { page: 'live' | 'super' }> }) {
   switch (route.page) {
     case 'leagues':
       return <LeaguesPage />;

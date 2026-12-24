@@ -17,6 +17,7 @@ import {
 import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
+import type { InningsLine, Stage } from '../superLeague/types.js';
 import type { Card, Format, Photo } from '../leagues/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
@@ -40,6 +41,10 @@ export const matches = pgTable('matches', {
   loop: integer('loop').notNull().default(0),
   /** Never resets, even when a new loop starts. */
   lastSeq: integer('last_seq').notNull().default(0),
+  /** A league match is played once, unlike the demo match. */
+  isOnce: boolean('is_once').notNull().default(false),
+  /** Set with the last ball of a match that is played once. */
+  endedAt: timestamp('ended_at', { withTimezone: true }),
 });
 
 export type Match = typeof matches.$inferSelect;
@@ -89,6 +94,31 @@ export const balls = pgTable(
 );
 
 export type Ball = typeof balls.$inferSelect;
+
+/** The Super League: every match of every season, from the day its schedule is drawn. */
+export const superMatches = pgTable(
+  'super_matches',
+  {
+    /** Also the id of its row in `matches`, which exists from the first ball until two seasons later. */
+    id: text('id').primaryKey(),
+    season: integer('season').notNull(),
+    number: smallint('number').notNull(),
+    stage: text('stage').$type<Stage>().notNull(),
+    /** Null for a knockout match until its teams are known. */
+    home: text('home'),
+    away: text('away'),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    /** Null for a tie. */
+    winner: text('winner'),
+    result: text('result'),
+    innings: jsonb('innings').$type<InningsLine[]>(),
+  },
+  (t) => [index().on(t.season, t.number)],
+);
+
+export type SuperMatch = typeof superMatches.$inferSelect;
 
 /** One row for each over that has ended, stored together with its last ball. */
 export const overResults = pgTable(

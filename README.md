@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and AI that answers from match data.
 
-Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps, "Ask the match" by text or voice, wicket alerts, a scorecard that opens offline, a live win chance, and "What if?", which gives any ball another result.
+Built so far: signup, login and roles, an always-live demo match with a scorecard computed from every ball, a WebSocket feed that replays missed balls, the match screen, over predictions with a leaderboard, a fan chat moderated by AI, AI commentary, innings recaps, "Ask the match" by text or voice, wicket alerts, a scorecard that opens offline, a live win chance, "What if?", which gives any ball another result, and the Super League, a simulated league with several matches at once.
 
 ## Run it
 
@@ -63,7 +63,8 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `POST /api/auth/signup` | Anyone | 201 with `token` and `user`; 409 if the email is taken |
 | `POST /api/auth/login` | Anyone | `token` and `user`; 401 if the details are wrong |
 | `GET /api/auth/me` | Logged in | `user` |
-| `GET /api/matches` | Anyone | `matches`, each with its score |
+| `GET /api/matches` | Anyone | `matches` that are on, each with its score. The demo match is first, then the league matches |
+| `GET /api/super-league` | Anyone | The simulated league: `season`, `standings`, `live`, `upcoming`, `results`, `leaders` and earlier `champions` |
 | `GET /api/matches/:id` | Anyone | `match` with the full scorecard |
 | `GET /api/matches/:id/balls?since=<seq>` | Anyone | `balls` after `seq`, in order, and `firstSeq` |
 | `POST /api/matches/:id/simulate` | Admin | Bowls one ball now. Optional `{ "event": "six" }`: `dot`, `single`, `four`, `six`, `wicket`, `wide` or `noBall` |
@@ -107,6 +108,19 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 - **Balls are kept for 7 days.** Final scorecards are kept for good.
 
 Teams and players are invented.
+
+## How the Super League works
+
+Eight invented teams play an endless league beside the demo match. The code is in `server/src/superLeague`.
+
+- **Each season is drawn at random.** Everyone plays everyone once, the top four play semi-finals, and the winners a final. No team ever has two matches at once. A season takes about three and a half hours, and the next one starts a few minutes after the final.
+- **Up to three league matches are on at once.** Each has its own scoreboard, predictions, leaderboard, chat, alerts and "Ask the match", because all of it already works by match id.
+- **The demo match comes first.** The same server bowls both, but in separate loops, so a problem in the league can't stop the demo. League balls come every 3.5 seconds, and the matches take turns to write to Postgres.
+- **The table is worked out from the results,** never stored. Two points for a win, one for a tie, then net run rate, where a side that is all out counts as having faced 20 overs. A tied knockout match goes to the side that finished higher.
+- **A match ends once.** After its last ball it takes no more balls or predictions, but the scorecard can still be opened.
+- **A late start moves the schedule.** If the server was away, the remaining matches keep their gaps and get new times.
+- **It uses no AI limit for commentary.** League balls take lines that the AI wrote for earlier balls of the same kind, or the plain description, and recaps are plain facts. Questions and chat checks still use the AI.
+- **Old seasons are cleared.** Results are kept for good. Scorecards, balls, chats and predictions of league matches go after two seasons, because the free disk is small.
 
 ## How the live feed works
 

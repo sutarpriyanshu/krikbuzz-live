@@ -145,6 +145,18 @@ describe('live match', () => {
     expect(body.matches).toContainEqual(expect.objectContaining({ id: 'demo', status: 'live', lastSeq: expect.any(Number) }));
   });
 
+  it('has league matches beside the demo, each with its own balls', async () => {
+    const { body } = await call('GET', '/api/super-league');
+    expect(body.standings).toHaveLength(8);
+    expect(body.live.length + body.upcoming.length + body.results.length).toBe(31);
+    const listed = (await call('GET', '/api/matches')).body.matches as { id: string }[];
+    expect(listed[0]!.id).toBe('demo');
+    for (const { id } of body.live as { id: string }[]) {
+      const { balls } = (await call('GET', `/api/matches/${id}/balls`)).body as { balls: { matchId: string; seq: number }[] };
+      balls.forEach((ball, i) => expect(ball).toMatchObject({ matchId: id, seq: i + 1 }));
+    }
+  });
+
   it('bowls at least every 3 seconds, with no gaps in seq', async () => {
     const { lastSeq } = (await call('GET', '/api/matches/demo')).body.match;
     await sleep(6500);

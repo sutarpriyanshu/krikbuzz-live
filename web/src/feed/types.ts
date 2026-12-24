@@ -19,7 +19,18 @@ export interface MatchInfo {
   loop: number;
   lastSeq: number;
   fixture: Fixture;
+  isOnce: boolean;
   previousResult: string | null;
+}
+
+/** One of the matches that are on, for switching between them. */
+export interface MatchSummary {
+  id: string;
+  title: string;
+  /** The side that bats first comes first. */
+  teams: { name: string; short: string }[];
+  innings: Score[];
+  result: string | null;
 }
 
 export interface CatchUp {
@@ -29,6 +40,8 @@ export interface CatchUp {
 }
 
 export interface LiveData {
+  /** A league match, which ends for good. The demo match starts again. */
+  isOnce: boolean;
   loop: number;
   lastSeq: number;
   state: MatchState;

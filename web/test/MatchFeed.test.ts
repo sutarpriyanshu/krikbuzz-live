@@ -258,3 +258,19 @@ it('stops claiming to reconnect when nothing gets through', async () => {
   FakeSocket.last.sync();
   expect(feed.getSnapshot().connection).toBe('live');
 });
+
+it('stays connected quietly once a league match is over', async () => {
+  const match = history.filter(({ loop }) => loop === 1);
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/summary')) return Response.json({ summary: null });
+    if (path.endsWith('/balls')) return Response.json({ balls: match });
+    return Response.json({ match: { id: 'super-1-01', isOnce: true, loop: 1, lastSeq: match.length, fixture: fixtureFor(1), previousResult: null } });
+  });
+  feed = new MatchFeed('super-1-01');
+  await start();
+  FakeSocket.last.sync();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(data().state.result).not.toBeNull();
+  expect(FakeSocket.all).toHaveLength(1);
+  expect(feed.getSnapshot().connection).toBe('live');
+});
