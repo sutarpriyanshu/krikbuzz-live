@@ -1,4 +1,5 @@
 import type { Fixture, Team } from './types.js';
+import { tourVenue } from './venues.js';
 
 /**
  * Invented teams of well-known Indian cricketers, past and present. Each squad is in batting order, and
@@ -47,11 +48,11 @@ export const SIMULATED = `- The players have the names of real cricketers, but t
 /** The teams that play the demo match. All eight play in the Super League. */
 const DEMO_TEAMS = TEAMS.slice(0, 4);
 
-/** Rotates through every ordered pairing of teams, one per loop of the demo match. */
+/** Rotates through every ordered pairing of teams, one per loop of the demo match, at a new ground each time. */
 export function fixtureFor(loop: number): Fixture {
   const pairings = DEMO_TEAMS.flatMap((a) => DEMO_TEAMS.filter((b) => b !== a).map((b) => ({ battingFirst: a, bowlingFirst: b })));
   // 5 shares no factor with the 12 pairings, so each is used once before any repeats.
-  return pairings[(loop * 5) % pairings.length]!;
+  return { ...pairings[(loop * 5) % pairings.length]!, venue: tourVenue(loop) };
 }
 
 export const ALL_PLAYERS = TEAMS.flatMap(({ players }) => players);

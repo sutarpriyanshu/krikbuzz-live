@@ -1,26 +1,13 @@
 import * as THREE from 'three';
 import { BOUNDARY, CREASE, STUMPS } from './choreography';
+import { placeAt } from './painter';
 import { COLOURS } from './palette';
-import { Outside, roofTexture } from './outside';
+import { canvasOf, FONT, textureOf } from './canvas';
+import type { Arc, Ground } from './grounds';
+import { Outside } from './outside';
+import { BLOCKS, buildStands, ribbonArcs } from './stands';
 
 /** The ground, the stands, the crowd and the lights. Nothing here depends on the match except its colours. */
-
-const LOWER = { inner: 77, outer: 98, bottom: 1.8, top: 11, rows: 19 };
-const UPPER = { inner: 99, outer: 122, bottom: 17.4, top: 34, rows: 22 };
-
-export function canvasOf(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return [canvas, canvas.getContext('2d')!] as const;
-}
-
-export function textureOf(canvas: HTMLCanvasElement): THREE.CanvasTexture {
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
 
 function grass(size: number): THREE.CanvasTexture {
   const [canvas, ctx] = canvasOf(size, size);
@@ -99,33 +86,29 @@ function pitchTexture(): THREE.CanvasTexture {
   return textureOf(canvas);
 }
 
-/** A soft round spot, for glows and shadows. */
-export function spot(inner: string, outer: string): THREE.CanvasTexture {
-  const [canvas, ctx] = canvasOf(64, 64);
-  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, inner);
-  gradient.addColorStop(1, outer);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 64, 64);
-  return textureOf(canvas);
-}
-
 /** A ring of advertising boards whose words can be changed. */
 class Boards {
-  readonly mesh: THREE.Mesh;
+  readonly group = new THREE.Group();
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private texture: THREE.CanvasTexture;
 
-  constructor(radius: number, height: number, y: number, private repeat: number, private speed: number) {
+  constructor(arcs: Arc[], radius: number, height: number, y: number, private repeat: number, private speed: number) {
     [this.canvas, this.ctx] = canvasOf(2048, 128);
     this.texture = textureOf(this.canvas);
     this.texture.wrapS = THREE.RepeatWrapping;
     // Seen from inside the ring, where the words would run backwards.
     this.texture.repeat.set(-repeat, 1);
-    const shape = new THREE.CylinderGeometry(radius, radius + height * 0.12, height, 128, 1, true);
-    this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: this.texture, side: THREE.BackSide, toneMapped: false }));
-    this.mesh.position.y = y;
+    const material = new THREE.MeshBasicMaterial({ map: this.texture, side: THREE.BackSide, toneMapped: false });
+    for (const [from, to] of arcs) {
+      const { degToRad } = THREE.MathUtils;
+      const shape = new THREE.CylinderGeometry(radius, radius + height * 0.12, height, Math.ceil((to - from) / 3), 1, true, degToRad(from), degToRad(to - from));
+      const uv = shape.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (from + uv.getX(i) * (to - from)) / 360);
+      const mesh = new THREE.Mesh(shape, material);
+      mesh.position.y = y;
+      this.group.add(mesh);
+    }
   }
 
   write(words: string[], background: string, ink: string, second = background) {
@@ -135,7 +118,7 @@ class Boards {
       ctx.fillStyle = i % 2 ? second : background;
       ctx.fillRect(i * slot, 0, slot + 1, 128);
       ctx.fillStyle = ink;
-      ctx.font = "800 82px 'Bricolage Grotesque Variable', sans-serif";
+      ctx.font = `800 82px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(word, (i + 0.5) * slot, 68, slot - 50);
@@ -190,8 +173,9 @@ const crowdFragment = () => `
 
 export class Arena {
   readonly group = new THREE.Group();
-  readonly boards = new Boards(BOUNDARY + 4.5, 1.25, 0.75, 20, 0.05);
-  readonly ribbon = new Boards(LOWER.outer + 0.2, 2.4, 14.7, 15, -0.035);
+  readonly boards = new Boards([[0, 360]], BOUNDARY + 4.5, 1.25, 0.75, 20, 0.05);
+  /** Along the front of the upper tier. */
+  readonly ribbon: Boards;
   /** From 0 for a murmur to 1 for everyone on their feet. */
   cheer = 0;
   private crowd: THREE.ShaderMaterial;
@@ -203,11 +187,12 @@ export class Arena {
 
   private outside: Outside;
 
-  constructor(isLight: boolean) {
+  constructor(ground: Ground, isLight: boolean) {
     const { group } = this;
-    this.outside = new Outside(isLight);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 96), new THREE.MeshLambertMaterial({ map: grass(isLight ? 1024 : 2048) }));
-    ground.rotation.x = -Math.PI / 2;
+    this.outside = new Outside(ground, isLight);
+    this.ribbon = new Boards(ribbonArcs(ground), 98.2, 2.4, 14.7, 15, -0.035);
+    const field = new THREE.Mesh(new THREE.CircleGeometry(80, 96), new THREE.MeshLambertMaterial({ map: grass(isLight ? 1024 : 2048) }));
+    field.rotation.x = -Math.PI / 2;
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 24), new THREE.MeshLambertMaterial({ map: pitchTexture() }));
     pitch.rotation.x = -Math.PI / 2;
     pitch.position.y = 0.02;
@@ -215,62 +200,23 @@ export class Arena {
     const rope = new THREE.Mesh(new THREE.TorusGeometry(BOUNDARY, 0.2, 5, 160), this.rope);
     rope.rotation.x = Math.PI / 2;
     rope.position.y = 0.16;
-    group.add(ground, pitch, rope, this.boards.mesh, this.ribbon.mesh);
+    group.add(field, pitch, rope, this.boards.group, this.ribbon.group);
 
-    group.add(this.bowl());
     group.add(sky(), this.outside.group);
-    const { points, material, shirts, seeds } = seats(isLight ? 1.35 : 0.92);
+    const { points, material, shirts, seeds } = seats(ground, isLight ? 1.35 : 0.92);
     this.crowd = material;
     this.shirts = shirts;
     this.seeds = seeds;
     group.add(points);
-    const { roof, lamps } = canopy();
-    this.lamps = lamps;
-    group.add(roof);
+    const stands = buildStands(ground, isLight);
+    this.lamps = stands.lamps;
+    group.add(stands.group);
     // The white screens behind both bowlers' arms.
     for (const side of [-1, 1]) {
       const screen = new THREE.Mesh(new THREE.BoxGeometry(11, 5.2, 0.4), new THREE.MeshLambertMaterial({ color: COLOURS.sightScreen }));
       screen.position.set(0, 2.6, side * (BOUNDARY + 6.2));
       group.add(screen);
     }
-  }
-
-  private bowl(): THREE.Group {
-    const profile = [
-      [BOUNDARY + 8, 0],
-      [LOWER.inner - 1, LOWER.bottom],
-      [LOWER.outer, LOWER.top],
-      [LOWER.outer + 0.8, LOWER.top + 1],
-      [LOWER.outer + 0.8, UPPER.bottom - 1],
-      [UPPER.inner - 1, UPPER.bottom - 0.6],
-      [UPPER.outer, UPPER.top],
-      [UPPER.outer + 1, UPPER.top + 9],
-      [UPPER.outer + 9, UPPER.top + 10],
-    ].map(([x, y]) => new THREE.Vector2(x, y));
-    const shape = new THREE.LatheGeometry(profile, 96);
-    const bowl = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ color: COLOURS.stand, emissive: COLOURS.standGlow, side: THREE.DoubleSide, flatShading: true }));
-    const group = new THREE.Group();
-    group.add(bowl);
-    // Lit stairs between the blocks.
-    const stairs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.1, 1), new THREE.MeshBasicMaterial({ color: COLOURS.stairs }), BLOCKS * 2);
-    const matrix = new THREE.Matrix4();
-    const helper = new THREE.Object3D();
-    let i = 0;
-    for (const tier of [LOWER, UPPER]) {
-      const run = tier.outer - tier.inner;
-      const rise = tier.top - tier.bottom;
-      for (let block = 0; block < BLOCKS; block++) {
-        const angle = (block / BLOCKS) * Math.PI * 2;
-        const radius = (tier.inner + tier.outer) / 2;
-        helper.position.set(Math.sin(angle) * radius, (tier.bottom + tier.top) / 2 + 0.2, Math.cos(angle) * radius);
-        helper.rotation.set(-Math.atan2(rise, run), angle, 0, 'YXZ');
-        helper.scale.set(1, 1, Math.hypot(run, rise));
-        helper.updateMatrix();
-        stairs.setMatrixAt(i++, matrix.copy(helper.matrix));
-      }
-    }
-    group.add(stairs);
-    return group;
   }
 
   /** Dresses the crowd for the two sides. */
@@ -303,22 +249,23 @@ export class Arena {
   }
 }
 
-const BLOCKS = 28;
-
-function seats(spacing: number) {
+function seats(ground: Ground, spacing: number) {
   const places: number[] = [];
   const seeds: number[] = [];
-  for (const tier of [LOWER, UPPER]) {
-    for (let row = 0; row < tier.rows; row++) {
-      const part = (row + 0.5) / tier.rows;
-      const radius = tier.inner + (tier.outer - tier.inner) * part;
-      const count = Math.floor((Math.PI * 2 * radius) / spacing);
-      for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2;
-        const block = (angle / (Math.PI * 2)) * BLOCKS;
-        if (Math.abs(block - Math.round(block)) < 0.035 || Math.random() < 0.09) continue;
-        places.push(Math.sin(angle) * radius, tier.bottom + (tier.top - tier.bottom) * part + 0.75, Math.cos(angle) * radius);
-        seeds.push(Math.random());
+  for (const { arc, tiers } of ground.stands) {
+    for (const { inner, outer, bottom, top, crowd = 0.91, isGrass } of tiers) {
+      const rows = Math.round((outer - inner) / (isGrass ? 1.8 : 1.07));
+      for (let row = 0; row < rows; row++) {
+        const part = (row + 0.5) / rows;
+        const radius = inner + (outer - inner) * part;
+        const step = (spacing / radius) * (180 / Math.PI);
+        for (let angle = arc[0] + 0.7; angle < arc[1] - 0.7; angle += step) {
+          const block = (angle / 360) * BLOCKS;
+          if (Math.random() > crowd || (!isGrass && Math.abs(block - Math.round(block)) < 0.035)) continue;
+          const at = placeAt(angle + (isGrass ? Math.random() * step : 0), radius, bottom + (top - bottom) * part + 0.75);
+          places.push(at.x, at.y, at.z);
+          seeds.push(Math.random());
+        }
       }
     }
   }
@@ -335,48 +282,6 @@ function seats(spacing: number) {
   const points = new THREE.Points(shape, material);
   points.frustumCulled = false;
   return { points, material, shirts, seeds: Float32Array.from(seeds) };
-}
-
-/** The roof, with a ring of lamps along its inner edge. */
-function canopy() {
-  const roof = new THREE.Group();
-  const inner = 101;
-  const edge = 45;
-  const outer = UPPER.outer + 10;
-  const shape = new THREE.LatheGeometry([new THREE.Vector2(inner, edge), new THREE.Vector2(inner + 12, edge + 1.6), new THREE.Vector2(outer + 4, edge - 2)], 96);
-  const below = new THREE.MeshLambertMaterial({ color: COLOURS.canopy, emissive: COLOURS.canopyGlow, side: THREE.FrontSide, flatShading: true });
-  const painted = roofTexture();
-  painted.repeat.set(3, -1);
-  roof.add(new THREE.Mesh(shape, below), new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide })));
-  const beams: number[] = [];
-  const glows: number[] = [];
-  const LAMPS = 72;
-  for (let i = 0; i < LAMPS; i++) {
-    const angle = (i / LAMPS) * Math.PI * 2;
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    if (i % 2 === 0) beams.push(sin * inner, edge + 0.3, cos * inner, sin * outer, edge + 9, cos * outer, sin * outer, edge + 9, cos * outer, sin * outer, edge - 4, cos * outer);
-    // In groups of five, with gaps between them.
-    if (i % 6 !== 0) glows.push(sin * (inner - 0.6), edge - 0.6, cos * (inner - 0.6));
-  }
-  const beamShape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(beams, 3));
-  roof.add(new THREE.LineSegments(beamShape, new THREE.LineBasicMaterial({ color: COLOURS.beam })));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(inner, 0.35, 5, 128), new THREE.MeshBasicMaterial({ color: COLOURS.accent, toneMapped: false }));
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = edge;
-  roof.add(rim);
-  const lamps = new THREE.PointsMaterial({ map: spot('rgba(255,255,255,1)', 'rgba(150,130,255,0)'), size: 13, opacity: COLOURS.isDay ? 0.25 : 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  roof.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(glows, 3)), lamps));
-  // Mist in the light of each group of lamps.
-  if (COLOURS.isDay) return { roof, lamps };
-  const mist = new THREE.SpriteMaterial({ map: spot('rgba(170,150,255,.34)', 'rgba(90,50,220,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (let i = 0; i < 12; i++) {
-    const angle = ((i + 0.5) / 12) * Math.PI * 2;
-    const sprite = new THREE.Sprite(mist);
-    sprite.position.set(Math.sin(angle) * (inner - 4), edge - 3, Math.cos(angle) * (inner - 4));
-    sprite.scale.set(78, 52, 1);
-    roof.add(sprite);
-  }
-  return { roof, lamps };
 }
 
 function sky(): THREE.Group {

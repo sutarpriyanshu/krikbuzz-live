@@ -11,7 +11,7 @@ function offlineFiles(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const built = Object.keys(bundle).filter((name) => /^assets\/.*(\.js|\.css|bricolage-grotesque-latin-wdth-normal-[^.]*\.woff2)$/.test(name) && !name.startsWith('assets/Stage-'));
+      const built = Object.keys(bundle).filter((name) => /^assets\/.*(\.js|\.css|bricolage-grotesque-latin-wdth-normal-[^.]*\.woff2)$/.test(name) && !/^assets\/(Stage|GroundView|open)-/.test(name));
       const files = ['/', '/theme.js', '/manifest.webmanifest', '/icons/logo-192.png', ...built.map((name) => `/${name}`)];
       const worker = bundle['sw.js'];
       const page = bundle['index.html'];

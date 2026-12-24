@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Delivery } from '@cricket/types';
+import type { VenueId } from '@cricket/venues';
 import { COLOURS, paintFor } from './palette';
-import { Arena, spot, textureOf, Wicket } from './arena';
-import { clearance } from './outside';
+import { Arena, Wicket } from './arena';
+import { spot, textureOf } from './canvas';
+import { GROUNDS } from './grounds';
+import { placeAt, toned } from './painter';
+import { clearanceOf } from './stands';
 import { ballAt, BOUNDARY, CREASE, fieldFor, planFor, STUMPS, type Plan, type Point } from './choreography';
 import { Figure, SHOTS } from './figure';
 
@@ -75,6 +79,7 @@ export class Stadium {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 900);
   private arena: Arena;
+  private clearance: ReturnType<typeof clearanceOf>;
   private wickets = { striker: new Wicket(1), bowler: new Wicket(-1) };
   private fielders = Array.from({ length: 9 }, (_, i) => new Figure('fielder', i));
   private keeper = new Figure('keeper', 3);
@@ -99,6 +104,7 @@ export class Stadium {
   private intro = 0;
   private view: CameraName = 'Auto';
   private look = new THREE.Vector3(0, 1, 0);
+  private isTurning = false;
   private orbit = { yaw: 0.6, pitch: 0.42, distance: 95 };
   private frame = 0;
   private before = 0;
@@ -110,16 +116,18 @@ export class Stadium {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private options: { isLight: boolean; isCalm: boolean; isDay: boolean },
+    private options: { isLight: boolean; isCalm: boolean; isDay: boolean; venue: VenueId },
   ) {
     paintFor(options.isDay);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.quality = Math.min(devicePixelRatio, options.isLight ? 1.75 : 2);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.arena = new Arena(options.isLight);
+    const ground = GROUNDS[options.venue];
+    this.clearance = clearanceOf(ground);
+    this.arena = new Arena(ground, options.isLight);
     const { scene } = this;
-    scene.fog = new THREE.Fog(COLOURS.fog, 240, 640);
+    scene.fog = new THREE.Fog(COLOURS.fog, 280, options.isDay ? 1000 : 760);
     scene.add(this.arena.group, this.wickets.striker.group, this.wickets.bowler.group, this.sparks.points, this.flames.group);
     scene.add(new THREE.HemisphereLight('#d6d0ff', '#2f6a33', 1.7));
     // Two banks of lamps, so that nobody has a black side.
@@ -146,14 +154,22 @@ export class Stadium {
     this.screen.width = 1024;
     this.screen.height = 512;
     this.screenTexture = textureOf(this.screen);
-    for (const angle of [0.62, -0.62, Math.PI + 0.62, Math.PI - 0.62]) {
+    const { at, radius, height, hang } = ground.screens;
+    for (const angle of at) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(27, 13.5), new THREE.MeshBasicMaterial({ map: this.screenTexture, toneMapped: false }));
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(28, 14.5, 0.8), new THREE.MeshLambertMaterial({ color: COLOURS.frame }));
+      const dark = new THREE.MeshBasicMaterial({ color: toned('#6d7690') });
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(28, 14.5, 0.8), dark);
       frame.position.z = -0.5;
       face.add(frame);
-      face.position.set(Math.sin(angle) * 103, 37, Math.cos(angle) * 103);
+      face.position.copy(placeAt(angle, radius, height));
       face.lookAt(0, 8, 0);
       scene.add(face);
+      if (hang) continue;
+      for (const side of [-8, 8]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(1, height, 1), new THREE.MeshBasicMaterial({ color: toned('#8a92a3') }));
+        leg.position.copy(placeAt(angle, radius + 1.2, height / 2)).add(placeAt(angle + 90, side));
+        scene.add(leg);
+      }
     }
     if (options.isCalm) this.intro = INTRO_SECONDS;
     this.takeGuard(true);
@@ -250,6 +266,13 @@ export class Stadium {
     if (name === 'Free' && this.view !== 'Free') this.orbitFromHere();
     this.view = name;
     this.intro = INTRO_SECONDS;
+  }
+
+  /** Circles the stadium from outside, until someone takes hold of it. */
+  tour() {
+    this.setCamera('Free');
+    this.orbit = { yaw: Math.PI + 0.5, pitch: 0.33, distance: 235 };
+    this.isTurning = !this.options.isCalm;
   }
 
   /** Draws every scoring shot as an arc over the ground, or takes them away. */
@@ -365,6 +388,7 @@ export class Stadium {
   update(real: number) {
     this.clock += real;
     if (this.intro < INTRO_SECONDS) this.intro += real;
+    if (this.isTurning) this.orbit.yaw += real * 0.07;
     const { play } = this;
     const seconds = play ? real * play.speed : real;
     if (play) this.advance(play, seconds);
@@ -691,13 +715,13 @@ export class Stadium {
         const { yaw, pitch, distance } = this.orbit;
         const flat = Math.cos(pitch) * distance;
         return {
-          position: new THREE.Vector3(Math.sin(yaw) * flat, Math.max(clearance(flat), Math.sin(pitch) * distance), Math.cos(yaw) * flat),
+          position: new THREE.Vector3(Math.sin(yaw) * flat, Math.max(this.clearance(THREE.MathUtils.radToDeg(yaw), flat), Math.sin(pitch) * distance), Math.cos(yaw) * flat),
           look: new THREE.Vector3(0, 1.5, 0),
           fov: 45 * wide,
         };
       }
       default: {
-        const shot = { position: new THREE.Vector3(1.1, 9.2, -43), look: new THREE.Vector3(0, 2.3, 9), fov: 20 * wide };
+        const shot = { position: new THREE.Vector3(1.1, 9.2, -43), look: new THREE.Vector3(0, 4.3, 9), fov: 24 * wide };
         if (view === 'Bowler' || this.options.isCalm) return shot;
         const hero = this.last?.ball.wicket && !play && this.idle < 1.6 ? (this.last.plan.fielder?.isCatch ? this.fielders[this.last.plan.fielder.index]! : this.bowler) : null;
         if (hero) {
@@ -710,7 +734,7 @@ export class Stadium {
           const part = smoothstep(after, 0, 0.9);
           shot.position.lerp(new THREE.Vector3(-x * 0.28, 16, -30 - z * 0.1), part);
           shot.look.set(x * 0.92, Math.max(1.5, y * 0.8), z + 2);
-          shot.fov = lerp(20, play!.plan.distance ? 44 : 34, part) * wide;
+          shot.fov = lerp(24, play!.plan.distance ? 44 : 34, part) * wide;
         }
         return shot;
       }
@@ -778,6 +802,7 @@ export class Stadium {
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
     };
     const free = () => {
+      this.isTurning = false;
       if (this.view === 'Free') return;
       this.setCamera('Free');
       this.onDrag();

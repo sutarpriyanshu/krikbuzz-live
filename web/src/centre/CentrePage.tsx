@@ -1,9 +1,10 @@
 import { percent } from '@cricket/forecast';
 import { currentInnings, formatOvers } from '@cricket/scoring';
 import { BALLS_PER_OVER, OVERS, type Innings } from '@cricket/types';
-import { Component, lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { liveLink, superLeagueLink } from '../app/route';
 import { codeOfTeam } from '../app/teams';
+import { groundOf, placeOf } from '../app/venues';
 import { LogInDialog, type Account } from '../components/Account';
 import { Announcer } from '../components/Announcer';
 import { AskPanel, useAsk } from '../components/AskPanel';
@@ -11,6 +12,7 @@ import { BallChip } from '../components/BallChip';
 import { BallFeed } from '../components/BallFeed';
 import { Analysis, RunsPerOver } from '../components/Charts';
 import { ChatPanel } from '../components/ChatPanel';
+import { Boundary } from '../components/Boundary';
 import { Crest } from '../components/Crest';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
 import { PredictionCard } from '../components/PredictionCard';
@@ -37,6 +39,9 @@ const PANELS = [
   { name: 'Ask', icon: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18h.01' },
 ] as const;
 type Panel = (typeof PANELS)[number]['name'];
+
+/** As long as the `welcome` animation in index.css. */
+const WELCOME_MS = 4600;
 
 /** The match in a 3D stadium, with everything else about it beside the picture. */
 export function CentrePage({ matchId, account }: { matchId: string; account: Account }) {
@@ -77,6 +82,8 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
   /** The match up to the ball that the fan has seen, which is a moment behind the server. */
   const [seen, setSeen] = useState<LiveData | null>(null);
   const [has3d, setHas3d] = useState(true);
+  /** The ground whose name has been shown, so that it doesn't come back after a six or a replay. */
+  const [welcomed, setWelcomed] = useState<string | null>(null);
   const [camera, setCamera] = useState<CameraName>('Auto');
   const [hasShots, setHasShots] = useState(false);
   const [hasSound, setHasSound] = useState(false);
@@ -91,6 +98,13 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
   const { state } = data;
   const inn = currentInnings(state);
   const { battingFirst, bowlingFirst } = state.fixture;
+  const ground = groundOf(state.fixture);
+  const isOpen = has3d && seen !== null;
+  useEffect(() => {
+    if (!isOpen || !ground) return;
+    const timer = setTimeout(() => setWelcomed(ground.id), WELCOME_MS);
+    return () => clearTimeout(timer);
+  }, [isOpen, ground?.id]);
   const lastBig = data.balls.findLast((ball) => ball.innings === (data.balls.at(-1)?.innings ?? 1) && isBig(ball));
   function look(view: CameraName) {
     setCamera(view);
@@ -136,6 +150,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
     <main className="fixed inset-0 grid grid-rows-[minmax(0,1fr)] overflow-hidden landscape:grid-cols-[minmax(0,1fr)_auto_auto] portrait:grid-rows-[minmax(16rem,46dvh)_auto_minmax(0,1fr)]">
       <h1 className="sr-only">
         Match centre: {battingFirst.name} against {bowlingFirst.name}
+        {ground && ` at ${placeOf(ground)}`}
       </h1>
 
       <section aria-label="Stadium" className="@container flex min-w-0 flex-col overflow-hidden">
@@ -146,7 +161,10 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
                 <Stage
                   live={live}
                   onShow={(shown) => (shown ? setSeen(shown) : lose3d())}
-                  onMoment={(ball, metres) => setBig({ ball, metres })}
+                  onMoment={(ball, metres) => {
+                    setBig({ ball, metres });
+                    setWelcomed(ground?.id ?? null);
+                  }}
                   camera={camera}
                   onDrag={() => look('Free')}
                   hasShots={hasShots}
@@ -186,6 +204,17 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
               )}
             </div>
 
+            {has3d && seen && ground && ground.id !== welcomed && !replay && !big && (
+              // Says where the camera has just flown in.
+              <div key={ground.id} aria-hidden="true" className="mt-[4cqh] animate-welcome px-4 text-center">
+                <p className="mx-auto w-fit rounded-2xl bg-surface/90 px-6 py-3">
+                  <span className="block font-display text-[clamp(1.6rem,6cqw,3.6rem)] leading-none text-balance">{ground.name}</span>
+                  <span className="mt-1 block font-semibold text-muted">
+                    {ground.city}, {ground.country}
+                  </span>
+                </p>
+              </div>
+            )}
             {replay && (
               <p className="mx-auto rounded-full bg-wicket px-5 py-1 font-display text-lg text-on-wicket">
                 Replay, {replay.over}.{replay.ball}
@@ -403,16 +432,4 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
       </div>
     </section>
   );
-}
-
-/** Without its 3D part, such as after a failed download, the page still has the match. */
-class Boundary extends Component<{ children: ReactNode; onError: () => void }> {
-  override state = { hasFailed: false };
-  static getDerivedStateFromError = () => ({ hasFailed: true });
-  override componentDidCatch() {
-    this.props.onError();
-  }
-  override render() {
-    return this.state.hasFailed ? null : this.props.children;
-  }
 }

@@ -3,6 +3,7 @@ import { BUCKETS, finishedOverRuns, pointsFor, type Bucket } from '../cricket/pr
 import { applyDelivery, currentInnings, scoreOf, startMatch, totalRuns } from '../cricket/scoring.js';
 import { nextDelivery, type ForcedEvent, type Random } from '../cricket/simulator.js';
 import { fixtureFor } from '../cricket/teams.js';
+import { isVenue, venueOf } from '../cricket/venues.js';
 import type { Fixture, MatchState } from '../cricket/types.js';
 import type { Db, Transaction } from '../db/client.js';
 import { balls, matches, matchLoops, overResults, type Ball, type Match } from '../db/schema.js';
@@ -286,7 +287,7 @@ export const matchNotFound = () => new ApiError(404, 'match_not_found', 'There i
 
 /** The parts of a match that a scoreboard needs. */
 export function toMatchSummary({ id, title, loop, lastSeq, state, isOnce, endedAt }: LiveMatch) {
-  const { battingFirst, bowlingFirst } = state.fixture;
+  const { battingFirst, bowlingFirst, venue } = state.fixture;
   return {
     id,
     title,
@@ -299,6 +300,7 @@ export function toMatchSummary({ id, title, loop, lastSeq, state, isOnce, endedA
     innings: state.innings.map((inn) => ({ number: inn.number, ...scoreOf(inn) })),
     currentInnings: currentInnings(state).number,
     result: state.result,
+    venue: isVenue(venue) ? venueOf(venue) : null,
   };
 }
 

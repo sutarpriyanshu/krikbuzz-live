@@ -1,3 +1,4 @@
+import type { Venue } from '@cricket/venues';
 import type { Situation } from '@cricket/forecast';
 import type { Score } from '@cricket/scoring';
 import type { Delivery, Fixture, MatchState } from '@cricket/types';
@@ -31,6 +32,7 @@ export interface MatchSummary {
   teams: { name: string; short: string }[];
   innings: Score[];
   result: string | null;
+  venue: Venue | null;
 }
 
 export interface CatchUp {

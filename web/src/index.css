@@ -4,14 +4,12 @@
 :root {
   color-scheme: dark;
   --band: radial-gradient(90% 150% at 92% -30%, #d9623c 0%, #83305a 38%, #2a2456 68%, transparent 100%), #0c1022;
-  --stadium: url('./images/stadium-night.webp');
   --shadow: none;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
   --band: radial-gradient(90% 150% at 92% -30%, #ffcf8a 0%, #ffd9d0 36%, #dfe3fb 70%, transparent 100%), #eceffa;
-  --stadium: url('./images/stadium-day.webp');
   --shadow: 0 1px 2px rgb(20 25 54 / 0.06), 0 12px 28px -18px rgb(20 25 54 / 0.35);
   --color-page: #eceffa;
   --color-surface: #ffffff;
@@ -60,6 +58,7 @@
   --animate-arrive: arrive 260ms ease-out;
   --animate-bump: bump 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
   --animate-slam: slam 2600ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  --animate-welcome: welcome 4600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-moment: moment 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-moment-word: moment-word 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -73,6 +72,22 @@
 @keyframes bump {
   from {
     transform: scale(1.14);
+  }
+}
+
+@keyframes welcome {
+  0% {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  16%,
+  84% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 

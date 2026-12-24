@@ -5,11 +5,12 @@ import { Logo } from './components/Logo';
 import { MatchScreen } from './components/MatchScreen';
 import { ThemeSwitch } from './components/ThemeSwitch';
 import { Leagues } from './leagues/Leagues';
+import { GroundPage } from './superLeague/GroundPage';
 import { SuperLeaguePage } from './superLeague/SuperLeaguePage';
 
 const SECTIONS: { name: string; long?: string; href: string; icon: string; pages: Route['page'][] }[] = [
   { name: 'Live', href: '#/', icon: 'M5 12a7 7 0 0 1 14 0M8.500 12a3.500 3.500 0 0 1 7 0M12 12v8', pages: ['live'] },
-  { name: 'League', long: 'Super League', href: superLeagueLink, icon: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8', pages: ['super'] },
+  { name: 'League', long: 'Super League', href: superLeagueLink, icon: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8', pages: ['super', 'ground'] },
   { name: 'Cricket', long: 'All cricket', href: '#/leagues', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M9 5c3 4 3 10 0 14M15 5c-3 4-3 10 0 14', pages: ['leagues', 'league', 'series', 'real', 'match', 'player'] },
   { name: 'Teams', href: '#/teams', icon: 'M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M3 19c0-4 3-5 6-5s6 1 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .5 3 2 3 5', pages: ['teams', 'team'] },
   { name: 'Rankings', href: '#/rankings', icon: 'M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10', pages: ['rankings'] },
@@ -56,7 +57,7 @@ export function App() {
         </div>
       </header>
       <main className="max-md:pb-20">
-        {route.page === 'live' ? <MatchScreen key={route.id} matchId={route.id} account={account} /> : route.page === 'super' ? <SuperLeaguePage /> : <Leagues route={route} />}
+        {route.page === 'live' ? <MatchScreen key={route.id} matchId={route.id} account={account} /> : route.page === 'super' ? <SuperLeaguePage /> : route.page === 'ground' ? <GroundPage key={route.id} venue={route.id} /> : <Leagues route={route} />}
       </main>
     </>
   );

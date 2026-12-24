@@ -1,3 +1,4 @@
+import { isVenue, type VenueId } from '@cricket/venues';
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 export interface LeagueOptions {
@@ -20,6 +21,8 @@ export type Route =
   /** A simulated match in the 3D stadium. */
   | { page: 'centre'; id: string }
   | { page: 'super' }
+  /** One stadium in 3D, without a match. */
+  | { page: 'ground'; id: VenueId }
   | { page: 'leagues' }
   | ({ page: 'league'; id: string } & LeagueOptions)
   | { page: 'series'; team: string | null; year: string | null; women: boolean }
@@ -42,6 +45,7 @@ export function readRoute(hash: string): Route {
   const chosen = { season: options.get('season'), team: options.get('team'), format: options.get('format') };
   if ((page === 'live' || page === 'centre') && id) return { page, id };
   if (page === 'super-league') return { page: 'super' };
+  if (page === 'ground' && isVenue(id)) return { page, id };
   if (page === 'leagues') return id ? { page: 'league', id, series: null, ...chosen } : { page: 'leagues' };
   if (page === 'series') {
     if (id) return { page: 'league', id: 'series', series: id, ...chosen };
@@ -67,6 +71,7 @@ export function leagueLink(id: string, { series, ...options }: Partial<LeagueOpt
   return `#/${path}${queryOf(options)}`;
 }
 export const superLeagueLink = '#/super-league';
+export const groundLink = (id: string) => `#/ground/${id}`;
 export const liveLink = (id: string) => (id === DEMO_ID ? '#/' : `#/live/${encodeURIComponent(id)}`);
 export const centreLink = (id: string) => `#/centre/${encodeURIComponent(id)}`;
 export const seriesLink = (options: { team?: string; year?: string; women?: boolean } = {}) => `#/series${queryOf({ ...options, women: options.women ? '1' : '' })}`;

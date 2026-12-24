@@ -1,3 +1,5 @@
+import type { Venue } from '../cricket/venues.js';
+
 export type Stage = 'League' | 'Semi-final 1' | 'Semi-final 2' | 'Final';
 
 export interface InningsLine {
@@ -17,6 +19,7 @@ export interface SuperFixture {
   home: string | null;
   away: string | null;
   startsAt: string;
+  venue: Venue;
 }
 
 export interface SuperLive extends SuperFixture {

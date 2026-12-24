@@ -1,6 +1,7 @@
 import { outcomeOf, plural } from '../cricket/describe.js';
 import { currentInnings, formatOvers, runRate } from '../cricket/scoring.js';
 import { BALLS_PER_OVER, MAX_WICKETS, OVERS, type BatterLine, type BowlerLine, type Innings, type MatchState } from '../cricket/types.js';
+import { isVenue, venueOf } from '../cricket/venues.js';
 import type { BallMessage } from '../match/service.js';
 
 /** One true sentence computed from stored balls. `topic` lets common questions be answered without AI. */
@@ -103,9 +104,13 @@ export interface MatchHistory {
 /** Everything the AI may use to answer a question. All numbers are computed here, never by the AI. */
 export function matchFacts(state: MatchState, { previous, results, recentBalls }: MatchHistory): Fact[] {
   const inn = currentInnings(state);
-  const { battingFirst, bowlingFirst } = state.fixture;
+  const { battingFirst, bowlingFirst, venue } = state.fixture;
   const facts: Fact[] = [{ text: `This match is ${battingFirst.name} against ${bowlingFirst.name}, ${OVERS} overs a side. ${battingFirst.name} batted first.` }];
 
+  if (isVenue(venue)) {
+    const { name, city, country } = venueOf(venue);
+    facts.push({ text: `This match is played at ${name} in ${city}, ${country}.` });
+  }
   if (state.result) facts.push({ topic: 'result', text: `This match is over: ${state.result}.` });
   else {
     facts.push({ topic: 'result', text: `This match is still being played, so it has no result yet. ${inn.battingTeam} are batting and ${inn.bowlingTeam} are bowling.` });

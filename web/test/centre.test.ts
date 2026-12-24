@@ -2,10 +2,12 @@ import { applyDelivery, startMatch } from '@cricket/scoring';
 import { nextDelivery } from '@cricket/simulator';
 import { fixtureFor } from '@cricket/teams';
 import type { Delivery } from '@cricket/types';
+import { VENUE_IDS } from '@cricket/venues';
 import { describe, expect, it } from 'vitest';
 import { nextStep } from '../src/centre/reveal';
 import { ballAt, BOUNDARY, fieldFor, planFor } from '../src/centre/scene/choreography';
-import { clearance } from '../src/centre/scene/outside';
+import { GROUNDS } from '../src/centre/scene/grounds';
+import { clearanceOf } from '../src/centre/scene/stands';
 import type { LiveData } from '../src/feed/types';
 
 /** Every ball of some whole matches. */
@@ -68,11 +70,28 @@ describe('a ball in the 3D stadium', () => {
   });
 });
 
-it('keeps the camera above the stands and the roof on its way out', () => {
-  expect(clearance(20)).toBeLessThan(2);
-  // The upper stand reaches 34 m at 122 m from the middle, and the roof 47 m.
-  for (let radius = 101; radius <= 140; radius++) expect(clearance(radius)).toBeGreaterThan(35);
-  for (let radius = 0; radius <= 270; radius++) expect(Math.abs(clearance(radius + 1) - clearance(radius))).toBeLessThan(6);
+describe.each(VENUE_IDS)('the ground in %s', (id) => {
+  const ground = GROUNDS[id];
+
+  it('has stands that go round once and never overlap', () => {
+    const arcs = ground.stands.map(({ arc }) => arc).toSorted((a, b) => a[0] - b[0]);
+    arcs.forEach(([from, to], i) => {
+      expect(to).toBeGreaterThan(from);
+      expect(arcs[i + 1]?.[0] ?? arcs[0]![0] + 360).toBeGreaterThanOrEqual(to);
+    });
+  });
+
+  it('keeps the camera above the stands and the roof on its way out', () => {
+    const clearance = clearanceOf(ground);
+    for (const { arc, tiers, roof } of ground.stands) {
+      const middle = (arc[0] + arc[1]) / 2;
+      expect(clearance(middle, 20)).toBeLessThan(2);
+      const { outer, top } = tiers.at(-1)!;
+      expect(clearance(middle, outer)).toBeGreaterThan(top);
+      if (roof) expect(clearance(middle, roof.outer)).toBeGreaterThan(roof.high);
+      for (let radius = 0; radius <= 270; radius++) expect(Math.abs(clearance(middle, radius + 1) - clearance(middle, radius))).toBeLessThan(9);
+    }
+  });
 });
 
 describe('what the fan sees next', () => {

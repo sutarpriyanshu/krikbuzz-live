@@ -14,6 +14,8 @@ export interface Team {
 export interface Fixture {
   battingFirst: Team;
   bowlingFirst: Team;
+  /** The id of the ground. Matches from before there were grounds have none. */
+  venue?: string;
 }
 
 export type ExtraKind = 'wide' | 'noBall' | 'bye' | 'legBye';

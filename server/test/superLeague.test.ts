@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { shortName } from '../src/cricket/describe.js';
-import { TEAMS } from '../src/cricket/teams.js';
+import { fixtureFor, TEAMS } from '../src/cricket/teams.js';
+import { isVenue, leagueVenue, venueOf } from '../src/cricket/venues.js';
 import { connect, runMigrations } from '../src/db/client.js';
 import { balls, matches, matchLoops, superMatches } from '../src/db/schema.js';
 import { MatchService } from '../src/match/service.js';
@@ -20,6 +21,14 @@ it('has eight teams of eleven, and no two players share a short name', () => {
   expect(new Set(names.map(shortName)).size).toBe(names.length);
   for (const { keeper, players } of TEAMS) expect(players).toContain(keeper);
   expect(new Set(TEAMS.map(({ short }) => short)).size).toBe(8);
+});
+
+it('gives every team a home ground of its own, and every match a real one', () => {
+  expect(new Set(NAMES.map((name) => leagueVenue('League', name))).size).toBe(8);
+  expect(venueOf(leagueVenue('Final', null))).toMatchObject({ name: 'Narendra Modi Stadium', country: 'India' });
+  const tour = Array.from({ length: 12 }, (_, loop) => fixtureFor(loop).venue);
+  expect(new Set(tour).size).toBe(6);
+  expect(tour.every(isVenue)).toBe(true);
 });
 
 describe('the schedule', () => {

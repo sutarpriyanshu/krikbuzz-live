@@ -1,6 +1,9 @@
 import type { InningsLine, Standing, SuperFixture, SuperLeader, SuperLeagueView, SuperLive, SuperResult } from '@superLeague/types';
 import { useState, type ReactNode } from 'react';
-import { liveLink } from '../app/route';
+import { venueOf, VENUE_IDS } from '@cricket/venues';
+import { groundLink, liveLink } from '../app/route';
+import { useTheme } from '../app/theme';
+import { pictureOf, placeOf } from '../app/venues';
 import { CentreLink } from '../centre/CentreLink';
 import { Crest } from '../components/Crest';
 import { Tabs } from '../components/Tabs';
@@ -65,8 +68,31 @@ export function SuperLeaguePage() {
             />
           </div>
         </div>
+        <Grounds />
       </PageBody>
     </>
+  );
+}
+
+/** Every ground in 3D: where the league is played, and where the demo match goes on its tour. */
+function Grounds() {
+  const theme = useTheme();
+  return (
+    <Panel title="The grounds in 3D">
+      <ul className="grid grid-cols-2 gap-3 px-4 pb-4 sm:grid-cols-3 lg:grid-cols-4">
+        {VENUE_IDS.map(venueOf).map(({ id, name, city, country }) => (
+          <li key={id}>
+            <a href={groundLink(id)} className="block h-full overflow-hidden rounded-(--radius-md) border border-line hover:bg-raised">
+              <img src={pictureOf(id, theme)} alt="" loading="lazy" width={880} height={416} className="aspect-16/9 w-full object-cover" />
+              <span className="block px-3 pt-2 leading-tight font-bold">{name}</span>
+              <span className="block px-3 pt-0.5 pb-2.5 text-sm text-muted">
+                {city}, {country}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -99,7 +125,8 @@ function LiveCard({ match }: { match: SuperLive }) {
             </p>
           );
         })}
-        <p className="mt-2 text-sm">{target === null ? `${batting.team} batting first` : `Need ${Math.max(0, target - batting.runs)} from ${plural(120 - batting.balls, 'ball')}`}</p>
+        <p className="mt-2 text-sm font-semibold">{placeOf(match.venue)}</p>
+        <p className="text-sm">{target === null ? `${batting.team} batting first` : `Need ${Math.max(0, target - batting.runs)} from ${plural(120 - batting.balls, 'ball')}`}</p>
       </a>
       <CentreLink matchId={match.id} of={nameOf(match)} className="mx-4 mb-4" />
     </div>
@@ -213,6 +240,7 @@ function Upcoming({ fixtures }: { fixtures: SuperFixture[] }) {
               ) : (
                 <p>{PLACES[fixture.stage]}</p>
               )}
+              <p className="mt-0.5 text-sm font-normal text-muted">{placeOf(fixture.venue)}</p>
             </div>
             <p className="shrink-0 text-sm text-muted">{nameOf(fixture)}</p>
           </li>
@@ -236,7 +264,9 @@ function Results({ results }: { results: SuperResult[] }) {
       {results.map((match) => (
         <li key={match.id}>
           <a href={liveLink(match.id)} className="block px-4 py-3 -outline-offset-3! hover:bg-raised">
-            <span className="block text-sm text-muted">{nameOf(match)}</span>
+            <span className="block text-sm text-muted">
+              {nameOf(match)}, {placeOf(match.venue)}
+            </span>
             {match.innings.map((line) => (
               <span key={line.team} className={`flex items-center gap-2 text-lg leading-snug ${line.team === match.winner ? 'font-bold' : 'text-muted'}`}>
                 <Crest team={line.team} className="size-5" />

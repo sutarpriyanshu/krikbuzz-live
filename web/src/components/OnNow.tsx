@@ -24,8 +24,8 @@ export function OnNow({ current }: { current: string }) {
   return (
     <nav aria-label="Matches on now" className="bg-page">
       {/* As tall as it will be once the matches arrive, so the score below doesn't jump. */}
-      <ul ref={row} className="mx-auto flex min-h-26 max-w-7xl gap-2 overflow-x-auto p-2 md:px-8 md:py-3">
-        {matches.map(({ id, title, teams, innings, result }) => (
+      <ul ref={row} className="mx-auto flex min-h-31 max-w-7xl gap-2 overflow-x-auto p-2 md:px-8 md:py-3">
+        {matches.map(({ id, title, teams, innings, result, venue }) => (
           <li key={id} className="min-w-44 flex-1 shrink-0">
             <a
               href={liveLink(id)}
@@ -48,6 +48,7 @@ export function OnNow({ current }: { current: string }) {
                   </span>
                 );
               })}
+              {venue && <span className="block truncate text-sm text-muted">{venue.name}</span>}
             </a>
           </li>
         ))}

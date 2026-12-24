@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, max, sql } from 'd
 import { scoreOf } from '../cricket/scoring.js';
 import type { Random } from '../cricket/simulator.js';
 import { ALL_PLAYERS, TEAMS } from '../cricket/teams.js';
+import { leagueVenue, venueOf } from '../cricket/venues.js';
 import type { Innings, MatchState } from '../cricket/types.js';
 import type { Db, Transaction } from '../db/client.js';
 import {
@@ -46,6 +47,7 @@ const toFixture = ({ id, number, stage, home, away, startsAt }: SuperMatch): Sup
   home,
   away,
   startsAt: startsAt.toISOString(),
+  venue: venueOf(leagueVenue(stage, home)),
 });
 
 /** Runs an endless league of invented teams: draws each season, starts its matches and keeps its table. */
@@ -172,7 +174,7 @@ export class SuperLeague {
     const [battingFirst, bowlingFirst] = (isHomeFirst ? sides : sides.toReversed()) as [(typeof TEAMS)[number], (typeof TEAMS)[number]];
     const title = `Super League, ${stage === 'League' ? `match ${number}` : stage.toLowerCase()}`;
     await this.db.transaction(async (tx) => {
-      await this.matches.create(tx, { id, title, fixture: { battingFirst, bowlingFirst } });
+      await this.matches.create(tx, { id, title, fixture: { battingFirst, bowlingFirst, venue: leagueVenue(stage, home) } });
       await tx.update(superMatches).set({ startedAt: sql`now()` }).where(eq(superMatches.id, id));
     });
     this.view = undefined;

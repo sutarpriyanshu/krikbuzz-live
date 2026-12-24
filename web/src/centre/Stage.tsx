@@ -1,12 +1,14 @@
 import { currentInnings, formatOvers } from '@cricket/scoring';
+import { isVenue } from '@cricket/venues';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { kitOf } from '../app/teams';
 import { useTheme } from '../app/theme';
 import { shortName, toneOf } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
+import { openStadium } from './open';
 import { nextStep } from './reveal';
 import { COLOURS } from './scene/palette';
-import { Stadium, type CameraName, type Tag } from './scene/Stadium';
+import type { CameraName, Stadium, Tag } from './scene/Stadium';
 import { CrowdSound } from './sound';
 
 /** How long a ball may take, so that it is over when the next one comes. */
@@ -40,45 +42,26 @@ export default function Stage({ live, onShow, onMoment, camera, onDrag, hasShots
   const sound = useRef<CrowdSound | null>(null);
   const dragged = useEffectEvent(onDrag);
 
+  const venue = live.state.fixture.venue;
   useEffect(() => {
-    let isGone = false;
-    let made: Stadium | null = null;
-    const canvas = document.createElement('canvas');
-    canvas.className = 'absolute inset-0 size-full touch-none cursor-grab active:cursor-grabbing';
-    const resizer = new ResizeObserver(([entry]) => made?.resize(entry!.contentRect.width, entry!.contentRect.height));
-    const open = async () => {
-      // The boards are painted once, so their letters have to be there.
-      await document.fonts.load("800 60px 'Bricolage Grotesque Variable'").catch(() => {});
-      if (isGone) return;
-      try {
-        made = new Stadium(canvas, {
-          isLight: matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4,
-          isCalm: matchMedia('(prefers-reduced-motion: reduce)').matches,
-          isDay,
-        });
-      } catch {
-        return onShow(null);
-      }
-      box.current!.prepend(canvas);
-      made.onDrag = () => dragged();
-      made.onSound = (name) => sound.current?.play(name);
-      made.onTags = (tags) => placeTags(box.current!, tags);
-      resizer.observe(box.current!);
-      made.resize(box.current!.clientWidth, box.current!.clientHeight);
-      made.start();
-      setStadium(made);
-    };
-    void open();
+    const close = openStadium(
+      box.current!,
+      { isDay, venue: isVenue(venue) ? venue : 'mumbai' },
+      (made) => {
+        made.onDrag = () => dragged();
+        made.onSound = (name) => sound.current?.play(name);
+        made.onTags = (tags) => placeTags(box.current!, tags);
+        setStadium(made);
+      },
+      () => onShow(null),
+    );
     return () => {
-      isGone = true;
-      resizer.disconnect();
-      made?.dispose();
-      canvas.remove();
+      close();
       setStadium(null);
       shown.current = coming.current = null;
     };
-    // Everything in it is painted for one light, so the other light needs a new one.
-  }, [isDay]);
+    // Everything in it is made for one ground and painted for one light, so another needs a new one.
+  }, [isDay, venue]);
 
   useEffect(() => stadium?.setCamera(camera), [stadium, camera]);
 

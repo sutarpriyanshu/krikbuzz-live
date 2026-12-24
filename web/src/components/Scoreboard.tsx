@@ -1,7 +1,10 @@
 import { currentInnings, formatOvers, runRate } from '@cricket/scoring';
 import { BALLS_PER_OVER, OVERS, type Innings } from '@cricket/types';
 import { percent } from '@cricket/forecast';
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, type CSSProperties } from 'react';
+import { groundLink } from '../app/route';
+import { useTheme } from '../app/theme';
+import { groundOf, pictureOf, placeOf } from '../app/venues';
 import type { Chances } from '../feed/chances';
 import { CentreLink } from '../centre/CentreLink';
 import { plural, shortName } from '../feed/describe';
@@ -26,13 +29,15 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
   ] as const;
   const story = state.result ?? (needed !== null ? `Need ${needed} from ${plural(ballsLeft, 'ball')}` : chances?.projected ? `Heading for about ${chances.projected}` : 'Innings 1 of 2');
 
+  const ground = groundOf(state.fixture);
+  const theme = useTheme();
   return (
     <section aria-label="Scoreboard" className="relative isolate overflow-hidden md:pb-6">
       {/* The ground, seen from outside. Drawn by the 3D match centre. */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-58 bg-(image:--stadium) mask-b-from-60% bg-size-[auto_13.500rem] bg-top bg-no-repeat md:left-auto md:bg-cover md:bg-center md:h-full md:w-3/5 md:mask-l-from-60% md:mask-b-from-70%" />
+      <div aria-hidden="true" style={{ '--ground': ground ? `url(${pictureOf(ground.id, theme)})` : 'none' } as CSSProperties} className="absolute inset-x-0 top-0 -z-10 h-58 bg-(image:--ground) mask-b-from-60% bg-size-[auto_13.500rem] bg-top bg-no-repeat md:left-auto md:bg-cover md:bg-center md:h-full md:w-3/5 md:mask-l-from-60% md:mask-b-from-70%" />
       <Moment ball={balls.at(-1)} />
       <div className="mx-auto grid max-w-7xl grid-cols-1 px-4 md:min-h-100 md:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] md:items-end md:gap-12 md:px-8">
-        <div className="max-md:pt-37 max-md:text-center">
+        <div className="max-md:pt-37 max-md:text-center md:pt-8">
           <CentreLink matchId={matchId} className="rounded-full! shadow-lg md:mb-10" />
           <div className="mt-4 flex items-center justify-between gap-2 md:justify-start md:gap-6">
             <Side team={inn.battingTeam} note="Batting" />
@@ -47,7 +52,16 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
           <h2 className="sr-only">
             {inn.battingTeam} batting, {inn.bowlingTeam} bowling
           </h2>
-          <dl className="mt-3 flex justify-center gap-x-5 md:mt-5 md:justify-start md:text-lg">
+          {ground && (
+            <a href={groundLink(ground.id)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-semibold underline decoration-line underline-offset-4 hover:decoration-current md:text-lg">
+              <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-accent-text" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                <path d="M12 21.500c4.500-5 7-8.500 7-12a7 7 0 0 0-14 0c0 3.500 2.500 7 7 12Z" strokeLinejoin="round" />
+                <circle cx="12" cy="9.500" r="2.300" />
+              </svg>
+              {placeOf(ground)}
+            </a>
+          )}
+          <dl className="mt-1 flex justify-center gap-x-5 md:mt-2 md:justify-start md:text-lg">
             {rates.map(([name, value]) => (
               <div key={name} className="whitespace-nowrap">
                 <dt className="sr-only">{name}</dt>
