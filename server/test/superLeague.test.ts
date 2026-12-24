@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { shortName } from '../src/cricket/describe.js';
 import { TEAMS } from '../src/cricket/teams.js';
 import { connect, runMigrations } from '../src/db/client.js';
 import { balls, matches, matchLoops, superMatches } from '../src/db/schema.js';
@@ -12,10 +13,12 @@ import { seeded } from './random.js';
 
 const NAMES = TEAMS.map(({ name }) => name);
 
-it('has eight teams of eleven, and no two players share a surname', () => {
-  const surnames = TEAMS.flatMap(({ name, players }) => [name, ...players]).map((name) => name.split(' ').at(-1));
+it('has eight teams of eleven, and no two players share a short name', () => {
+  const names = TEAMS.flatMap(({ name, players }) => [name, ...players]);
   expect(TEAMS.map(({ players }) => players.length)).toEqual(Array(8).fill(11));
-  expect(new Set(surnames).size).toBe(surnames.length);
+  expect(new Set(names).size).toBe(names.length);
+  expect(new Set(names.map(shortName)).size).toBe(names.length);
+  for (const { keeper, players } of TEAMS) expect(players).toContain(keeper);
   expect(new Set(TEAMS.map(({ short }) => short)).size).toBe(8);
 });
 

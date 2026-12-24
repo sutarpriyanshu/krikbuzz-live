@@ -19,7 +19,7 @@ import { Scorecard } from '../components/Scorecard';
 import { momentOf, WhatIfDialog, type Moment } from '../components/WhatIf';
 import { WinChance } from '../components/WinChance';
 import { useChances, type Chances } from '../feed/chances';
-import { outcomeOf, plural, surname, toneOf } from '../feed/describe';
+import { outcomeOf, plural, shortName, toneOf } from '../feed/describe';
 import { MatchFeed } from '../feed/MatchFeed';
 import type { Ball, LiveData } from '../feed/types';
 import type { CameraName } from './scene/Stadium';
@@ -355,7 +355,7 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
                 batter && (
                   <div key={i} className={`flex gap-1.5 whitespace-nowrap ${i === 0 ? 'font-bold' : 'text-muted'}`}>
                     <p className="truncate">
-                      {surname(batter.name)}
+                      {shortName(batter.name)}
                       {i === 0 && (
                         <span className="text-accent-text" title="On strike">
                           *
@@ -371,7 +371,7 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
           </div>
           {bowler && (
             <div className="hidden min-w-0 whitespace-nowrap @lg:block">
-              <p className="truncate font-bold">{surname(bowler.name)}</p>
+              <p className="truncate font-bold">{shortName(bowler.name)}</p>
               <p className="text-muted tabular-nums">
                 {bowler.wickets}/{bowler.runs} <span>({formatOvers(bowler.balls)})</span>
               </p>

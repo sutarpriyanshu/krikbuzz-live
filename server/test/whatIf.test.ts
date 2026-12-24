@@ -32,7 +32,7 @@ describe('what-if answers', () => {
   });
 
   it('replaces words with an invented number or player', async () => {
-    for (const words of ['That adds 77 points.', 'Bilal Norr would have been furious.', '']) {
+    for (const words of ['That adds 77 points.', 'Jasprit Bumrah would have been furious.', '']) {
       const { whatIf } = service(() => words, momentIn(20));
       const answer = await whatIf.ask('demo', 9, 'six');
       expect(answer.writtenBy).toBe('rules');

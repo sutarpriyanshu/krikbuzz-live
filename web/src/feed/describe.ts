@@ -1,4 +1,4 @@
-import { detailOf, outcomeOf, plural } from '@cricket/describe';
+import { detailOf, outcomeOf, plural, shortName } from '@cricket/describe';
 import type { BatterLine, Delivery, ExtraKind } from '@cricket/types';
 
 export type Tone = 'dot' | 'runs' | 'four' | 'six' | 'wicket' | 'extra';
@@ -23,25 +23,23 @@ export function codeOf(d: Delivery): string {
 
 const isPenalty = (kind: ExtraKind) => kind === 'wide' || kind === 'noBall';
 
-/** The scorecard entry for how a batter got out, such as "c Marwick b Dule". */
+/** The scorecard entry for how a batter got out, such as "c Kohli b Bumrah". */
 export function dismissalText({ status, dismissal }: BatterLine): string {
   if (!dismissal) return status === 'batting' ? 'not out' : '';
   const { kind, bowler } = dismissal;
   const fielder = dismissal.fielder ?? '';
   switch (kind) {
     case 'caught':
-      return `c ${surname(fielder)} b ${surname(bowler)}`;
+      return `c ${shortName(fielder)} b ${shortName(bowler)}`;
     case 'stumped':
-      return `st ${surname(fielder)} b ${surname(bowler)}`;
+      return `st ${shortName(fielder)} b ${shortName(bowler)}`;
     case 'runOut':
-      return `run out (${surname(fielder)})`;
+      return `run out (${shortName(fielder)})`;
     case 'lbw':
-      return `lbw b ${surname(bowler)}`;
+      return `lbw b ${shortName(bowler)}`;
     case 'bowled':
-      return `b ${surname(bowler)}`;
+      return `b ${shortName(bowler)}`;
   }
 }
 
-export const surname = (name: string) => name.split(' ').at(-1)!;
-
-export { detailOf, outcomeOf, plural };
+export { detailOf, outcomeOf, plural, shortName };

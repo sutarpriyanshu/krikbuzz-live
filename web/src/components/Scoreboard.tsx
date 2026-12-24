@@ -4,7 +4,7 @@ import { percent } from '@cricket/forecast';
 import { Fragment, useEffect, useRef } from 'react';
 import type { Chances } from '../feed/chances';
 import { CentreLink } from '../centre/CentreLink';
-import { plural, surname } from '../feed/describe';
+import { plural, shortName } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
 import { BallChip } from './BallChip';
 import { Crest } from './Crest';
@@ -65,7 +65,10 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
           <div className="card">
             {!inn.closed && <FaceOff inn={inn} />}
             <LatestBalls balls={balls} />
-            {previousResult && <p className="border-t border-line px-4 py-2.5 text-sm text-muted">Last match: {previousResult}</p>}
+            <p className="border-t border-line px-4 py-2.5 text-sm text-muted">
+              {previousResult && <>Last match: {previousResult}. </>}
+              This is a simulation, not a real match.
+            </p>
           </div>
         </div>
       </div>
@@ -77,7 +80,7 @@ function Side({ team, note }: { team: string; note: string }) {
   return (
     <p className="grid w-19 shrink-0 justify-items-center text-center leading-tight font-bold md:w-24 md:text-lg">
       <Crest team={team} className="mb-1.5 size-11 md:size-14" />
-      <span className="max-w-full truncate">{surname(team)}</span>
+      <span className="max-w-full truncate">{shortName(team)}</span>
       <span className="text-sm font-medium text-muted tabular-nums">{note}</span>
     </p>
   );
@@ -95,11 +98,11 @@ function Tug({ data, chances }: { data: LiveData; chances: Chances | null }) {
       </div>
       <p className="mt-1.5 flex justify-between text-sm text-muted">
         <span>
-          {surname(battingFirst.name)} {chance !== null && <b className="text-ink tabular-nums">{chance}%</b>}
+          {shortName(battingFirst.name)} {chance !== null && <b className="text-ink tabular-nums">{chance}%</b>}
           <span className="sr-only"> to win, </span>
         </span>
         <span>
-          {chance !== null && <b className="text-ink tabular-nums">{100 - chance}%</b>} {surname(bowlingFirst.name)}
+          {chance !== null && <b className="text-ink tabular-nums">{100 - chance}%</b>} {shortName(bowlingFirst.name)}
         </span>
       </p>
     </div>

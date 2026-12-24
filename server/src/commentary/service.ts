@@ -5,7 +5,7 @@ import { isGrounded } from '../ai/grounding.js';
 import { breaksRules } from '../chat/rules.js';
 import { outcomeOf } from '../cricket/describe.js';
 import { momentsOf } from '../cricket/moments.js';
-import { ALL_NAMES } from '../cricket/teams.js';
+import { ALL_NAMES, SIMULATED } from '../cricket/teams.js';
 import type { MatchState } from '../cricket/types.js';
 import type { Db } from '../db/client.js';
 import { balls } from '../db/schema.js';
@@ -34,10 +34,11 @@ Write one line for every ball, using its id. Each line is one sentence of 6 to 1
 Use only what is given for that ball:
 - Never mention a number that isn't given for that ball.
 - Never mention a player who isn't given for that ball.
+${SIMULATED}
 - Don't invent speed, power, timing, swing, spin, crowd noise, weather, fielding efforts, history or feelings.
 - If the ball has "moments", work the most important one into the line.
 Save the excitement for boundaries, wickets and big moments. Keep quiet balls short and dry.
-Vary how lines start, and don't repeat your recent lines. Usually use surnames alone. No emojis or hashtags.`;
+Vary how lines start, and don't repeat your recent lines. Usually use one name alone: the surname, or the first name of a Sharma, Singh, Yadav, Kumar, Khan, Patel, Pandya or Pathan. No emojis or hashtags.`;
 
 const output = z.object({ lines: z.array(z.object({ id: z.number().int(), text: z.string() })) });
 

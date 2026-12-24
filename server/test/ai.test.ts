@@ -8,6 +8,7 @@ import { AskService, withoutAi } from '../src/ask/service.js';
 import { CommentaryLibrary } from '../src/commentary/library.js';
 import { CommentaryService, type CommentaryMessage } from '../src/commentary/service.js';
 import { SummaryService } from '../src/commentary/summary.js';
+import { shortName } from '../src/cricket/describe.js';
 import { momentsOf } from '../src/cricket/moments.js';
 import { applyDelivery, currentInnings, startMatch, totalRuns } from '../src/cricket/scoring.js';
 import { nextDelivery, type ForcedEvent } from '../src/cricket/simulator.js';
@@ -37,15 +38,16 @@ describe('grounding', () => {
     expect(numbersIn('One for the crowd, often heightened')).toEqual(new Set());
   });
 
-  it('finds names by surname', () => {
-    expect(namesIn('Fenn pulls Mosk, and the Hawks cheer', ALL_NAMES)).toEqual(new Set(['Fenn', 'Mosk', 'Hawks']));
+  it('finds names by what fans call the players', () => {
+    expect(namesIn('Kohli pulls Rohit Sharma, and the Hawks cheer', ALL_NAMES)).toEqual(new Set(['Kohli', 'Rohit', 'Hawks']));
   });
 
   it('accepts only what the facts contain', () => {
-    const facts = 'Aarav Fenn made 41 off 30 balls.';
-    expect(isGrounded('Fenn hit 41 from thirty.', facts, ALL_NAMES)).toBe(true);
-    expect(isGrounded('Fenn hit 42.', facts, ALL_NAMES)).toBe(false);
-    expect(isGrounded('Mosk hit 41.', facts, ALL_NAMES)).toBe(false);
+    const facts = 'Virat Kohli made 41 off 30 balls.';
+    expect(isGrounded('Kohli hit 41 from thirty.', facts, ALL_NAMES)).toBe(true);
+    expect(isGrounded('Kohli hit 42.', facts, ALL_NAMES)).toBe(false);
+    expect(isGrounded('Dhoni hit 41.', facts, ALL_NAMES)).toBe(false);
+    expect(isGrounded('Sharma hit 41.', facts, ALL_NAMES)).toBe(false);
   });
 });
 
@@ -128,7 +130,7 @@ describe('with stored matches', () => {
     it.each([
       ['an invented number', 'The top scorer has 999 runs.'],
       ['a number from a fact it did not cite', 'The top scorer leads, and the match is 20 overs a side.'],
-      ['a player who is not in its facts', 'It is Kestrin.'],
+      ['a player who is not in its facts', 'It is Bumrah.'],
     ])('replaces %s with the facts themselves', async (_, answer) => {
       const result = await ask((input) => ({ answerable: true, factIds: [topFact(input).id], answer }));
       expect(result.answered).toBe(true);
@@ -192,7 +194,7 @@ describe('with stored matches', () => {
     });
 
     it('drops an invented number or player', async () => {
-      const ai = fakeAi((input) => ({ lines: input.balls.map((b: any) => ({ id: b.id, text: 'That is his 7th six, says Kestrin!' })) }));
+      const ai = fakeAi((input) => ({ lines: input.balls.map((b: any) => ({ id: b.id, text: 'That is his 7th six, says Bumrah!' })) }));
       const { commentary, bowler, sent } = start(ai);
       await bowler.bowl(id, 'wicket');
       await expect.poll(() => commentary.counts.rejected).toBe(4);
@@ -227,11 +229,11 @@ describe('with stored matches', () => {
       const library = new CommentaryLibrary(db);
       const detail = { length: `test ${id}`, shot: 'driven', area: 'cover' };
       const ball = { ...nextDelivery(startMatch(fixtureFor(1)), Math.random, 'single'), detail };
-      const [bowler, batter] = [ball.bowler, ball.striker].map((name) => name.split(' ')[1]);
+      const [bowler, batter] = [ball.bowler, ball.striker].map(shortName);
       await library.keep(ball, `${bowler} is driven by ${batter} again.`);
       expect(await library.find(ball)).toBeNull();
       await library.keep(ball, `${bowler} is driven to cover by ${ball.striker}.`);
-      expect(await library.find({ ...ball, bowler: 'Tanay Wex', striker: 'Jay Morvane' })).toBe('Wex is driven to cover by Morvane.');
+      expect(await library.find({ ...ball, bowler: 'Anil Kumble', striker: 'Hardik Pandya' })).toBe('Kumble is driven to cover by Hardik.');
       expect(await library.find({ ...ball, batRuns: 2 })).toBeNull();
       await db.delete(commentaryLines).where(like(commentaryLines.kind, `%${id}%`));
     });

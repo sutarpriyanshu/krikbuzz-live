@@ -107,7 +107,7 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 - **Overs are numbered from 0**, so `over: 4, ball: 3` is shown as 4.3. A wide or no-ball shares its number with the ball bowled again.
 - **Balls are kept for 7 days.** Final scorecards are kept for good.
 
-Teams and players are invented.
+The teams are invented, and their players are well-known Indian cricketers, past and present (`server/src/cricket/teams.ts`). Everything they do comes from the simulator, not from their real records, and the pages say so. A new squad takes effect from the next match, because each match keeps the squads it started with. Where several players share a surname, such as Sharma or Singh, the first name is used on its own.
 
 ## How live scores of real matches work
 
@@ -173,6 +173,7 @@ A `"type": "leaderboard"` message with the current loop's top 100 follows the la
 
 - **The AI never works out a number.** `server/src/ask/facts.ts` turns stored balls into plain sentences, such as totals, strike rates and the biggest over. The tests compare them with a separate recount.
 - **Ask the match** gives the AI those numbered facts and the question. The AI must name the facts it used, or say that they don't hold the answer.
+- **The AI is told that the players' real lives don't count.** It knows the real cricketers, so every instruction says to use nothing from outside the match.
 - **Every answer is checked before a fan sees it.** `server/src/ai/grounding.ts` looks for any number, player or team that isn't in the facts the AI named. If it finds one, the fan gets the facts themselves. Fans can open the facts behind every answer.
 - **Limits of the check:** it covers numbers and names, not every word, so a wrong description could still slip through.
 - **Commentary never holds up a ball.** A ball goes to fans first. The AI's line follows a few seconds later in its own message, and until then the feed shows what the simulator recorded: the length, the shot and where it went. The same check applies to each line, using only that ball's facts.

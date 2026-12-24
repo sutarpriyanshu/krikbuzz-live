@@ -5,7 +5,7 @@ import { isGrounded, namesIn } from '../ai/grounding.js';
 import { matchFacts, type Fact } from '../ask/facts.js';
 import { breaksRules } from '../chat/rules.js';
 import { formatOvers } from '../cricket/scoring.js';
-import { ALL_NAMES, ALL_PLAYERS } from '../cricket/teams.js';
+import { ALL_NAMES, ALL_PLAYERS, SIMULATED } from '../cricket/teams.js';
 import type { MatchState } from '../cricket/types.js';
 import type { Db } from '../db/client.js';
 import { inningsSummaries } from '../db/schema.js';
@@ -19,6 +19,7 @@ const INSTRUCTIONS = `You write a short recap of a cricket innings that has just
 - highlights: exactly 3, each one sentence of at most 25 words, about three different things that decided the innings, such as the best batter, the best bowler and the biggest over.
 - For the headline and for each highlight, list in factIds the ids of every fact you used.
 - Copy numbers exactly, as digits. Never calculate, estimate or combine them. Give names as they appear.
+${SIMULATED}
 - Don't invent anything: no shots, crowd, weather, feelings or history.
 - Write for fans. Don't mention facts, ids or data.`;
 

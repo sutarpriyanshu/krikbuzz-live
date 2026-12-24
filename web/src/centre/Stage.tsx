@@ -2,7 +2,7 @@ import { currentInnings, formatOvers } from '@cricket/scoring';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { kitOf } from '../app/teams';
 import { useTheme } from '../app/theme';
-import { surname, toneOf } from '../feed/describe';
+import { shortName, toneOf } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
 import { nextStep } from './reveal';
 import { COLOURS } from './scene/palette';
@@ -159,7 +159,7 @@ function placeTags(box: HTMLElement, tags: Tag[]) {
     const tag = tags.find(({ id }) => id === element.dataset.tag);
     element.style.display = tag ? 'block' : 'none';
     if (!tag) continue;
-    const name = surname(tag.text);
+    const name = shortName(tag.text);
     if (element.firstElementChild!.textContent !== name) element.firstElementChild!.textContent = name;
     element.style.transform = `translate(${tag.x.toFixed(1)}px, ${tag.y.toFixed(1)}px) translate(-50%, -100%)`;
   }

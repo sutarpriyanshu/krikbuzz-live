@@ -145,7 +145,7 @@ function Results({ query }: { query: string }) {
   return (
     <>
       <p role="status" className={total ? 'sr-only' : 'px-4 py-10 text-center text-muted'}>
-        {total ? `${plural(total, 'result')} for ${query}` : `Nothing found for “${query}”. Check the spelling, or try a surname.`}
+        {total ? `${plural(total, 'result')} for ${query}` : `Nothing found for “${query}”. Check the spelling, or try a shortName.`}
       </p>
       {players.length > 0 && (
         <Panel title="Players">

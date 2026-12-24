@@ -2,7 +2,7 @@ import type { Delivery } from './types.js';
 
 export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-/** What happened, in words: "four", "2 wides", "out, caught by Neel Marwick". */
+/** What happened, in words: "four", "2 wides", "out, caught by Virat Kohli". */
 export function outcomeOf(d: Delivery): string {
   if (d.wicket) {
     const { kind, playerOut, fielder } = d.wicket;
@@ -36,4 +36,13 @@ export function detailOf(d: Delivery): string | null {
   const isInTheAir = d.batRuns === 6;
   const direction = d.wicket?.kind === 'caught' ? 'to' : isInTheAir ? 'over' : d.batRuns === 4 ? 'past' : 'towards';
   return `${length}, ${shot} ${direction} ${area}`;
+}
+
+/** So many players share these surnames that fans use the first name. */
+const SHARED_SURNAMES = new Set(['Khan', 'Kumar', 'Pandya', 'Patel', 'Pathan', 'Sharma', 'Singh', 'Yadav']);
+
+/** What fans call a player or a team, such as "Kohli", "Hardik" or "Comets". */
+export function shortName(name: string): string {
+  const words = name.split(' ');
+  return SHARED_SURNAMES.has(words.at(-1)!) ? words[0]! : words.at(-1)!;
 }

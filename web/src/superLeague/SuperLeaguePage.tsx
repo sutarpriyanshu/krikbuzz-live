@@ -14,7 +14,7 @@ const REFRESH_MS = 5000;
 /** How many of the next matches are shown at first. */
 const FIRST = 8;
 const NOTE =
-  'The Super League is a simulation. Its teams, players and results are invented, and a new season starts a few minutes after each final. Scorecards stay for two seasons.';
+  'The Super League is a simulation. The players have the names of real cricketers, but the teams, scores and results are made up. A new season starts a few minutes after each final. Scorecards stay for two seasons.';
 
 export function SuperLeaguePage() {
   const loaded = useLoad<SuperLeagueView>('/api/super-league', REFRESH_MS);

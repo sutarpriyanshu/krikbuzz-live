@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, max, sql } from 'drizzle-orm';
 import { scoreOf } from '../cricket/scoring.js';
 import type { Random } from '../cricket/simulator.js';
-import { TEAMS } from '../cricket/teams.js';
+import { ALL_PLAYERS, TEAMS } from '../cricket/teams.js';
 import type { Innings, MatchState } from '../cricket/types.js';
 import type { Db, Transaction } from '../db/client.js';
 import {
@@ -22,6 +22,7 @@ import { standingsOf } from './standings.js';
 import type { InningsLine, Standing, SuperFixture, SuperLeader, SuperLeagueView } from './types.js';
 
 const NAMES = TEAMS.map(({ name }) => name);
+const PLAYERS = new Set(ALL_PLAYERS);
 /** Besides the demo match. Each one costs a database write for every ball. */
 const MAX_LIVE = 3;
 const QUALIFY = 4;
@@ -206,6 +207,8 @@ export class SuperLeague {
     const cards = await this.db.select({ state: matchLoops.finalState }).from(matchLoops).where(inArray(matchLoops.matchId, ids));
     const totals = { runs: new Map<string, SuperLeader>(), wickets: new Map<string, SuperLeader>() };
     const add = (board: keyof typeof totals, name: string, team: string, value: number) => {
+      // A season can hold matches from before a squad changed.
+      if (!PLAYERS.has(name)) return;
       const row = totals[board].get(name) ?? { name, team, value: 0, matches: 0 };
       totals[board].set(name, { ...row, value: row.value + value, matches: row.matches + 1 });
     };

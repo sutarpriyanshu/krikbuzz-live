@@ -1,7 +1,7 @@
 import { percent } from '@cricket/forecast';
 import type { Fixture } from '@cricket/types';
 import type { Chances } from '../feed/chances';
-import { outcomeOf, surname, toneOf } from '../feed/describe';
+import { outcomeOf, shortName, toneOf } from '../feed/describe';
 import type { Ball, LiveData } from '../feed/types';
 import { BallChip } from './BallChip';
 import { WhatIfButton } from './WhatIf';
@@ -42,7 +42,7 @@ export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances
                   <p className="min-w-0 flex-1 text-sm">
                     <span className="block truncate font-semibold">{headline(ball)}</span>
                     <span className="text-muted">
-                      {points > 0 ? `+${points}% for ${surname((by > 0 ? first : second).name)}` : 'Hardly moved it'}
+                      {points > 0 ? `+${points}% for ${shortName((by > 0 ? first : second).name)}` : 'Hardly moved it'}
                     </span>
                   </p>
                   <WhatIfButton ball={ball} onClick={onWhatIf} />
@@ -58,9 +58,9 @@ export function WinChance({ data, chances, onWhatIf }: { data: LiveData; chances
 
 function headline(ball: Ball) {
   const over = `${ball.over}.${ball.ball}`;
-  if (ball.wicket) return `${over} ${surname(ball.wicket.playerOut)} out`;
+  if (ball.wicket) return `${over} ${shortName(ball.wicket.playerOut)} out`;
   const outcome = outcomeOf(ball);
-  return `${over} ${outcome[0]!.toUpperCase()}${outcome.slice(1)}, ${surname(ball.striker)}`;
+  return `${over} ${outcome[0]!.toUpperCase()}${outcome.slice(1)}, ${shortName(ball.striker)}`;
 }
 
 function Graph({ data, chances }: { data: LiveData; chances: Chances }) {

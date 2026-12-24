@@ -1,3 +1,5 @@
+import { shortName } from '../cricket/describe.js';
+
 /** Checks that text written by an AI contains no number or player that isn't in the facts it was given. */
 
 const NUMBER_WORDS: Record<string, string> = {
@@ -16,17 +18,25 @@ export function numbersIn(text: string): Set<string> {
   return new Set([...digits.map((d) => String(Number(d.replaceAll(',', '')))), ...words]);
 }
 
-/** Last words of the given player or team names that appear in the text. They are unique among our teams. */
+const wordsIn = (text: string) => new Set(text.match(/\p{L}+/gu) ?? []);
+
+/** Short names of the given players or teams that appear in the text. They are unique among our teams. */
 export function namesIn(text: string, names: string[]): Set<string> {
-  const words = new Set(text.match(/\p{L}+/gu) ?? []);
-  return new Set(names.map((name) => name.split(' ').at(-1)!).filter((last) => words.has(last)));
+  const words = wordsIn(text);
+  return new Set(names.map(shortName).filter((name) => words.has(name)));
+}
+
+/** Every word of the text that is part of a player's or team's name, such as a surname that several players share. */
+export function nameWordsIn(text: string, names: string[]): Set<string> {
+  const words = wordsIn(text);
+  return new Set(names.flatMap((name) => name.split(' ')).filter((word) => words.has(word)));
 }
 
 export function isGrounded(text: string, facts: string, names: string[]): boolean {
   const knownNumbers = numbersIn(facts);
-  const knownNames = namesIn(facts, names);
+  const knownNames = nameWordsIn(facts, names);
   return (
     [...numbersIn(text)].every((number) => knownNumbers.has(number)) &&
-    [...namesIn(text, names)].every((name) => knownNames.has(name))
+    [...nameWordsIn(text, names)].every((name) => knownNames.has(name))
   );
 }

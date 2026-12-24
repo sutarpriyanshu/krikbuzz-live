@@ -5,7 +5,7 @@ import { breaksRules } from '../chat/rules.js';
 import { outcomeOf, plural } from '../cricket/describe.js';
 import { chanceForBattingFirst, percent, projectedTotal, situationOf } from '../cricket/forecast.js';
 import { applyDelivery, formatOvers } from '../cricket/scoring.js';
-import { ALL_NAMES } from '../cricket/teams.js';
+import { ALL_NAMES, SIMULATED } from '../cricket/teams.js';
 import { BALLS_PER_OVER, OVERS, type Delivery, type MatchState } from '../cricket/types.js';
 import { changed, optionsFor, type WhatIf } from '../cricket/whatIf.js';
 import { ApiError } from '../errors.js';
@@ -22,6 +22,7 @@ const INSTRUCTIONS = `You tell cricket fans how one ball could have changed a ma
 - Write one or two lively sentences, at most 40 words in all: what the other result would have done, and why it matters at that stage.
 - Copy numbers exactly, as digits. Never calculate, estimate, round or combine them. Give names as they appear.
 - The result in "instead" never happened, so write about it as something that would have been.
+${SIMULATED}
 - Don't invent anything: no shots, crowd, feelings, history or later balls.`;
 
 const output = z.object({ text: z.string() });
