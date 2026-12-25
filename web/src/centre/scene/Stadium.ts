@@ -12,8 +12,8 @@ import { clearanceOf } from './stands';
 import { ballAt, BOUNDARY, CREASE, fieldFor, planFor, STUMPS, type Plan, type Point } from './choreography';
 import { Figure, SHOTS } from './figure';
 
-export const CAMERAS = ['Auto', 'Bowler', 'Batter', 'Sky', 'Free'] as const;
-export type CameraName = (typeof CAMERAS)[number];
+/** `TV` is the long lens of a broadcast, without names and trails in the air. */
+export type CameraName = 'Auto' | 'Bowler' | 'Batter' | 'Sky' | 'Free' | 'TV';
 
 export interface SceneBall extends Delivery {
   seq: number;
@@ -273,6 +273,8 @@ export class Stadium {
   setCamera(name: CameraName) {
     if (name === 'Free' && this.view !== 'Free') this.orbitFromHere();
     this.view = name;
+    if (this.trail) this.trail.material.uniforms.rest!.value = this.trailRest;
+    this.resize(this.size.width, this.size.height);
     this.intro = INTRO_SECONDS;
   }
 
@@ -315,7 +317,7 @@ export class Stadium {
     this.lens.resize(this.size.width, this.size.height, this.quality);
     this.camera.aspect = this.size.width / this.size.height;
     // The buttons cover the bottom of the picture, which on a phone is much of it.
-    const covered = Math.min(this.size.height * 0.16, 52);
+    const covered = this.view === 'TV' ? Math.min(this.size.height * 0.22, 110) : Math.min(this.size.height * 0.16, 52);
     this.camera.setViewOffset(this.size.width, this.size.height, 0, covered / 2, this.size.width, this.size.height);
   }
 
@@ -471,9 +473,10 @@ export class Stadium {
       this.ball.position.copy(ballAt(plan, time));
     }
     // Large enough to follow from any seat, and no larger from close by.
-    const away = this.camera.position.distanceTo(this.ball.position);
-    this.ball.scale.setScalar(clamp(away / 38, 0.6, 2.6));
-    this.halo.scale.setScalar(clamp(away / 45, 0.35, 1.1));
+    // A long lens brings it closer.
+    const away = (this.camera.position.distanceTo(this.ball.position) * Math.min(24, this.camera.fov)) / 24;
+    this.ball.scale.setScalar(clamp(away / 38, this.view === 'TV' ? 0.75 : 0.6, 2.6));
+    this.halo.scale.setScalar(this.view === 'TV' ? 0.3 : clamp(away / 45, 0.35, 1.1));
     if (this.trail) this.trail.material.uniforms.now!.value = time;
     if (plan.broken && passes(plan.broken.time)) {
       this.wickets[plan.broken.end].break();
@@ -669,12 +672,12 @@ export class Stadium {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { now: { value: 0 }, colour: { value: new THREE.Color(colour) }, contact: { value: plan.contact } },
+      uniforms: { now: { value: 0 }, colour: { value: new THREE.Color(colour) }, contact: { value: plan.contact }, rest: { value: this.trailRest } },
       vertexShader: 'attribute float time; varying float t; void main() { t = time; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float now, contact; uniform vec3 colour; varying float t; void main() {
+      fragmentShader: `uniform float now, contact, rest; uniform vec3 colour; varying float t; void main() {
         float age = now - t;
         if (age < 0.0) discard;
-        float light = max(exp(-age * 5.0), t > contact ? 0.42 : 0.25);
+        float light = max(exp(-age * mix(16.0, 5.0, rest)), (t > contact ? 0.42 : 0.25) * rest);
         gl_FragColor = vec4(mix(colour, vec3(1.0), exp(-age * 22.0) * 0.8), min(1.0, light * 1.5));
         #include <colorspace_fragment>
       }`,
@@ -683,6 +686,11 @@ export class Stadium {
     this.trail.frustumCulled = false;
     this.trail.renderOrder = 2;
     this.scene.add(this.trail);
+  }
+
+  /** How much of the ball's way stays in the air behind it. */
+  private get trailRest() {
+    return this.view === 'TV' ? 0 : 1;
   }
 
   private moveShadow() {
@@ -694,7 +702,7 @@ export class Stadium {
 
   private wantedShot(): Shot {
     const { play, ball } = this;
-    const view = play?.isReplay && this.view === 'Auto' ? 'Batter' : this.view;
+    const view = play?.isReplay && (this.view === 'Auto' || this.view === 'TV') ? 'Batter' : this.view;
     // A tall phone sees a narrower slice, so the camera has to open up.
     const wide = clamp(1.6 / this.camera.aspect, 1, 1.9);
     const after = play ? play.time - play.plan.contact : -1;
@@ -719,7 +727,10 @@ export class Stadium {
         };
       }
       default: {
-        const shot = { position: new THREE.Vector3(1.1, 9.2, -43), look: new THREE.Vector3(0, 4.3, 9), fov: 24 * wide };
+        const isTv = view === 'TV';
+        const shot = isTv
+          ? { position: new THREE.Vector3(2.4, 13, -64), look: new THREE.Vector3(0, 1.5, 3.5), fov: 10 * wide }
+          : { position: new THREE.Vector3(1.1, 9.2, -43), look: new THREE.Vector3(0, 4.3, 9), fov: 24 * wide };
         if (view === 'Bowler' || this.options.isCalm) return shot;
         const hero = this.last?.ball.wicket && !play && this.idle < 1.6 ? (this.last.plan.fielder?.isCatch ? this.fielders[this.last.plan.fielder.index]! : this.bowler) : null;
         if (hero) {
@@ -727,6 +738,7 @@ export class Stadium {
           const angle = Math.atan2(-x, -z) + 0.5;
           return { position: new THREE.Vector3(x + Math.sin(angle) * 8, 2.9, z + Math.cos(angle) * 8), look: new THREE.Vector3(x, 1.7, z), fov: 36 * wide };
         }
+        if (isTv && after > 0.04 && travels) return this.followOnTv(shot, after, wide);
         if (after > 0.04 && travels) {
           const { x, y, z } = ball.position;
           const part = smoothstep(after, 0, 0.9);
@@ -737,6 +749,20 @@ export class Stadium {
         return shot;
       }
     }
+  }
+
+  /** The camera behind the bowler turns with the ball. For one hit back over its head, the one at the other end takes over. */
+  private followOnTv(shot: Shot, after: number, wide: number): Shot {
+    const { x, y, z } = this.ball.position;
+    const isStraight = this.play!.plan.moves.at(-1)!.to.z < -34;
+    if (isStraight && after > 0.3) shot.position.set(-6, 15, 52);
+    const part = smoothstep(after, 0, 0.5);
+    shot.look.lerp(new THREE.Vector3(x, Math.max(1.5, y * 0.85), z), part);
+    // The picture is about as wide as the shot needs, however far away it is.
+    const tall = this.play!.plan.distance ? 24 : 17;
+    const fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(tall / 2 / shot.position.distanceTo(shot.look))), 9, 42);
+    shot.fov = lerp(shot.fov, fov * wide, part);
+    return shot;
   }
 
   private moveCamera(seconds: number) {
@@ -774,7 +800,7 @@ export class Stadium {
     const { play } = this;
     const isEarly = !play || play.time < play.plan.contact;
     // From far away the names would hang over the roof.
-    const isClose = this.view !== 'Sky' && this.intro >= INTRO_SECONDS && this.camera.position.length() < 95;
+    const isClose = this.view !== 'Sky' && this.view !== 'TV' && this.intro >= INTRO_SECONDS && this.camera.position.length() < 95;
     add('striker', this.names.striker, this.striker, isClose && isEarly && !(this.last?.ball.wicket && this.idle > 0));
     add('bowler', this.names.bowler, this.bowler, isClose && (isEarly || Boolean(play?.ball.wicket)));
     const by = (play ?? this.last)?.plan.fielder;

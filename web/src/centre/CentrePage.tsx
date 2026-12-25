@@ -27,6 +27,8 @@ import { MatchFeed } from '../feed/MatchFeed';
 import type { Ball, LiveData } from '../feed/types';
 import type { CameraName } from './scene/Stadium';
 import { fillScreen, leaveFullScreen, useScreenAwake } from './screen';
+import { TvView } from './TvView';
+import { canSpeak, useCommentary } from './useCommentary';
 
 const Stage = lazy(() => import('./Stage'));
 
@@ -79,6 +81,8 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
   const [camera, setCamera] = useState<CameraName>('Auto');
   const [hasShots, setHasShots] = useState(false);
   const [hasSound, setHasSound] = useState(false);
+  const [isTv, setIsTv] = useState(false);
+  const [hasVoice, setHasVoice] = useState(true);
   const [replay, setReplay] = useState<Ball | null>(null);
   const [big, setBig] = useState<{ ball: Ball; metres: number | null } | null>(null);
   const [panel, setPanel] = useState<SectionName | null>(() => (matchMedia('(min-width: 1024px), (orientation: portrait)').matches ? 'Score' : null));
@@ -87,6 +91,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
 
   const data = (has3d && seen) || live;
   const chances = useChances(data);
+  const call = useCommentary(data, isTv, hasVoice);
   const { state } = data;
   const inn = currentInnings(state);
   const { battingFirst, bowlingFirst } = state.fixture;
@@ -112,7 +117,20 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
     setBig(null);
     setReplay(ball);
   }
+  /** Sound may start only with a tap, and this is one. */
+  function openTv() {
+    setIsTv(true);
+    setHasSound(true);
+    setHasVoice(true);
+    setHasShots(false);
+    if (matchMedia('(pointer: coarse)').matches) void fillScreen();
+  }
+  function closeTv() {
+    setIsTv(false);
+    setHasSound(false);
+  }
   const lose3d = useCallback(() => {
+    setIsTv(false);
     setHas3d(false);
     setPanel((open) => open ?? 'Score');
   }, []);
@@ -138,8 +156,19 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
     Ask: () => <AskPanel {...asking} />,
   };
 
+  const soundButton = (
+    <button aria-pressed={hasSound} aria-label="Crowd sound" title="Crowd sound" onClick={() => setHasSound(!hasSound)} className={CONTROL}>
+      <Icon path={hasSound ? 'M4 9v6h4l5 4V5L8 9zM16 9c1.500 2 1.500 4 0 6M19 7c2.500 3 2.500 7 0 10' : 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4'} />
+    </button>
+  );
+  const fullButton = document.fullscreenEnabled && (
+    <button aria-pressed={isFull} aria-label="Full screen" title="Full screen" onClick={() => (isFull ? leaveFullScreen() : void fillScreen())} className={CONTROL}>
+      <Icon path={isFull ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+    </button>
+  );
+
   return (
-    <main className="fixed inset-0 grid grid-rows-[minmax(0,1fr)] overflow-hidden landscape:grid-cols-[minmax(0,1fr)_auto_auto] portrait:grid-rows-[minmax(16rem,46dvh)_auto_minmax(0,1fr)]">
+    <main className={`fixed inset-0 grid grid-rows-[minmax(0,1fr)] overflow-hidden landscape:grid-cols-[minmax(0,1fr)_auto_auto] ${isTv ? 'portrait:grid-rows-[56.25vw_auto_minmax(0,1fr)]' : 'portrait:grid-rows-[minmax(16rem,46dvh)_auto_minmax(0,1fr)]'}`}>
       <h1 className="sr-only">
         Match centre: {battingFirst.name} against {bowlingFirst.name}
         {ground && ` at ${placeOf(ground)}`}
@@ -157,7 +186,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
                     setBig({ ball, metres });
                     setWelcomed(ground?.id ?? null);
                   }}
-                  camera={camera}
+                  camera={isTv ? 'TV' : camera}
                   onDrag={() => look('Free')}
                   hasShots={hasShots}
                   hasSound={hasSound}
@@ -174,27 +203,41 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
           )}
 
           <div className="pointer-events-none absolute inset-0 flex flex-col">
-            <div className="flex items-start justify-between gap-2 p-2 [&>*]:pointer-events-auto">
-              <a href={liveLink(matchId)} className={CONTROL}>
-                <Icon path="M15 5l-7 7 7 7" />
-                <span className="max-sm:sr-only">Match page</span>
-              </a>
-              {has3d && (
-                <div className="flex flex-wrap justify-end gap-1">
-                <ThemeSwitch className={CONTROL} />
-                  <button aria-pressed={hasSound} onClick={() => setHasSound(!hasSound)} className={CONTROL}>
-                    <Icon path={hasSound ? 'M4 9v6h4l5 4V5L8 9zM16 9c1.500 2 1.500 4 0 6M19 7c2.500 3 2.500 7 0 10' : 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4'} />
-                    <span className="@max-2xl:sr-only">Crowd sound</span>
-                  </button>
-                  {document.fullscreenEnabled && (
-                    <button aria-pressed={isFull} onClick={() => (isFull ? leaveFullScreen() : void fillScreen())} className={CONTROL}>
-                      <Icon path={isFull ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
-                      <span className="@max-2xl:sr-only">Full screen</span>
+            {isTv ? (
+              <TvView data={data} story={storyOf(data, chances, inn)} call={call} isBehind={connection !== 'live'}>
+                <button onClick={closeTv} className={CONTROL}>
+                  <Icon path="M15 5l-7 7 7 7" />
+                  Leave<span className="@max-md:sr-only"> TV mode</span>
+                </button>
+                <div className="flex gap-1">
+                  {canSpeak && (
+                    <button aria-pressed={hasVoice} onClick={() => setHasVoice(!hasVoice)} className={CONTROL}>
+                      <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3" />
+                      <span className="@max-md:sr-only">Commentary</span>
                     </button>
                   )}
+                  {soundButton}
+                  {fullButton}
                 </div>
-              )}
-            </div>
+              </TvView>
+            ) : (
+              <div className="flex items-start justify-between gap-2 p-2 [&>*]:pointer-events-auto">
+                <a href={liveLink(matchId)} aria-label="Match page" title="Match page" className={CONTROL}>
+                  <Icon path="M15 5l-7 7 7 7" />
+                </a>
+                {has3d && (
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <button disabled={!isOpen} onClick={openTv} className={`${CONTROL} bg-accent! text-on-accent`}>
+                      <Icon path="M3 7h18v12H3zM8 3l4 4 4-4" />
+                      TV mode
+                    </button>
+                    <ThemeSwitch className={CONTROL} />
+                    {soundButton}
+                    {fullButton}
+                  </div>
+                )}
+              </div>
+            )}
 
             {has3d && seen && ground && ground.id !== welcomed && !replay && !big && (
               // Says where the camera has just flown in.
@@ -212,11 +255,11 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
                 Replay, {replay.over}.{replay.ball}
               </p>
             )}
-            {big && <BigWord key={big.ball.seq} {...big} onEnd={() => setBig(null)} />}
+            {big && <BigWord key={big.ball.seq} {...big} isTv={isTv} onEnd={() => setBig(null)} />}
 
-            <div className="mt-auto">
+            <div className={isTv ? 'mt-auto mb-24' : 'mt-auto'}>
               {state.result && <Result data={data} />}
-              {has3d && (
+              {has3d && !isTv && (
                 <div className="flex items-end justify-between gap-2 p-2 [&>*]:pointer-events-auto">
                   <div role="group" aria-label="Camera" className="flex gap-0.5 rounded-lg bg-surface/85">
                     {VIEWS.map((view) => (
@@ -226,14 +269,13 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
                     ))}
                   </div>
                   <div className="flex gap-1">
-                    <button aria-pressed={hasShots} onClick={() => showShots(!hasShots)} className={CONTROL}>
+                    <button aria-pressed={hasShots} aria-label="Shots" title="Shots" onClick={() => showShots(!hasShots)} className={CONTROL}>
                       <Icon path="M12 20L4 8M12 20V4M12 20l8-11" />
-                      <span className="@max-xl:sr-only">Shots</span>
                     </button>
                     {lastBig && (
-                      <button disabled={Boolean(replay)} onClick={() => showAgain(lastBig)} className={CONTROL}>
+                      <button disabled={Boolean(replay)} aria-label={`Replay the ${wordOf(lastBig).toLowerCase()}`} onClick={() => showAgain(lastBig)} className={CONTROL}>
                         <Icon path="M4 5v5h5M4.500 10a8 8 0 1 1-.5 5" />
-                        <span className="@max-xl:sr-only">Replay the {wordOf(lastBig).toLowerCase()}</span>
+                        <span className="@max-xl:hidden">Replay</span>
                       </button>
                     )}
                   </div>
@@ -242,10 +284,10 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
             </div>
           </div>
         </div>
-        <ScoreStrip data={data} chances={chances} inn={inn} isBehind={connection !== 'live'} />
+        {!isTv && <ScoreStrip data={data} chances={chances} inn={inn} isBehind={connection !== 'live'} />}
       </section>
 
-      <nav aria-label="Beside the stadium" className="flex bg-surface landscape:order-last landscape:w-16 landscape:flex-col landscape:border-l landscape:border-line lg:landscape:w-20">
+      <nav aria-label="Beside the stadium" className={`flex bg-surface ${isTv ? 'landscape:hidden' : ''} landscape:order-last landscape:w-16 landscape:flex-col landscape:border-l landscape:border-line lg:landscape:w-20`}>
         {SECTIONS.map(({ name, icon }) => (
           <button
             key={name}
@@ -267,7 +309,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
         aria-label={panel ?? 'Details'}
         tabIndex={panel ? 0 : undefined}
         hidden={!panel}
-        className="@container min-h-0 overflow-y-auto overscroll-contain bg-surface -outline-offset-3! landscape:w-80 xl:landscape:w-100"
+        className={`@container min-h-0 overflow-y-auto overscroll-contain bg-surface ${isTv ? 'landscape:hidden' : ''} -outline-offset-3! landscape:w-80 xl:landscape:w-100`}
       >
         {panel && <h2 className="sr-only">{panel}</h2>}
         {panel && content[panel]()}
@@ -301,20 +343,23 @@ const BIG_SECONDS = 2.6;
 const BIG_STYLES = { six: 'bg-accent text-on-accent', four: 'bg-first text-on-first', wicket: 'bg-wicket text-on-wicket' } as Record<string, string>;
 
 /** The word for a boundary or a wicket, over the picture for a moment. */
-function BigWord({ ball, metres, onEnd }: { ball: Ball; metres: number | null; onEnd: () => void }) {
+function BigWord({ ball, metres, isTv, onEnd }: { ball: Ball; metres: number | null; isTv: boolean; onEnd: () => void }) {
   useEffect(() => {
     const timer = setTimeout(onEnd, BIG_SECONDS * 1000);
     return () => clearTimeout(timer);
   }, []);
   return (
     <div aria-hidden="true" className="mt-1 ml-4 w-fit animate-slam @3xl:ml-8">
-      <p className={`w-fit rounded-2xl px-6 pb-[0.08em] font-display text-[clamp(3.5rem,13cqw,9rem)] leading-none ${BIG_STYLES[toneOf(ball)]}`}>
+      <p className={`w-fit rounded-2xl px-6 pb-[0.08em] font-display leading-none ${isTv ? 'text-[clamp(2rem,9cqw,6rem)]' : 'text-[clamp(3.5rem,13cqw,9rem)]'} ${BIG_STYLES[toneOf(ball)]}`}>
         {ball.wicket ? 'Out' : wordOf(ball)}
         {metres && <span className="ml-3 text-[0.4em] tabular-nums">{metres} m</span>}
       </p>
-      <p className="mt-1.5 w-fit rounded-lg bg-surface/90 px-3.5 py-1 font-bold @3xl:text-lg">
-        {ball.wicket ? outcomeOf(ball) : ball.striker}
-      </p>
+      {/* On TV the commentary says it. */}
+      {!isTv && (
+        <p className="mt-1.5 w-fit rounded-lg bg-surface/90 px-3.5 py-1 font-bold @3xl:text-lg">
+          {ball.wicket ? outcomeOf(ball) : ball.striker}
+        </p>
+      )}
     </div>
   );
 }
@@ -334,6 +379,12 @@ function Result({ data }: { data: LiveData }) {
   );
 }
 
+function storyOf({ state }: LiveData, chances: Chances | null, inn: Innings): string {
+  if (state.result) return 'Match over';
+  if (inn.target !== null) return `Need ${Math.max(0, inn.target - inn.runs)} from ${plural(OVERS * BALLS_PER_OVER - inn.balls, 'ball')}`;
+  return chances?.projected ? `Heading for about ${chances.projected}` : 'First innings';
+}
+
 /** The bar along the bottom, as on television: score, batters, bowler, this over, and who is winning. */
 function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances: Chances | null; inn: Innings; isBehind: boolean }) {
   const { balls, state } = data;
@@ -343,10 +394,9 @@ function ScoreStrip({ data, chances, inn, isBehind }: { data: LiveData; chances:
   const bowler = inn.bowling.find(({ name }) => name === (inn.bowler ?? inn.lastBowler));
   const last = balls.at(-1);
   const over = last ? balls.filter((ball) => ball.innings === last.innings && ball.over === last.over) : [];
-  const left = OVERS * BALLS_PER_OVER - inn.balls;
   const { battingFirst, bowlingFirst } = state.fixture;
   const chance = chances && percent(chances.now);
-  const story = state.result ? 'Match over' : inn.target !== null ? `Need ${Math.max(0, inn.target - inn.runs)} from ${plural(left, 'ball')}` : chances?.projected ? `Heading for about ${chances.projected}` : 'First innings';
+  const story = storyOf(data, chances, inn);
 
   return (
     <section aria-label="Live score" className="bg-surface">
