@@ -12,7 +12,6 @@ import { AskPanel, useAsk } from './AskPanel';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
-import { RealCricket, RealMatchBar } from '../leagues/RealMatches';
 import { OnNow } from './OnNow';
 import { PredictionCard } from './PredictionCard';
 import { Scoreboard } from './Scoreboard';
@@ -48,9 +47,7 @@ export function MatchScreen({ matchId, account }: { matchId: string; account: Ac
   return (
     <>
       <OnNow current={matchId} />
-      <RealMatchBar />
       <Live matchId={matchId} account={account} feed={feed} data={data} />
-      <RealCricket />
     </>
   );
 }

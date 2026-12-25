@@ -1,6 +1,6 @@
 import { venueOf, VENUE_IDS, type VenueId } from '@cricket/venues';
 import { lazy, Suspense, useState } from 'react';
-import { groundLink, superLeagueLink } from '../app/route';
+import { groundLink, groundsLink } from '../app/route';
 import { useTheme } from '../app/theme';
 import { pictureOf } from '../app/venues';
 import { Boundary } from '../components/Boundary';
@@ -19,7 +19,7 @@ export function GroundPage({ venue }: { venue: VenueId }) {
   const fail = () => setState('failed');
   return (
     <>
-      <PageHead back={{ href: superLeagueLink, label: 'Super League' }} title={name}>
+      <PageHead back={{ href: groundsLink, label: 'All grounds' }} title={name}>
         <p className="mt-3 text-lg font-semibold">
           {city}, {country}
         </p>

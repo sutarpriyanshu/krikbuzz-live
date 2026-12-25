@@ -21,6 +21,7 @@ export type Route =
   /** A simulated match in the 3D stadium. */
   | { page: 'centre'; id: string }
   | { page: 'super' }
+  | { page: 'grounds' }
   /** One stadium in 3D, without a match. */
   | { page: 'ground'; id: VenueId }
   | { page: 'leagues' }
@@ -45,6 +46,7 @@ export function readRoute(hash: string): Route {
   const chosen = { season: options.get('season'), team: options.get('team'), format: options.get('format') };
   if ((page === 'live' || page === 'centre') && id) return { page, id };
   if (page === 'super-league') return { page: 'super' };
+  if (page === 'grounds') return { page };
   if (page === 'ground' && isVenue(id)) return { page, id };
   if (page === 'leagues') return id ? { page: 'league', id, series: null, ...chosen } : { page: 'leagues' };
   if (page === 'series') {
@@ -71,6 +73,7 @@ export function leagueLink(id: string, { series, ...options }: Partial<LeagueOpt
   return `#/${path}${queryOf(options)}`;
 }
 export const superLeagueLink = '#/super-league';
+export const groundsLink = '#/grounds';
 export const groundLink = (id: string) => `#/ground/${id}`;
 export const liveLink = (id: string) => (id === DEMO_ID ? '#/' : `#/live/${encodeURIComponent(id)}`);
 export const centreLink = (id: string) => `#/centre/${encodeURIComponent(id)}`;

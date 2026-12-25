@@ -75,7 +75,7 @@ self.addEventListener('notificationclick', (event) => {
     (async () => {
       const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       if (open) await open.focus();
-      else await self.clients.openWindow('/');
+      else await self.clients.openWindow('/#/');
     })(),
   );
 });

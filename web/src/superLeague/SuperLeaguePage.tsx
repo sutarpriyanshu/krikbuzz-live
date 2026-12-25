@@ -1,9 +1,7 @@
 import type { InningsLine, Standing, SuperFixture, SuperLeader, SuperLeagueView, SuperLive, SuperResult } from '@superLeague/types';
 import { useState, type ReactNode } from 'react';
-import { venueOf, VENUE_IDS } from '@cricket/venues';
-import { groundLink, liveLink } from '../app/route';
-import { useTheme } from '../app/theme';
-import { pictureOf, placeOf } from '../app/venues';
+import { liveLink } from '../app/route';
+import { placeOf } from '../app/venues';
 import { CentreLink } from '../centre/CentreLink';
 import { Crest } from '../components/Crest';
 import { Tabs } from '../components/Tabs';
@@ -68,31 +66,8 @@ export function SuperLeaguePage() {
             />
           </div>
         </div>
-        <Grounds />
       </PageBody>
     </>
-  );
-}
-
-/** Every ground in 3D: where the league is played, and where the demo match goes on its tour. */
-function Grounds() {
-  const theme = useTheme();
-  return (
-    <Panel title="The grounds in 3D">
-      <ul className="grid grid-cols-2 gap-3 px-4 pb-4 sm:grid-cols-3 lg:grid-cols-4">
-        {VENUE_IDS.map(venueOf).map(({ id, name, city, country }) => (
-          <li key={id}>
-            <a href={groundLink(id)} className="block h-full overflow-hidden rounded-(--radius-md) border border-line hover:bg-raised">
-              <img src={pictureOf(id, theme)} alt="" loading="lazy" width={880} height={416} className="aspect-16/9 w-full object-cover" />
-              <span className="block px-3 pt-2 leading-tight font-bold">{name}</span>
-              <span className="block px-3 pt-0.5 pb-2.5 text-sm text-muted">
-                {city}, {country}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </Panel>
   );
 }
 
