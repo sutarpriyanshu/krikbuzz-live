@@ -241,9 +241,9 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
 
             {has3d && seen && ground && ground.id !== welcomed && !replay && !big && (
               // Says where the camera has just flown in.
-              <div key={ground.id} aria-hidden="true" className="mt-[4cqh] animate-welcome px-4 text-center">
-                <p className="mx-auto w-fit rounded-2xl bg-surface/90 px-6 py-3">
-                  <span className="block font-display text-[clamp(1.6rem,6cqw,3.6rem)] leading-none text-balance">{ground.name}</span>
+              <div key={ground.id} aria-hidden="true" className="absolute inset-x-0 top-16 animate-welcome px-4 text-center">
+                <p className="mx-auto w-fit rounded-2xl bg-surface/90 px-5 py-2 @md:px-6 @md:py-3">
+                  <span className="block font-display text-[clamp(1.25rem,6cqw,3.6rem)] leading-none text-balance">{ground.name}</span>
                   <span className="mt-1 block font-semibold text-muted">
                     {ground.city}, {ground.country}
                   </span>
