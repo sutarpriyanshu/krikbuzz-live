@@ -11,6 +11,7 @@ import { SummaryService } from './commentary/summary.js';
 import type { Config } from './config.js';
 import { prepareForecast } from './cricket/forecast.js';
 import { connect, runMigrations } from './db/client.js';
+import { storageUsed } from './db/storage.js';
 import { startLeagueLoads } from './leagues/loader.js';
 import { LeagueService } from './leagues/service.js';
 import { startBowling } from './match/runner.js';
@@ -100,6 +101,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       alerts: alerts.status(),
       leagues: await leagues.status(),
       realCricket: await realCricket.status(),
+      storage: await storageUsed(db),
       time: await matches.clock(),
     }),
   });
