@@ -332,15 +332,17 @@ export class Stadium {
     this.frame = requestAnimationFrame(loop);
   }
 
-  /** A phone that can't keep up gets fewer pixels, not fewer frames. */
+  /** A phone that can't keep up first loses the glow, and only then some of its pixels. */
   private keepSmooth(seconds: number) {
     this.slow = damp(this.slow, seconds, 0.8, seconds);
-    if (this.clock > 3 && this.slow > 1 / 38 && this.quality > 0.8) {
-      this.quality = Math.max(0.8, this.quality - 0.3);
-      if (this.quality < 1.2) this.lens.giveUpGlow();
-      this.slow = 0;
-      this.resize(this.size.width, this.size.height);
-    }
+    // The first seconds are always slow, because everything is new to the graphics card.
+    if (this.clock < 5) this.slow = 0;
+    if (this.slow < 1 / 28) return;
+    this.slow = 0;
+    if (this.lens.hasGlow) return this.lens.giveUpGlow();
+    if (this.quality <= 1) return;
+    this.quality = Math.max(1, this.quality - 0.25);
+    this.resize(this.size.width, this.size.height);
   }
 
   dispose() {

@@ -325,7 +325,8 @@ function beams(heads: { place: THREE.Vector3; angle: number }[]): THREE.Instance
       gl_Position = projectionMatrix * view;
     }`,
     fragmentShader: `varying float along; varying float edge; void main() {
-      float strength = pow(1.0 - along, 2.2) * pow(edge, 2.0) * 0.045;
+      // Some phones overshoot at the rim, and a power of less than nothing leaves black dots.
+      float strength = pow(clamp(1.0 - along, 0.0, 1.0), 2.2) * edge * edge * 0.045;
       gl_FragColor = vec4(vec3(0.72, 0.74, 1.0) * strength, 1.0);
       #include <colorspace_fragment>
     }`,

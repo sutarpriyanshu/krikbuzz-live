@@ -164,6 +164,10 @@ export class Lens {
     this.bloom.setSize((width * quality) / 2, (height * quality) / 2);
   }
 
+  get hasGlow() {
+    return this.bloom.enabled;
+  }
+
   /** For a device that can't keep up. */
   giveUpGlow() {
     this.bloom.enabled = false;
