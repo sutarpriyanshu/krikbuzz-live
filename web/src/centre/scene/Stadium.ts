@@ -71,6 +71,24 @@ function floodlit(kit: string): string {
   return `#${colour.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), clamp(hsl.l * 1.45, 0.34, 0.56)).getHexString()}`;
 }
 
+const TV_CAMERAS: Record<'main' | 'side' | 'batter' | 'high', { position: [number, number, number]; look: [number, number, number]; fov: number }> = {
+  main: { position: [2.4, 13, -64], look: [0, 1.5, 3.5], fov: 10 },
+  side: { position: [-58, 8, 3], look: [0, 1.4, 1.5], fov: 13.5 },
+  batter: { position: [-2.4, 12, 64], look: [0, 1.5, -2.5], fov: 11 },
+  high: { position: [32, 36, -50], look: [0, 0, 1], fov: 24 },
+};
+
+/**
+ * Which camera shows a ball, as a TV director would choose: mostly the one behind the bowler, a wide
+ * one as an over starts, and another now and then. The ball's number decides, so all fans see the same.
+ */
+function tvCameraFor(ball?: SceneBall): keyof typeof TV_CAMERAS {
+  if (!ball) return 'main';
+  if (ball.ball === 1) return 'high';
+  const part = (ball.seq * 0.618) % 1;
+  return part < 0.6 ? 'main' : part < 0.8 ? 'side' : 'batter';
+}
+
 /** The whole 3D view. It knows nothing of React: the page tells it which ball to play. */
 export class Stadium {
   onTags: (tags: Tag[]) => void = () => {};
@@ -652,7 +670,7 @@ export class Stadium {
       ahead.normalize();
       across.crossVectors(ahead, up.set(0, 1, 0)).normalize();
       up.crossVectors(across, ahead);
-      const width = time < plan.contact ? 0.045 : 0.1 + Math.min(0.16, at.length() * 0.003);
+      const width = (time < plan.contact ? 0.045 : 0.1 + Math.min(0.16, at.length() * 0.003)) * (this.view === 'TV' ? 0.45 : 1);
       for (let side = 0; side < sides; side++) {
         const turn = (side / sides) * Math.PI * 2;
         const [cos, sin] = [Math.cos(turn) * width, Math.sin(turn) * width];
@@ -728,8 +746,9 @@ export class Stadium {
       }
       default: {
         const isTv = view === 'TV';
-        const shot = isTv
-          ? { position: new THREE.Vector3(2.4, 13, -64), look: new THREE.Vector3(0, 1.5, 3.5), fov: 10 * wide }
+        const from = isTv ? TV_CAMERAS[this.options.isCalm ? 'main' : tvCameraFor((play ?? this.last)?.ball)] : null;
+        const shot = from
+          ? { position: new THREE.Vector3(...from.position), look: new THREE.Vector3(...from.look), fov: from.fov * wide }
           : { position: new THREE.Vector3(1.1, 9.2, -43), look: new THREE.Vector3(0, 4.3, 9), fov: 24 * wide };
         if (view === 'Bowler' || this.options.isCalm) return shot;
         const hero = this.last?.ball.wicket && !play && this.idle < 1.6 ? (this.last.plan.fielder?.isCatch ? this.fielders[this.last.plan.fielder.index]! : this.bowler) : null;
@@ -751,11 +770,13 @@ export class Stadium {
     }
   }
 
-  /** The camera behind the bowler turns with the ball. For one hit back over its head, the one at the other end takes over. */
+  /** The camera turns with the ball. For one hit back over its head, the one across the ground takes over. */
   private followOnTv(shot: Shot, after: number, wide: number): Shot {
     const { x, y, z } = this.ball.position;
-    const isStraight = this.play!.plan.moves.at(-1)!.to.z < -34;
-    if (isStraight && after > 0.3) shot.position.set(-6, 15, 52);
+    const { to } = this.play!.plan.moves[2]!;
+    const { position } = shot;
+    const isOverhead = Math.hypot(to.x - position.x, to.z - position.z) < 38 && position.y < 30;
+    if (isOverhead && after > 0.3) position.set(-position.x || -6, 15, -position.z * 0.82);
     const part = smoothstep(after, 0, 0.5);
     shot.look.lerp(new THREE.Vector3(x, Math.max(1.5, y * 0.85), z), part);
     // The picture is about as wide as the shot needs, however far away it is.
