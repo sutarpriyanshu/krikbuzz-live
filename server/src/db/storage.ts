@@ -24,10 +24,14 @@ export async function storageUsed(db: Db) {
     db.execute(sql`select name, setting from pg_settings where name in ('min_wal_size','max_wal_size','checkpoint_timeout','wal_keep_size','archive_mode','wal_level','logging_collector','shared_buffers','data_directory')`),
   ]);
   const mb = (size: string | undefined) => Math.round((Number(size) / MB) * 10) / 10;
-  const spare = await db.execute(sql`select name, (pg_stat_file('base/pgsql_tmp/' || name, true)).size, (pg_stat_file('base/pgsql_tmp/' || name, true)).modification from pg_ls_dir('base/pgsql_tmp', true, false) as name limit 5`);
-  const stats = await db.execute(sql`select name, (pg_stat_file('pg_stat_tmp/' || name, true)).size, (select count(*) from pg_extension where extname = 'pg_stat_statements') as extension, current_setting('shared_preload_libraries') as libraries from pg_ls_dir('pg_stat_tmp') as name`);
+  const odd = await db.execute(sql`
+    with files as (select d.name as folder, f.name as file, (pg_stat_file('base/' || d.name || '/' || f.name, true)).size as size
+      from pg_ls_dir('base') as d(name), lateral pg_ls_dir('base/' || d.name, true, false) as f(name))
+    select folder, (select datname from pg_database where oid::text = folder) as db, sum(size) as size,
+      sum(size) filter (where folder = (select oid::text from pg_database where datname = current_database()) and split_part(split_part(file, '.', 1), '_', 1) not in (select pg_relation_filenode(oid)::text from pg_class where pg_relation_filenode(oid) is not null)) as unknown
+    from files group by folder`);
   return {
-    spare: spare.rows, stats: stats.rows, folders: folders.rows, rows: rows.rows, settings: settings.rows,
+    odd: odd.rows, folders: folders.rows, rows: rows.rows, settings: settings.rows,
     databases: mb(databases.rows[0]!.size),
     log: log && { now: mb(log.rows[0]!.size), most: log.rows[0]!.most },
     tables: Object.fromEntries(tables.rows.map(({ name, size, dead }) => [name, { size: mb(size), dead: Number(dead) }])),

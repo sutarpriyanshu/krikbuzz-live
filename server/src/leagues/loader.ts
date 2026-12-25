@@ -1,6 +1,7 @@
 import { setImmediate as breathe } from 'node:timers/promises';
 import { buffer } from 'node:stream/consumers';
-import { eq, sql } from 'drizzle-orm';
+import { eq, getTableColumns, sql } from 'drizzle-orm';
+import type { PgTable } from 'drizzle-orm/pg-core';
 import type pg from 'pg';
 import yauzl from 'yauzl';
 import type { Db } from '../db/client.js';
@@ -105,7 +106,7 @@ export function loadNames(db: Db, url: string, options: LoadOptions = {}): Promi
     if (names.length === 0) throw new Error('names.csv holds no names');
     await db.transaction(async (tx) => {
       await tx.delete(playerNames);
-      for (let i = 0; i < names.length; i += 1000) await tx.insert(playerNames).values(names.slice(i, i + 1000)).onConflictDoNothing();
+      for (let i = 0; i < names.length; i += 1000) await tx.execute(sql`${insertAll(playerNames, names.slice(i, i + 1000))} on conflict do nothing`);
     });
     return names.length;
   });
@@ -143,6 +144,16 @@ async function checkSpace(db: Db) {
   if (Number(rows[0]!.size) > MAX_DATABASE_BYTES) throw new Error('The database is too full for more league matches');
 }
 
+/**
+ * Inserts any number of rows with one and the same statement. Postgres remembers the text of every
+ * different statement in a file, and one text for each number of rows once filled 56 MB of the disk.
+ */
+function insertAll<T extends PgTable>(table: T, rows: T['$inferInsert'][]) {
+  const columns = Object.entries(getTableColumns(table));
+  const named = rows.map((row) => Object.fromEntries(columns.map(([key, column]) => [column.name, (row as Record<string, unknown>)[key]])));
+  return sql`insert into ${table} select * from jsonb_populate_recordset(null::${table}, ${JSON.stringify(named)}::jsonb)`;
+}
+
 type NewMatch = typeof leagueMatches.$inferInsert;
 type NewPerformance = typeof leaguePerformances.$inferInsert;
 
@@ -173,13 +184,12 @@ async function storeMatches(db: Db, source: Source, zip: Buffer, signal?: AbortS
       // A player can be in several matches of the batch, but be stored only once.
       const names = new Map(batch.flatMap((item) => item.names));
       if (names.size > 0) {
-        await tx
-          .insert(leaguePlayers)
-          .values([...names].map(([id, name]) => ({ id, name })))
-          .onConflictDoUpdate({ target: leaguePlayers.id, set: { name: sql`excluded.name` } });
+        const players = [...names].map(([id, name]) => ({ id, name }));
+        // Most of them are known already, and writing them again would only leave dead rows.
+        await tx.execute(sql`${insertAll(leaguePlayers, players)} on conflict (id) do update set name = excluded.name where league_players.name <> excluded.name`);
       }
       const performances = batch.flatMap((item) => item.performances);
-      if (performances.length > 0) await tx.insert(leaguePerformances).values(performances).onConflictDoNothing();
+      if (performances.length > 0) await tx.execute(sql`${insertAll(leaguePerformances, performances)} on conflict do nothing`);
     });
     stored += batch.length;
     batch = [];

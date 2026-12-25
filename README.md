@@ -105,7 +105,7 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`.
 - **One server bowls at a time.** It holds a Postgres advisory lock. If it stops, another server takes over within a couple of seconds and carries on from the last stored ball.
 - **Replay goes back to the start of the previous loop.** A client with an older `since` can tell from `firstSeq`, because it is more than `since + 1`.
 - **Overs are numbered from 0**, so `over: 4, ball: 3` is shown as 4.3. A wide or no-ball shares its number with the ball bowled again.
-- **Balls are kept for 7 days.** Final scorecards are kept for good.
+- **Balls are kept for 3 days.** Final scorecards are kept for good.
 
 The teams are invented, and their players are well-known Indian cricketers, past and present (`server/src/cricket/teams.ts`). Everything they do comes from the simulator, not from their real records, and the pages say so. A new squad takes effect from the next match, because each match keeps the squads it started with. Where several players share a surname, such as Sharma or Singh, the first name is used on its own.
 
