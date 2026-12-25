@@ -4,7 +4,7 @@ import { realMatches, realTables, realUsage } from '../db/schema.js';
 import { matchNotFound } from '../match/service.js';
 import { dayOf, followed, interestOf, nextFinal, nextTable, PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from './plan.js';
 import { isComplete, readCard, readMatches, readTable, withScoreOf } from './read.js';
-import type { RealCard, RealDetail, RealMatch, RealOverview } from './types.js';
+import { isWithoutScore, type RealCard, type RealDetail, type RealMatch, type RealOverview } from './types.js';
 
 const API = 'https://cricket.highlightly.net';
 const TIMEOUT_MS = 8000;
@@ -12,6 +12,8 @@ const KEEP = sql`interval '5 days'`;
 /** A match that the service no longer lists isn't waited for. */
 const GONE_MS = 12 * 3_600_000;
 const RECENT_MS = 36 * 3_600_000;
+/** For so long a match without a score is still shown, so that fans know why there is none. */
+const UNSCORED_MS = 8 * 3_600_000;
 const CACHE_MS = 15_000;
 const TICK_MS = 60_000;
 const ORDER = { live: 0, finished: 1, upcoming: 2 };
@@ -71,8 +73,8 @@ export class RealCricket {
     const matches = rows
       .filter(({ match, seenAt }) => (match.phase === 'finished' ? Date.parse(match.startsAt) > oldest || (match.isMultiDay && seenAt.getTime() > oldest) : seenAt.getTime() > this.now().getTime() - GONE_MS))
       .map(({ match }) => match)
-      // Without a score or a result there is nothing to show.
-      .filter(({ phase, report, teams }) => phase !== 'finished' || report || teams.some(({ score }) => score))
+      // Without a score or a result there is nothing to show later on.
+      .filter((match) => match.phase !== 'finished' || match.report || match.teams.some(({ score }) => score) || (isWithoutScore(match) && Date.parse(match.startsAt) > this.now().getTime() - UNSCORED_MS))
       .sort(byInterest);
     const value = { isOn: true, updatedAt: usage?.scoresAt?.toISOString() ?? null, matches };
     this.cached = { at: this.now().getTime(), value };

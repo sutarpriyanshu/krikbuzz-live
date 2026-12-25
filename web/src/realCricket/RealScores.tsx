@@ -1,4 +1,4 @@
-import type { RealMatch } from '@realCricket/types';
+import { isWithoutScore, type RealMatch } from '@realCricket/types';
 import { useState } from 'react';
 import { realLink } from '../app/route';
 import { Crest } from '../components/Crest';
@@ -15,12 +15,13 @@ export function RealScores() {
   if (!data?.isOn || !data.updatedAt || data.matches.length === 0) return null;
   const tabs = (
     [
-      ['On now', 'live'],
-      ['Results', 'finished'],
-      ['Next', 'upcoming'],
-    ] as const
+      ['On now', ({ phase }) => phase === 'live'],
+      ['Results', (match) => match.phase === 'finished' && !isWithoutScore(match)],
+      ['No score', isWithoutScore],
+      ['Next', ({ phase }) => phase === 'upcoming'],
+    ] as [string, (match: RealMatch) => boolean][]
   )
-    .map(([name, phase]) => ({ name, matches: data.matches.filter((match) => match.phase === phase) }))
+    .map(([name, belongs]) => ({ name, matches: data.matches.filter(belongs) }))
     .filter(({ matches }) => matches.length > 0)
     .map(({ name, matches }) => ({ name, content: <MatchList matches={matches} /> }));
   return (
@@ -70,7 +71,7 @@ function MatchItem({ match }: { match: RealMatch }) {
           <span className="shrink-0 tabular-nums">{score}</span>
         </span>
       ))}
-      <span className="mt-1 block text-sm">{phase === 'upcoming' ? `${dayOf(startsAt)}, ${timeOf(startsAt)}` : (report ?? (phase === 'finished' ? status : null))}</span>
+      <span className="mt-1 block text-sm">{phase === 'upcoming' ? `${dayOf(startsAt)}, ${timeOf(startsAt)}` : (report ?? (isWithoutScore(match) ? `Started ${timeOf(startsAt)}. Our score source has no score for it.` : phase === 'finished' ? status : null))}</span>
     </a>
   );
 }

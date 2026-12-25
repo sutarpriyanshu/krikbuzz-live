@@ -4,7 +4,7 @@ import { realMatches, realTables, realUsage } from '../src/db/schema.js';
 import { PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from '../src/realCricket/plan.js';
 import { isComplete, readCard, readMatches, readTable, withScoreOf } from '../src/realCricket/read.js';
 import { RealCricket } from '../src/realCricket/service.js';
-import type { RealMatch } from '../src/realCricket/types.js';
+import { isWithoutScore, type RealMatch } from '../src/realCricket/types.js';
 
 /** In the shapes that Highlightly's guide shows. */
 const sent = (id: number, description: string, extra: object = {}) => ({
@@ -228,6 +228,17 @@ describe('the store', () => {
     games = () => [sent(1, status)];
   });
   afterAll(() => own.pool.end());
+
+  it('shows a match without a score for some hours, so that nobody has to wonder', async () => {
+    const teams = { home: { score: null, info: null }, away: { score: null, info: null } };
+    games = () => [sent(7, 'No live coverage', { state: { description: 'No live coverage', report: null, teams } }) as ReturnType<typeof sent>];
+    await server().tick();
+    const [match] = (await server().overview()).matches;
+    expect(match).toMatchObject({ id: '7', phase: 'finished' });
+    expect(isWithoutScore(match!)).toBe(true);
+    now = at('17:00:00');
+    expect((await server().overview()).matches).toEqual([]);
+  });
 
   it('makes no request when fans open pages', async () => {
     const one = server();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RealCard, RealGroup, RealMatch, RealSide } from './types.js';
+import { WITHOUT_NEWS, type RealCard, type RealGroup, type RealMatch, type RealSide } from './types.js';
 
 /** Reads what Highlightly sends. Anything it leaves out or changes becomes empty instead of failing the rest. */
 const optional = <T extends z.ZodType>(type: T) => type.nullish().catch(null);
@@ -31,8 +31,6 @@ const matchBody = z.object({
 });
 
 const OVER = new Set(['Finished', 'Abandoned', 'Cancelled', 'Postponed']);
-/** Once such a match has started, no score will come. */
-const WITHOUT_NEWS = new Set(['Unknown', 'No live coverage']);
 
 /** The service calls domestic one-day matches ODIs too. */
 function formatOf(format: string | null | undefined, seriesType: string | null | undefined): string {
@@ -56,7 +54,8 @@ export function readMatches(data: unknown, now = new Date()): RealMatch[] {
         info: state.teams?.[which]?.info || null,
         isChasing: /\bT:\d/.test(state.teams?.[which]?.info ?? ''),
       });
-      const hasNoNews = WITHOUT_NEWS.has(status);
+      // Once such a match has started, no score will come.
+      const hasNoNews = WITHOUT_NEWS.includes(status);
       const teams: [RealSide, RealSide] = [sideOf(match.homeTeam, 'home'), sideOf(match.awayTeam, 'away')];
       // Rain in the middle of a match is a delay too.
       const isWaiting = status === 'Scheduled' || (status === 'Match delayed' && !teams.some(({ score }) => score));

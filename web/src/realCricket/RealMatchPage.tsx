@@ -1,4 +1,4 @@
-import type { RealCard, RealDetail, RealGroup, RealInnings } from '@realCricket/types';
+import { isWithoutScore, type RealCard, type RealDetail, type RealGroup, type RealInnings } from '@realCricket/types';
 import { Crest } from '../components/Crest';
 import { ScoreRow, ScoreTable } from '../components/ScoreTable';
 import { dayOf, strikeRate, timeOf } from '../leagues/format';
@@ -42,7 +42,7 @@ export function RealMatchPage({ id }: { id: string }) {
         {card ? (
           <Scorecard card={card} />
         ) : (
-          <p className="card px-4 py-8 text-center text-muted">{phase === 'upcoming' ? 'The scorecard appears once play has started.' : phase === 'live' ? 'The full scorecard of this match comes after it ends. During play, scorecards are for the biggest matches.' : 'The final scorecard is on its way.'}</p>
+          <p className="card px-4 py-8 text-center text-muted">{phase === 'upcoming' ? 'The scorecard appears once play has started.' : phase === 'live' ? 'The full scorecard of this match comes after it ends. During play, scorecards are for the biggest matches.' : isWithoutScore(match) ? 'Our score source lists this match but has no score for it.' : 'The final scorecard is on its way.'}</p>
         )}
         {table?.map((group, i) => (
           <Table key={group.name ?? i} group={group} playing={teams.map(({ name }) => name)} />

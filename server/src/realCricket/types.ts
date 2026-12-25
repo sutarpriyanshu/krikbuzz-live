@@ -20,6 +20,13 @@ export interface RealMatch {
   teams: [RealSide, RealSide];
 }
 
+/** What the service says of matches it lists but has no scores for. */
+export const WITHOUT_NEWS: readonly string[] = ['Unknown', 'No live coverage'];
+
+/** It has started, and nobody can tell how it stands. */
+export const isWithoutScore = ({ phase, status, report, teams }: RealMatch) =>
+  phase === 'finished' && WITHOUT_NEWS.includes(status) && !report && !teams.some(({ score }) => score);
+
 export interface RealSide {
   name: string;
   short: string;
