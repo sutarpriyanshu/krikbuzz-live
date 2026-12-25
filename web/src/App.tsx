@@ -13,7 +13,6 @@ import { SuperLeaguePage } from './superLeague/SuperLeaguePage';
 
 interface Section {
   name: string;
-  long?: string;
   href: string;
   icon: string;
   pages: Route['page'][];
@@ -28,8 +27,7 @@ const SECTIONS: Record<World, Section[]> = {
   ],
   real: [
     {
-      name: 'Cricket',
-      long: 'World Cricket',
+      name: 'Scores',
       href: '#/leagues',
       icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M9 5c3 4 3 10 0 14M15 5c-3 4-3 10 0 14',
       pages: ['leagues', 'league', 'real', 'match', 'player'],
@@ -62,7 +60,7 @@ export function App() {
             aria-label="Main"
             className="z-30 flex max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:border-line max-md:bg-surface max-md:px-1.5 max-md:pb-[env(safe-area-inset-bottom)] md:mr-auto md:gap-1 md:rounded-full md:bg-surface md:p-1"
           >
-            {SECTIONS[world].map(({ name, long, href, icon, pages }) => (
+            {SECTIONS[world].map(({ name, href, icon, pages }) => (
               <a
                 key={name}
                 href={href}
@@ -75,7 +73,7 @@ export function App() {
                   </svg>
                 </span>
                 <span className="md:hidden">{name}</span>
-                <span className="whitespace-nowrap max-md:hidden">{long ?? name}</span>
+                <span className="whitespace-nowrap max-md:hidden">{name}</span>
               </a>
             ))}
           </nav>
