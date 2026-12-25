@@ -1,5 +1,6 @@
 import { currentInnings, formatOvers } from '@cricket/scoring';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useIsWide } from '../app/wide';
 import { plural } from '../feed/describe';
 import { MatchFeed } from '../feed/MatchFeed';
 import type { Ball, CatchUp, FeedSnapshot, LiveData } from '../feed/types';
@@ -14,16 +15,20 @@ import { ChatPanel } from './ChatPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
 import { OnNow } from './OnNow';
 import { PredictionCard } from './PredictionCard';
-import { Scoreboard } from './Scoreboard';
+import { InTheMiddle, Scoreboard } from './Scoreboard';
 import { Scorecard } from './Scorecard';
+import { SECTIONS, type SectionName } from './sections';
 import { Tabs } from './Tabs';
 import { momentOf, WhatIfDialog, type Moment } from './WhatIf';
 import { WinChance } from './WinChance';
 import { Analysis, RunsPerOver } from './Charts';
 
+/** Kept while the app is open, so another match opens on the same tab. */
+let lastOpen: string = SECTIONS[0].name;
+
 export function MatchScreen({ matchId, account }: { matchId: string; account: Account }) {
   const [feed] = useState(() => new MatchFeed(matchId));
-  const { status, error, connection, data } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+  const { status, error, data } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
 
   useEffect(() => {
     if (!data) return;
@@ -56,54 +61,95 @@ function Live({ matchId, account, feed, data }: { matchId: string; account: Acco
   const { connection, catchUp, leaderboard, chat, summary } = useSyncExternalStore(feed.subscribe, feed.getSnapshot);
   const asking = useAsk(matchId);
   const chances = useChances(data);
+  const isWide = useIsWide();
+  const [open, setOpen] = useState(lastOpen);
   const [moment, setMoment] = useState<Moment | null>(null);
   const showWhatIf = (ball: Ball) => setMoment(momentOf(data, ball));
+
+  const newest = chat.at(-1)?.id ?? 0;
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    if (open === 'Chat') setSeen(newest);
+  }, [open, newest]);
+
+  const prediction = <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} isOffline={connection === 'offline'} isOnce={data.isOnce} />;
+  const chance = <WinChance data={data} chances={chances} onWhatIf={showWhatIf} />;
+  const extras = <AppExtras matchId={matchId} />;
+  /** On a wide screen, the prediction and the win chance always stand beside the tabs. */
+  const content: Record<SectionName, ReactNode> = {
+    Balls: (
+      <>
+        {!isWide && <InTheMiddle data={data} />}
+        {!isWide && prediction}
+        <div className="card">
+          <BallFeed key={data.loop} balls={data.balls} summary={summary} onWhatIf={showWhatIf} />
+        </div>
+        {!isWide && extras}
+      </>
+    ),
+    Score: (
+      <div className="card">
+        <Scorecard state={data.state} />
+      </div>
+    ),
+    Stats: (
+      <>
+        {!isWide && chance}
+        <RunsPerOver data={data} />
+        <div className="card">
+          <Analysis data={data} />
+        </div>
+      </>
+    ),
+    Predict: (
+      <>
+        {!isWide && prediction}
+        <section aria-labelledby="leaders-heading" className="card">
+          <h2 id="leaders-heading" className="title px-4 pt-4">
+            Leaderboard
+          </h2>
+          <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />
+        </section>
+      </>
+    ),
+    Chat: (
+      <div className="card">
+        <ChatPanel matchId={matchId} messages={chat} addMessages={feed.addChat} loadMessages={feed.loadChat} connection={connection} account={account} />
+      </div>
+    ),
+    Ask: (
+      <div className="card">
+        <AskPanel {...asking} />
+      </div>
+    ),
+  };
+  const tabs = [
+    ...SECTIONS.map(({ name, icon }) => ({ name, icon, hasNews: name === 'Chat' && open !== 'Chat' && newest > seen, content: <div className="grid grid-cols-1 gap-4 md:gap-6">{content[name]}</div> })),
+    ...(account.user?.role === 'admin' ? [{ name: 'Admin', icon: 'M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6z', content: <div className="card"><AdminPanel matchId={matchId} /></div> }] : []),
+  ];
 
   return (
     <>
       <ConnectionNote connection={connection} lastBallAt={data.balls.at(-1)?.bowledAt} />
       <Scoreboard matchId={matchId} data={data} chances={chances} />
       {catchUp && <CatchUpCard catchUp={catchUp} onDismiss={feed.dismissCatchUp} />}
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 pt-4 pb-4 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-start md:gap-6 md:px-8 md:pt-6 md:pb-6">
-        <div className="contents md:order-2 md:grid md:gap-6">
-          <PredictionCard matchId={matchId} state={data.state} loop={data.loop} account={account} isOffline={connection === 'offline'} isOnce={data.isOnce} />
-          <WinChance data={data} chances={chances} onWhatIf={showWhatIf} />
-          <div className="order-last empty:hidden">
-            <AppExtras matchId={matchId} />
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 pt-3 pb-4 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:items-start md:gap-6 md:px-8 md:pb-6">
+        <Tabs
+          label="Parts of the match"
+          tabs={tabs}
+          startAt={open}
+          onOpen={(name) => {
+            lastOpen = name;
+            setOpen(name);
+          }}
+        />
+        {isWide && (
+          <div className="grid gap-6">
+            {prediction}
+            {chance}
+            {extras}
           </div>
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-4 md:gap-6">
-          <RunsPerOver data={data} />
-          <div className="card">
-            <Tabs
-              label="Match details"
-              tabs={[
-                { name: 'Ball by ball', content: <BallFeed key={data.loop} balls={data.balls} summary={summary} onWhatIf={showWhatIf} /> },
-                { name: 'Analysis', content: <Analysis data={data} /> },
-                { name: 'Scorecard', content: <Scorecard state={data.state} /> },
-                {
-                  name: 'Leaderboard',
-                  content: <LeaderboardPanel matchId={matchId} loop={data.loop} pushed={leaderboard} userId={account.user?.id} />,
-                },
-                { name: 'Ask', content: <AskPanel {...asking} /> },
-                {
-                  name: 'Chat',
-                  content: (
-                    <ChatPanel
-                      matchId={matchId}
-                      messages={chat}
-                      addMessages={feed.addChat}
-                      loadMessages={feed.loadChat}
-                      connection={connection}
-                      account={account}
-                    />
-                  ),
-                },
-                ...(account.user?.role === 'admin' ? [{ name: 'Admin', content: <AdminPanel matchId={matchId} /> }] : []),
-              ]}
-            />
-          </div>
-        </div>
+        )}
       </div>
       {moment && <WhatIfDialog key={moment.ball.seq} matchId={matchId} moment={moment} onClose={() => setMoment(null)} />}
       <Announcer latest={data.balls.at(-1)} />

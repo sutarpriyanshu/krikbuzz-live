@@ -15,6 +15,7 @@ import { ChatPanel } from '../components/ChatPanel';
 import { Boundary } from '../components/Boundary';
 import { Crest } from '../components/Crest';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
+import { SECTIONS, type SectionName } from '../components/sections';
 import { PredictionCard } from '../components/PredictionCard';
 import { ThemeSwitch } from '../components/ThemeSwitch';
 import { Scorecard } from '../components/Scorecard';
@@ -30,15 +31,6 @@ import { fillScreen, leaveFullScreen, useScreenAwake } from './screen';
 const Stage = lazy(() => import('./Stage'));
 
 const VIEWS: CameraName[] = ['Auto', 'Bowler', 'Batter', 'Sky', 'Free'];
-const PANELS = [
-  { name: 'Score', icon: 'M4 5h16v14H4zM4 10h16M10 10v9' },
-  { name: 'Balls', icon: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' },
-  { name: 'Chat', icon: 'M4 5h16v11H11l-5 4v-4H4z' },
-  { name: 'Predict', icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10M12 12h.01' },
-  { name: 'Stats', icon: 'M5 20V11M12 20V4M19 20v-6' },
-  { name: 'Ask', icon: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18h.01' },
-] as const;
-type Panel = (typeof PANELS)[number]['name'];
 
 /** As long as the `welcome` animation in index.css. */
 const WELCOME_MS = 4600;
@@ -89,7 +81,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
   const [hasSound, setHasSound] = useState(false);
   const [replay, setReplay] = useState<Ball | null>(null);
   const [big, setBig] = useState<{ ball: Ball; metres: number | null } | null>(null);
-  const [panel, setPanel] = useState<Panel | null>(() => (matchMedia('(min-width: 1024px), (orientation: portrait)').matches ? 'Score' : null));
+  const [panel, setPanel] = useState<SectionName | null>(() => (matchMedia('(min-width: 1024px), (orientation: portrait)').matches ? 'Score' : null));
   const [moment, setMoment] = useState<Moment | null>(null);
   const isFull = useSyncExternalStore(onFullScreen, () => Boolean(document.fullscreenElement));
 
@@ -125,7 +117,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
     setPanel((open) => open ?? 'Score');
   }, []);
 
-  const content: Record<Panel, () => ReactNode> = {
+  const content: Record<SectionName, () => ReactNode> = {
     Score: () => <Scorecard state={state} />,
     Balls: () => <BallFeed key={data.loop} balls={data.balls} summary={summary} onWhatIf={(ball) => setMoment(momentOf(data, ball))} />,
     Chat: () => <ChatPanel matchId={matchId} messages={chat} addMessages={feed.addChat} loadMessages={feed.loadChat} connection={connection} account={account} />,
@@ -254,7 +246,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
       </section>
 
       <nav aria-label="Beside the stadium" className="flex bg-surface landscape:order-last landscape:w-16 landscape:flex-col landscape:border-l landscape:border-line lg:landscape:w-20">
-        {PANELS.map(({ name, icon }) => (
+        {SECTIONS.map(({ name, icon }) => (
           <button
             key={name}
             aria-expanded={panel === name}

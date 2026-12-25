@@ -1,11 +1,14 @@
 import type { Fixture, Format, ResultSummary, SeriesSummary } from '@leagues/types';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { leagueLink, matchLink } from '../app/route';
 import { plural } from '../feed/describe';
 import { dateOf, fixtureDay, fixtureTime, timeOf } from './format';
 import type { Loaded } from './useLoad';
 
 const BODY = 'mx-auto max-w-7xl space-y-4 px-3 pt-4 pb-10 md:space-y-6 md:px-8 md:pt-6';
+
+/** Two team names, for example. */
+const LONG_TITLE = 24;
 
 /** The band at the top of every league page. */
 export function PageHead({ back, title, aside, children }: { back?: { href: string; label: string }; title: string; aside?: ReactNode; children?: ReactNode }) {
@@ -23,14 +26,17 @@ export function PageHead({ back, title, aside, children }: { back?: { href: stri
             {back.label}
           </a>
         )}
-        <div className={aside ? 'flex flex-col gap-5 pt-2 sm:flex-row md:gap-10' : ''}>
-          {aside}
-          <div className="min-w-0 flex-1">
-            <h2 ref={heading} tabIndex={-1} className="font-display text-5xl leading-none text-balance outline-none! md:text-7xl md:leading-none">
-              {title}
-            </h2>
-            {children}
-          </div>
+        {/* On a phone the picture stands beside the name, and the rest goes below both. */}
+        <div className={aside ? 'grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-4 pt-2 sm:gap-x-6 md:gap-x-10' : ''}>
+          {aside && <div className="sm:row-span-2">{aside}</div>}
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className={`font-display leading-none text-balance outline-none! md:leading-none ${title.length > LONG_TITLE ? 'text-3xl md:text-5xl' : aside ? 'text-4xl md:text-7xl' : 'text-5xl md:text-7xl'} ${aside ? 'max-sm:self-center' : ''}`}
+          >
+            {title}
+          </h2>
+          <div className={aside ? 'min-w-0 max-sm:col-span-2 max-sm:pt-2' : ''}>{children}</div>
         </div>
       </div>
     </div>
@@ -158,13 +164,6 @@ export function FixtureRow({ fixture, withContest }: { fixture: Fixture; withCon
 }
 
 const INTERNATIONAL: Format[] = ['Test', 'ODI', 'T20I'];
-/** Goes under a list, to a page with more. */
-export const MoreLink = ({ href, children }: { href: string; children: string }) => (
-  <a href={href} className="flex min-h-12 items-center border-t border-line px-4 font-semibold underline underline-offset-4 -outline-offset-3!">
-    {children}
-  </a>
-);
-
 export const isInternational = (format: Format) => INTERNATIONAL.includes(format);
 
 /** `withContest` names the league or series, for lists that mix several. */
@@ -237,51 +236,85 @@ interface TableRow {
   cells: ReactNode[];
 }
 
-/** A table with more columns than a phone has room for. */
-export function WideTable({ label, columns, groups }: { label: string; columns: string[]; groups: { title?: string; rows: TableRow[] }[] }) {
+/** A table with more columns than a phone has room for. There it starts with the `main` ones, and a button shows the rest. */
+export function WideTable({ label, columns, main, groups }: { label: string; columns: string[]; main: string[]; groups: { title?: string; rows: TableRow[] }[] }) {
+  const [hasAll, setHasAll] = useState(false);
   const [first, ...others] = columns;
+  const hide = (name: string | undefined) => (hasAll || main.includes(name!) ? '' : 'max-sm:hidden');
   return (
-    // Focusable, so that the keyboard can scroll it on a narrow screen.
-    <div className="overflow-x-auto pb-3 -outline-offset-2!" tabIndex={0} role="region" aria-label={label}>
-      <table className="w-full text-sm">
-        <thead className="border-y border-line bg-page text-muted">
-          <tr>
-            <th scope="col" className="py-2 pl-4 text-left font-medium">
-              {first}
-            </th>
-            {others.map((name) => (
-              <th key={name} scope="col" className="px-2 py-2 text-right font-medium last:pr-4">
-                {name}
+    <>
+      {/* Focusable, so that the keyboard can scroll it on a narrow screen. */}
+      <div className="overflow-x-auto pb-3 -outline-offset-2!" tabIndex={0} role="region" aria-label={label}>
+        <table className="w-full text-sm">
+          <thead className="border-y border-line bg-page text-muted">
+            <tr>
+              <th scope="col" className="sticky left-0 bg-page py-2 pl-4 text-left font-medium">
+                {first}
               </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.map(({ title, rows }, i) => (
-          <tbody key={title ?? i} className="divide-y divide-line border-b border-line">
-            {title && (
-              <tr>
-                <th scope="rowgroup" colSpan={columns.length} className="pt-4 pb-1 pl-4 text-left text-base font-semibold">
-                  {title}
+              {others.map((name) => (
+                <th key={name} scope="col" className={`px-2 py-2 text-right font-medium whitespace-nowrap last:pr-4 ${hide(name)}`}>
+                  {name}
                 </th>
-              </tr>
-            )}
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <th scope="row" className="min-w-36 py-2 pl-4 text-left font-medium">
-                  {row.title}
-                  {row.note && <span className="block font-normal text-muted">{row.note}</span>}
-                </th>
-                {row.cells.map((cell, column) => (
-                  <td key={others[column]} className="px-2 py-2 text-right tabular-nums last:pr-4">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
+              ))}
+            </tr>
+          </thead>
+          {groups.map(({ title, rows }, i) => (
+            <tbody key={title ?? i} className="divide-y divide-line border-b border-line">
+              {title && (
+                <tr>
+                  <th scope="rowgroup" colSpan={columns.length} className="pt-4 pb-1 pl-4 text-left text-base font-semibold">
+                    {title}
+                  </th>
+                </tr>
+              )}
+              {rows.map((row) => (
+                <tr key={row.key}>
+                  <th scope="row" className="sticky left-0 min-w-32 bg-surface py-2 pl-4 text-left font-medium sm:min-w-36">
+                    {row.title}
+                    {row.note && <span className="block font-normal text-muted">{row.note}</span>}
+                  </th>
+                  {row.cells.map((cell, column) => (
+                    <td key={others[column]} className={`px-2 py-2 text-right tabular-nums last:pr-4 ${hide(others[column])}`}>
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <div className="px-4 pb-4 sm:hidden">
+        <button aria-expanded={hasAll} onClick={() => setHasAll(!hasAll)} className="button-quiet w-full">
+          {hasAll ? 'Show fewer columns' : `Show ${others.length - main.length} more columns`}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** How much of each list is open, for going back to the same place in it. */
+const opened = new Map<string, number>();
+const PAGE = 12;
+
+/** A list that starts short. `id` tells it apart from the others. */
+export function LongList({ id, items }: { id: string; items: ReactNode[] }) {
+  const [shown, setShown] = useState(opened.get(id) ?? PAGE);
+  function showMore() {
+    opened.set(id, shown + PAGE);
+    setShown(shown + PAGE);
+  }
+  return (
+    <>
+      <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 [&>li]:border-b [&>li]:border-line">{items.slice(0, shown)}</ul>
+      {items.length > shown && (
+        <div className="p-4">
+          <button onClick={showMore} className="button-quiet w-full">
+            Show more ({items.length - shown} left)
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

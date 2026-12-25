@@ -2,9 +2,9 @@ import { ALL_SEASONS, type Fixture, type LeagueDetail } from '@leagues/types';
 import type { ReactNode } from 'react';
 import { leagueLink, queryOf, type LeagueOptions } from '../app/route';
 import { Tabs } from '../components/Tabs';
-import { Choice, FixtureRow, isInternational, LiveFixture, MISSING_NOTE, PageBody, PageHead, ResultRow, Waiting, WideTable } from './parts';
+import { Choice, FixtureRow, isInternational, LiveFixture, LongList, MISSING_NOTE, PageBody, PageHead, ResultRow, Waiting, WideTable } from './parts';
 import { LeaderBoards } from './LeaderBoards';
-import { RECORD_COLUMNS, recordCells, TeamName } from './TeamParts';
+import { MAIN_RECORD_COLUMNS, RECORD_COLUMNS, recordCells, TeamName } from './TeamParts';
 import { useLoad } from './useLoad';
 
 /** The tab last open in each season, for going back to it from a scorecard. */
@@ -26,7 +26,7 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
 
   const tabKey = `${id} ${series} ${season}`;
   const tabs = [
-    ...(fixtures.length > 0 || !detail.hasCards ? [{ name: 'Schedule', content: <List empty="No more matches on the schedule.">{rows(upcoming)}</List> }] : []),
+    ...(fixtures.length > 0 || !detail.hasCards ? [{ name: 'Schedule', content: <List id={`${tabKey} ${team} ${format} next`} empty="No more matches on the schedule.">{rows(upcoming)}</List> }] : []),
     ...(detail.hasCards
       ? [
           {
@@ -38,7 +38,7 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
                     The latest {results.length} of {matches.toLocaleString()} matches. Choose a {isAll ? 'season or a team' : 'team'} to see others.
                   </p>
                 )}
-                <List empty="No scorecards yet. They arrive a day or two after a match.">
+                <List id={`${tabKey} ${team} ${format}`} empty="No scorecards yet. They arrive a day or two after a match.">
                   {[...rows(awaited), ...results.map((match) => <ResultRow key={match.id} match={match} withContest={isAll || match.contest !== name} />)]}
                 </List>
               </>
@@ -72,9 +72,9 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
   );
 }
 
-function List({ children, empty }: { children: ReactNode[]; empty: string }) {
+function List({ id, children, empty }: { id: string; children: ReactNode[]; empty: string }) {
   if (children.length === 0) return <p className="px-4 py-10 text-center text-muted">{empty}</p>;
-  return <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 [&>li]:border-b [&>li]:border-line">{children}</ul>;
+  return <LongList key={id} id={id} items={children} />;
 }
 
 /** Wins and losses. Not a points table, because every league counts points in its own way. */
@@ -84,6 +84,7 @@ function Standings({ detail: { standings, isWomens, name } }: { detail: LeagueDe
       <WideTable
         label={`Teams of ${name}`}
         columns={['Team', ...RECORD_COLUMNS]}
+        main={MAIN_RECORD_COLUMNS}
         groups={[
           {
             rows: standings.map(({ team, ...record }) => ({

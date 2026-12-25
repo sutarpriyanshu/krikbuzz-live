@@ -11,7 +11,6 @@ import { useLoad } from './useLoad';
 
 export function PlayerPage({ id }: { id: string }) {
   const loaded = useLoad<{ player: Player }>(`/api/players/${encodeURIComponent(id)}`);
-  const latest = loaded.data?.player.teams[0];
   if (!loaded.data) return <Waiting of="The player" loaded={loaded} />;
   const { name, teams, total, career, recent, photo, rankings, isWomens } = loaded.data.player;
   const bats = total.innings > 0;
@@ -69,6 +68,7 @@ export function PlayerPage({ id }: { id: string }) {
             <CareerTable
               label="Batting by competition"
               columns={['Mat', 'Inns', 'Runs', 'HS', 'Avg', 'SR', '50s', '100s', '4s', '6s']}
+              main={['Mat', 'Runs', 'Avg', 'SR']}
               career={career}
               isShown={(row) => row.innings > 0}
               cellsOf={(row) => [row.matches, row.innings, row.runs, highest(row), battingAverage(row), strikeRate(row), row.fifties, row.hundreds, row.fours, row.sixes]}
@@ -80,6 +80,7 @@ export function PlayerPage({ id }: { id: string }) {
             <CareerTable
               label="Bowling by competition"
               columns={['Mat', 'Overs', 'Runs', 'Wkts', 'Best', 'Avg', 'Econ', '5w']}
+              main={['Mat', 'Wkts', 'Avg', 'Econ']}
               career={career}
               isShown={(row) => row.ballsBowled > 0}
               cellsOf={(row) => [row.matches, oversOf(row.ballsBowled), row.conceded, row.wickets, best(row), bowlingAverage(row), economy(row), row.fiveWickets]}
@@ -123,16 +124,16 @@ function PlayerCard({ name, team, photo }: { name: string; team: string; photo: 
   // A wide photo is shown whole, because the player can stand anywhere in it.
   const isWide = photo !== null && photo.ratio > 1;
   return (
-    <figure className={`mx-auto shrink-0 sm:mx-0 ${isWide ? 'w-64 md:w-80' : 'w-44 md:w-60'}`}>
-      <div className="bg-accent text-on-accent">
-        <PlayerPhoto name={name} src={photo?.url ?? null} ratio={isWide ? photo.ratio : 4 / 5} className="w-full" initialsSize="text-8xl" />
-        <span className="flex items-center gap-2.5 p-2.5">
+    <figure className={`shrink-0 ${isWide ? 'w-40 sm:w-64 md:w-80' : 'w-32 sm:w-44 md:w-60'}`}>
+      <div className="overflow-hidden rounded-xl bg-accent text-on-accent">
+        <PlayerPhoto name={name} src={photo?.url ?? null} ratio={isWide ? photo.ratio : 4 / 5} className="w-full" initialsSize="text-6xl sm:text-8xl" />
+        <span className="flex items-center gap-2 p-2 sm:gap-2.5 sm:p-2.5">
           <Crest team={team} className="size-7" />
-          <span className="min-w-0 truncate text-xl leading-tight font-bold">{team}</span>
+          <span className="min-w-0 truncate text-sm leading-tight font-bold sm:text-xl">{team}</span>
         </span>
       </div>
       {photo && (
-        <figcaption className="mt-2 text-sm">
+        <figcaption className="mt-1.5 text-xs sm:text-sm">
           Photo:{' '}
           <a href={photo.page} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2">
             {photo.author}
@@ -161,17 +162,19 @@ const yearsOf = ({ first, last }: CareerRow) => {
 interface CareerTableProps {
   label: string;
   columns: string[];
+  main: string[];
   career: Player['career'];
   isShown: (row: CareerRow) => boolean;
   cellsOf: (row: CareerRow) => (string | number)[];
 }
 
-function CareerTable({ label, columns, career, isShown, cellsOf }: CareerTableProps) {
+function CareerTable({ label, columns, main, career, isShown, cellsOf }: CareerTableProps) {
   const groups = career.map(({ title, rows }) => ({ title, rows: rows.filter(isShown) })).filter(({ rows }) => rows.length > 0);
   return (
     <WideTable
       label={label}
       columns={['Competition', ...columns]}
+      main={main}
       groups={groups.map(({ title, rows }) => ({
         title,
         rows: rows.map((row) => ({

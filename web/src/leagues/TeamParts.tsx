@@ -4,6 +4,7 @@ import { Crest } from '../components/Crest';
 import { ratio } from './format';
 
 export const RECORD_COLUMNS = ['Mat', 'Won', 'Lost', 'Tied', 'Drawn', 'N/R', 'Won %'];
+export const MAIN_RECORD_COLUMNS = ['Mat', 'Won', 'Lost', 'Won %'];
 export const shareWon = ({ won, matches }: TeamRecord) => ratio(won * 100, matches);
 export const recordCells = (record: TeamRecord) => [record.matches, record.won, record.lost, record.tied, record.drawn, record.noResult, <Share key="share" record={record} />];
 

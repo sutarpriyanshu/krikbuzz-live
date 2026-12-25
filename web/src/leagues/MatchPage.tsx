@@ -21,14 +21,14 @@ export function MatchPage({ id }: { id: string }) {
       <PageHead back={{ href: leagueLink(match.league, { series: isSeries ? match.contest : null, season: match.season }), label: `${match.contest} ${match.season}` }} title={teams.map(({ team }) => team).join(' v ')}>
         <dl className="card mt-4 max-w-2xl space-y-1 p-4">
           {teams.map(({ team, score }) => (
-            <div key={team} className="flex flex-wrap items-center justify-between gap-x-4">
-              <dt className="min-w-0 text-xl font-bold">
-                <a href={teamLink(team, { women: match.isWomens })} className="flex items-center gap-3 hover:underline">
+            <div key={team} className="flex items-center justify-between gap-x-3">
+              <dt className="min-w-0 leading-tight font-bold md:text-xl">
+                <a href={teamLink(team, { women: match.isWomens })} className="flex items-center gap-2.5 hover:underline">
                   <Crest team={team} className="size-8" />
                   {team}
                 </a>
               </dt>
-              <dd className="shrink-0 font-display text-3xl tabular-nums">{score ?? 'Did not bat'}</dd>
+              <dd className="shrink-0 font-display text-xl tabular-nums md:text-3xl">{score ?? 'Did not bat'}</dd>
             </div>
           ))}
         </dl>

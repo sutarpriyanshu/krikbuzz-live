@@ -8,7 +8,7 @@ import { WhatIfButton } from './WhatIf';
 /** How long a recap stays open, counted in overs of the next innings. */
 const NEWS_FOR_OVERS = 3;
 
-const PAGE = 30;
+const PAGE = 18;
 
 interface Props {
   balls: Ball[];
@@ -74,12 +74,20 @@ function BallRow({ ball, onWhatIf }: { ball: Ball; onWhatIf: (ball: Ball) => voi
         {ball.over}.{ball.ball}
       </span>
       <BallChip ball={ball} />
-      <p className="min-w-0 flex-1">
-        <span className={isBig ? 'text-xl leading-snug font-bold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
-        {ball.freeHit && <span className="text-muted"> (free hit)</span>}
-        <span className={`block text-muted`}>{ball.commentary ?? plainLine(ball)}</span>
-      </p>
-      <WhatIfButton ball={ball} onClick={onWhatIf} isQuiet={!isBig} />
+      {/* On a phone the button goes below the text, which would otherwise be squeezed. */}
+      <div className="min-w-0 flex-1 md:flex md:items-center md:justify-between md:gap-4">
+        <p className="min-w-0">
+          <span className={isBig ? 'text-xl leading-snug font-bold' : 'font-semibold'}>{outcome[0]!.toUpperCase() + outcome.slice(1)}</span>
+          {ball.freeHit && <span className="text-muted"> (free hit)</span>}
+          <span className="block text-muted">{ball.commentary ?? plainLine(ball)}</span>
+        </p>
+        {isBig && (
+          <div className="mt-2 shrink-0 md:mt-0">
+            <WhatIfButton ball={ball} onClick={onWhatIf} />
+          </div>
+        )}
+      </div>
+      {!isBig && <WhatIfButton ball={ball} onClick={onWhatIf} isQuiet />}
     </div>
   );
 }

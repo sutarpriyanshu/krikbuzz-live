@@ -5,8 +5,8 @@ import { Figure } from '../components/Figure';
 import { Tabs } from '../components/Tabs';
 import { dateOf } from './format';
 import { LeaderBoards } from './LeaderBoards';
-import { Choice, FixtureRow, LiveFixture, MISSING_NOTE, PageBody, PageHead, ResultRow, TextLink, Waiting, WideTable } from './parts';
-import { RECORD_COLUMNS, recordCells, shareWon, TeamName } from './TeamParts';
+import { Choice, FixtureRow, LiveFixture, LongList, MISSING_NOTE, PageBody, PageHead, ResultRow, TextLink, Waiting, WideTable } from './parts';
+import { MAIN_RECORD_COLUMNS, RECORD_COLUMNS, recordCells, shareWon, TeamName } from './TeamParts';
 import { useLoad } from './useLoad';
 
 const OUTCOMES: Record<Outcome, { letter: string; word: string; look: string }> = {
@@ -16,7 +16,9 @@ const OUTCOMES: Record<Outcome, { letter: string; word: string; look: string }> 
   drawn: { letter: 'D', word: 'Drawn', look: 'bg-raised' },
   noResult: { letter: 'N', word: 'No result', look: 'border border-dashed border-muted' },
 };
-const FORM = 10;
+const FORM = 8;
+/** How many of the next matches are shown. */
+const NEXT = 6;
 
 /** The tab last open for each team, for going back to it from a scorecard. */
 const openTabs = new Map<string, string>();
@@ -55,11 +57,7 @@ export function TeamPage({ id, women, contest, year }: { id: string } & TeamOpti
       <PageHead
         back={{ href: teamsLink({ women }), label: 'All teams' }}
         title={name}
-        aside={
-          <div className="hidden sm:block">
-            <Crest team={name} className="size-32 md:size-40" />
-          </div>
-        }
+        aside={<Crest team={name} className="size-16 sm:size-32 md:size-40" />}
       >
         <p className="mt-2 text-lg font-semibold">
           {kind}
@@ -126,7 +124,7 @@ function Form({ results }: { results: Team['results'] }) {
       <span id="form-label" className="shrink-0 text-sm text-muted">
         Latest first
       </span>
-      <ul aria-labelledby="form-label" className="flex flex-wrap gap-1">
+      <ul aria-labelledby="form-label" className="flex flex-wrap gap-0.5 md:gap-1">
         {results.map(({ id, outcome, teams, playedOn }) => {
           const { letter, word, look } = OUTCOMES[outcome];
           return (
@@ -175,6 +173,7 @@ function Record({ team: { byContest, titles, contest, isNational } }: { team: Te
       <WideTable
         label="Wins and losses"
         columns={[isNational ? 'Format' : 'Competition', ...RECORD_COLUMNS, 'Highest', 'Lowest']}
+        main={MAIN_RECORD_COLUMNS}
         groups={groups.map(({ title, rows }) => ({
           title,
           rows: rows.map((row) => ({ key: row.id, title: row.name, cells: [...recordCells(row), <Total total={row.highest} />, <Total total={row.lowest} />] })),
@@ -206,6 +205,7 @@ function Opponents({ team: { opponents, isWomens } }: { team: Team }) {
       <WideTable
         label="Record against each opponent"
         columns={['Against', ...RECORD_COLUMNS]}
+        main={MAIN_RECORD_COLUMNS}
         groups={[{ rows: opponents.map(({ team, ...record }) => ({ key: team, title: <TeamName team={team} isWomens={isWomens} />, cells: recordCells(record) })) }]}
       />
     </div>
@@ -236,7 +236,8 @@ function Feats({ title, feats }: { title: string; feats: Feat[] }) {
   );
 }
 
-function Matches({ team: { fixtures, results, record } }: { team: Team }) {
+function Matches({ team: { name, isWomens, contest, year, fixtures, results, record } }: { team: Team }) {
+  const listId = `team ${name} ${isWomens} ${contest} ${year}`;
   const upcoming = fixtures.filter(({ phase }) => phase === 'upcoming');
   return (
     <>
@@ -244,7 +245,7 @@ function Matches({ team: { fixtures, results, record } }: { team: Team }) {
         <section aria-label="Coming up">
           <h3 className="title px-4 pt-4 pb-1">Coming up</h3>
           <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 [&>li]:border-b [&>li]:border-line">
-            {upcoming.map((fixture) => (
+            {upcoming.slice(0, NEXT).map((fixture) => (
               <FixtureRow key={fixture.id} fixture={fixture} withContest />
             ))}
           </ul>
@@ -258,11 +259,7 @@ function Matches({ team: { fixtures, results, record } }: { team: Team }) {
             The latest {results.length} of {record.matches.toLocaleString()} matches. Choose a year above to see others.
           </p>
         )}
-        <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 [&>li]:border-b [&>li]:border-line">
-          {results.map((match) => (
-            <ResultRow key={match.id} match={match} withContest />
-          ))}
-        </ul>
+        <LongList key={listId} id={listId} items={results.map((match) => <ResultRow key={match.id} match={match} withContest />)} />
       </section>
     </>
   );

@@ -1,8 +1,11 @@
 import type { TeamGroup } from '@leagues/types';
+import type { ReactNode } from 'react';
 import { teamsLink } from '../app/route';
-import { Choice, MoreLink, PageBody, PageHead, Panel, Waiting } from './parts';
+import { Choice, PageBody, PageHead, Waiting } from './parts';
 import { TeamGrid } from './TeamParts';
 import { useLoad } from './useLoad';
+
+const OPEN = 2;
 
 /** Every national team, and the teams of every league. */
 export function TeamsPage({ women }: { women: boolean }) {
@@ -18,8 +21,8 @@ export function TeamsPage({ women }: { women: boolean }) {
       <PageBody>
         {loaded.data.groups
           .filter(({ isWomens }) => isWomens === women)
-          .map(({ name, teams, others }) => (
-            <Panel key={name} title={name}>
+          .map(({ name, teams, others }, i) => (
+            <Group key={`${name} ${women}`} title={name} isOpen={i < OPEN}>
               <TeamGrid teams={teams} isWomens={women} />
               {others.length > 0 && (
                 <details className="border-t border-line">
@@ -27,27 +30,22 @@ export function TeamsPage({ women }: { women: boolean }) {
                   <TeamGrid teams={others} isWomens={women} />
                 </details>
               )}
-            </Panel>
+            </Group>
           ))}
       </PageBody>
     </>
   );
 }
 
-/** The teams most fans look for, for the overview. */
-export function MainTeams() {
-  const { data } = useLoad<{ groups: TeamGroup[] }>('/api/teams');
-  if (!data) return null;
-  const shown = data.groups.filter(({ isNational, isWomens, name }) => !isWomens && (isNational || name === 'Indian Premier League'));
-  return (
-    <Panel id="teams" title="Team stats">
-      {shown.map(({ name, teams, isWomens }) => (
-        <section key={name} aria-label={name}>
-          <h4 className="px-4 pt-2 pb-1 text-base font-semibold text-muted">{name}</h4>
-          <TeamGrid teams={teams} isWomens={isWomens} />
-        </section>
-      ))}
-      <MoreLink href={teamsLink()}>All teams, men and women</MoreLink>
-    </Panel>
-  );
-}
+/** A league that opens with a tap, so the list of leagues fits a phone. */
+const Group = ({ title, isOpen, children }: { title: string; isOpen: boolean; children: ReactNode }) => (
+  <details open={isOpen} className="group/league card">
+    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 -outline-offset-3! [&::-webkit-details-marker]:hidden">
+      <h3 className="title">{title}</h3>
+      <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-muted group-open/league:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 9l6 6l6-6" />
+      </svg>
+    </summary>
+    {children}
+  </details>
+);

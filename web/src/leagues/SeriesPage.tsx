@@ -1,6 +1,6 @@
 import type { SeriesList } from '@leagues/types';
 import { queryOf, seriesLink } from '../app/route';
-import { Choice, PageBody, PageHead, Panel, SeriesRow, Waiting } from './parts';
+import { Choice, LongList, PageBody, PageHead, Panel, SeriesRow, Waiting } from './parts';
 import { useLoad } from './useLoad';
 
 /** Every international series, by team and year. */
@@ -9,6 +9,7 @@ export function SeriesPage({ team, year, women }: { team: string | null; year: s
   const list = loaded.data ?? (loaded.error ? null : loaded.previous);
   if (!list) return <Waiting of="The list of series" loaded={loaded} />;
   const chosen = { team: team ?? '', year: year ?? '', women };
+  const listId = `series ${team} ${year} ${women}`;
   const open = (options: Partial<typeof chosen>) => (location.hash = seriesLink({ ...chosen, ...options }));
   return (
     <>
@@ -24,11 +25,7 @@ export function SeriesPage({ team, year, women }: { team: string | null; year: s
           {list.series.length === 0 ? (
             <p className="px-4 py-10 text-center text-muted">No series found. Try another year or team.</p>
           ) : (
-            <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
-              {list.series.map((series) => (
-                <SeriesRow key={`${series.name} ${series.season}`} series={series} />
-              ))}
-            </ul>
+            <LongList key={listId} id={listId} items={list.series.map((series) => <SeriesRow key={`${series.name} ${series.season}`} series={series} />)} />
           )}
         </Panel>
       </PageBody>

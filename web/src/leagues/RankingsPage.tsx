@@ -2,7 +2,7 @@ import type { RankingBoard, RankingKind, RankingRow, Rankings } from '@leagues/t
 import { playerLink, rankingsLink, teamLink } from '../app/route';
 import { Crest } from '../components/Crest';
 import { dateOf } from './format';
-import { Choice, MoreLink, PageBody, PageHead, Panel, Waiting } from './parts';
+import { Choice, PageBody, PageHead, Panel, Waiting } from './parts';
 import { Avatar, PlayerPhoto } from './PlayerPhoto';
 import { useLoad } from './useLoad';
 
@@ -87,40 +87,5 @@ function Ranked({ row: { rank, name, rating, player }, isWomens }: { row: Rankin
         <div className={look}>{content}</div>
       )}
     </li>
-  );
-}
-
-/** The best batters and bowlers in the world. */
-export function NumberOnes() {
-  const { data } = useLoad<Rankings>('/api/rankings');
-  if (!data) return null;
-  const cards = data.boards.flatMap((board) => {
-    const row = board.rows[0]!;
-    return (board.kind === 'batters' || board.kind === 'bowlers') && row.player ? [{ board, row, player: row.player }] : [];
-  });
-  // Photos first, because the row is wider than the screen.
-  cards.sort((a, b) => Number(Boolean(b.player.photo)) - Number(Boolean(a.player.photo)));
-  return (
-    <Panel id="rankings" title="World number ones">
-      <ul className="flex gap-4 overflow-x-auto px-4 pt-1 pb-4">
-        {cards.map(({ board, row, player }) => (
-          <li key={`${roleOf(board)} ${board.isWomens}`} className="w-40 shrink-0">
-            <a
-              href={player.id ? playerLink(player.id) : rankingsLink({ women: board.isWomens, format: board.format })}
-              className="block h-full overflow-hidden rounded-xl bg-raised hover:brightness-115"
-            >
-              <PlayerPhoto name={row.name} src={player.photo} className="h-40 w-full" initialsSize="text-6xl" />
-              <span className="block px-2.5 py-2">
-                <span className="block font-display text-xl leading-tight">{row.name}</span>
-                <span className="mt-1 block text-sm leading-snug text-muted">
-                  {board.isWomens ? "Women's" : "Men's"} {roleOf(board)}
-                </span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <MoreLink href={rankingsLink()}>All ICC rankings, teams and players</MoreLink>
-    </Panel>
   );
 }

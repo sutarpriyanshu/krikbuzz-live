@@ -1,14 +1,13 @@
 import type { LeagueSummary, SearchResults, Section } from '@leagues/types';
 import { useEffect, useState, type ReactNode } from 'react';
-import { leagueLink, playerLink, seriesLink, teamLink } from '../app/route';
+import { leagueLink, playerLink, teamLink } from '../app/route';
 import { Crest } from '../components/Crest';
+import { Tabs } from '../components/Tabs';
 import { plural } from '../feed/describe';
 import { fixtureDay, matchCount, timeOf } from './format';
-import { MoreLink, PageBody, PageHead, Panel, ResultRow, SeriesRow, Waiting } from './parts';
+import { PageBody, PageHead, Panel, ResultRow, Waiting } from './parts';
 import { Avatar } from './PlayerPhoto';
-import { NumberOnes } from './RankingsPage';
 import { RealMatches, useOverview } from './RealMatches';
-import { MainTeams } from './TeamsPage';
 import { useLoad } from './useLoad';
 
 const TYPING_PAUSE_MS = 250;
@@ -50,57 +49,45 @@ export function LeaguesPage() {
   );
 }
 
-const SECTIONS: { id: Section; title: string; short: string }[] = [
-  { id: 'tournaments', title: 'ICC and Asia Cup tournaments', short: 'ICC tournaments' },
-  { id: 'formats', title: 'Internationals by format', short: 'By format' },
-  { id: 'leagues', title: 'Leagues', short: 'Leagues' },
-  { id: 'domestic', title: 'Domestic cricket', short: 'Domestic' },
+const SECTIONS: { id: Section; title: string }[] = [
+  { id: 'leagues', title: 'Leagues' },
+  { id: 'tournaments', title: 'ICC' },
+  { id: 'domestic', title: 'Domestic' },
+  { id: 'formats', title: 'By format' },
 ];
 
+/** Kept for going back to it from a league. */
+let lastSection: string | undefined;
+
+/** Series, teams and rankings have their own place in the menu, so they aren't repeated here. */
 function Dashboard() {
   const loaded = useOverview();
   if (!loaded.data) return <Waiting of="The overview" loaded={loaded} />;
-  const { leagues, series } = loaded.data;
+  const { leagues } = loaded.data;
   return (
     <>
-      <nav aria-label="On this page" className="flex gap-2 overflow-x-auto py-1">
-        {[{ id: 'series', short: 'Series' }, { id: 'teams', short: 'Teams' }, { id: 'rankings', short: 'ICC rankings' }, ...SECTIONS].map(({ id, short }) => (
-          <button key={id} onClick={() => goTo(id)} className="button-quiet shrink-0">
-            {short}
-          </button>
-        ))}
-      </nav>
       <RealMatches overview={loaded.data} />
-      <Panel id="series" title="International series">
-        <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
-          {series.map((item) => (
-            <SeriesRow key={`${item.name} ${item.season}`} series={item} />
-          ))}
-        </ul>
-        <MoreLink href={seriesLink()}>All series, men and women</MoreLink>
+      <Panel title="Leagues and tournaments">
+        <Tabs
+          label="Leagues and tournaments"
+          startAt={lastSection}
+          onOpen={(name) => (lastSection = name)}
+          tabs={SECTIONS.map(({ id, title }) => ({
+            name: title,
+            content: (
+              <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
+                {leagues
+                  .filter(({ section }) => section === id)
+                  .map((league) => (
+                    <LeagueRow key={league.id} league={league} />
+                  ))}
+              </ul>
+            ),
+          }))}
+        />
       </Panel>
-      <MainTeams />
-      <NumberOnes />
-      {SECTIONS.map(({ id, title }) => (
-        <Panel key={id} id={id} title={title}>
-          <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
-            {leagues
-              .filter(({ section }) => section === id)
-              .map((league) => (
-                <LeagueRow key={league.id} league={league} />
-              ))}
-          </ul>
-        </Panel>
-      ))}
     </>
   );
-}
-
-/** Not a link, because the part after the # already says which page is open. */
-function goTo(id: string) {
-  const section = document.getElementById(id);
-  section?.scrollIntoView();
-  section?.focus({ preventScroll: true });
 }
 
 function LeagueRow({ league: { id, name, section, season, phase, next, matches } }: { league: LeagueSummary }) {
@@ -110,7 +97,7 @@ function LeagueRow({ league: { id, name, section, season, phase, next, matches }
       <a href={leagueLink(id)} className="block h-full px-4 py-3 -outline-offset-3! hover:bg-raised">
         <span className="flex flex-wrap items-center gap-x-2">
           <span className="font-display text-2xl leading-tight">{name}</span>
-          {isOngoing && <span className="border border-accent px-1.5 text-sm font-semibold text-accent-text">Ongoing</span>}
+          {isOngoing && <span className="rounded-full border border-accent px-2 text-sm font-semibold text-accent-text">Ongoing</span>}
         </span>
         {next && (
           <span className="block text-sm">

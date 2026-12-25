@@ -21,15 +21,15 @@ export function OnNow({ current }: { current: string }) {
   return (
     <nav aria-label="Matches on now" className="bg-page">
       {/* As tall as it will be once the matches arrive, so the score below doesn't jump. */}
-      <ul ref={row} className="mx-auto flex min-h-31 max-w-7xl gap-2 overflow-x-auto p-2 md:px-8 md:py-3">
+      <ul ref={row} className="mx-auto flex min-h-19 max-w-7xl gap-2 overflow-x-auto p-2 md:min-h-31 md:px-8 md:py-3">
         {matches.map(({ id, title, teams, innings, result, venue }) => (
-          <li key={id} className="min-w-44 flex-1 shrink-0">
+          <li key={id} className="min-w-40 flex-1 shrink-0">
             <a
               href={liveLink(id)}
               aria-current={id === current ? 'page' : undefined}
               className="card block h-full border-2 border-transparent px-3 py-1.5 -outline-offset-3! hover:bg-raised aria-[current]:border-accent"
             >
-              <span className="block truncate text-sm text-muted">{result ? 'Just finished' : title}</span>
+              <span className="block truncate text-sm text-muted max-md:sr-only">{result ? 'Just finished' : title}</span>
               {teams.map(({ name, short }) => {
                 const score = innings.find(({ battingTeam }) => battingTeam === name);
                 return (
@@ -45,13 +45,13 @@ export function OnNow({ current }: { current: string }) {
                   </span>
                 );
               })}
-              {venue && <span className="block truncate text-sm text-muted">{venue.name}</span>}
+              {venue && <span className="block truncate text-sm text-muted max-md:sr-only">{venue.name}</span>}
             </a>
           </li>
         ))}
         {isLoaded && (
           <li className="shrink-0">
-            <a href={superLeagueLink} className="card flex h-full w-32 items-center px-3 leading-snug font-bold underline underline-offset-4 -outline-offset-3! hover:bg-raised">
+            <a href={superLeagueLink} className="card flex h-full w-32 items-center px-3 text-sm leading-snug font-bold md:text-base underline underline-offset-4 -outline-offset-3! hover:bg-raised">
               Points table and next matches
             </a>
           </li>

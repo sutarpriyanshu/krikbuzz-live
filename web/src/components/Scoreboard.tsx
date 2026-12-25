@@ -1,7 +1,7 @@
 import { currentInnings, formatOvers, runRate } from '@cricket/scoring';
 import { BALLS_PER_OVER, OVERS, type Innings } from '@cricket/types';
 import { percent } from '@cricket/forecast';
-import { Fragment, useEffect, useRef, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { groundLink } from '../app/route';
 import { useTheme } from '../app/theme';
 import { groundOf, pictureOf, placeOf } from '../app/venues';
@@ -16,7 +16,8 @@ import { Moment } from './Moment';
 const LATEST = 18;
 
 export function Scoreboard({ matchId, data, chances }: { matchId: string; data: LiveData; chances: Chances | null }) {
-  const { state, balls, previousResult } = data;
+  const { state, balls } = data;
+  const [board, isPast] = useIsPast();
   const inn = currentInnings(state);
   const first = inn.number === 2 ? state.innings[0]! : null;
   const ballsLeft = OVERS * BALLS_PER_OVER - inn.balls;
@@ -32,14 +33,16 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
   const ground = groundOf(state.fixture);
   const theme = useTheme();
   return (
-    <section aria-label="Scoreboard" className="relative isolate overflow-hidden md:pb-6">
+    <>
+    {isPast && <MiniScore inn={inn} story={story} />}
+    <section ref={board} aria-label="Scoreboard" className="relative isolate overflow-hidden md:pb-6">
       {/* The ground, seen from outside. Drawn by the 3D match centre. */}
-      <div aria-hidden="true" style={{ '--ground': ground ? `url(${pictureOf(ground.id, theme)})` : 'none' } as CSSProperties} className="absolute inset-x-0 top-0 -z-10 h-58 bg-(image:--ground) mask-b-from-60% bg-size-[auto_13.500rem] bg-top bg-no-repeat md:left-auto md:bg-cover md:bg-center md:h-full md:w-3/5 md:mask-l-from-60% md:mask-b-from-70%" />
+      <div aria-hidden="true" style={{ '--ground': ground ? `url(${pictureOf(ground.id, theme)})` : 'none' } as CSSProperties} className="absolute inset-x-0 top-0 -z-10 h-46 bg-(image:--ground) mask-b-from-60% bg-size-[auto_10.500rem] bg-top bg-no-repeat md:left-auto md:bg-cover md:bg-center md:h-full md:w-3/5 md:mask-l-from-60% md:mask-b-from-70%" />
       <Moment ball={balls.at(-1)} />
       <div className="mx-auto grid max-w-7xl grid-cols-1 px-4 md:min-h-100 md:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] md:items-end md:gap-12 md:px-8">
-        <div className="max-md:pt-37 max-md:text-center md:pt-8">
+        <div className="max-md:pt-25 max-md:text-center md:pt-8">
           <CentreLink matchId={matchId} className="rounded-full! shadow-lg md:mb-10" />
-          <div className="mt-4 flex items-center justify-between gap-2 md:justify-start md:gap-6">
+          <div className="mt-3 flex items-center justify-between md:mt-4 gap-2 md:justify-start md:gap-6">
             <Side team={inn.battingTeam} note="Batting" />
             <p className={`font-display leading-[0.85] whitespace-nowrap tabular-nums ${score.length > 5 ? 'text-[min(17vw,5rem)] md:text-[min(9vw,8rem)]' : 'text-[min(20vw,5.500rem)] md:text-[min(11vw,9rem)]'}`}>
               <span key={inn.runs} className="inline-block origin-bottom animate-bump">
@@ -53,7 +56,7 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
             {inn.battingTeam} batting, {inn.bowlingTeam} bowling
           </h2>
           {ground && (
-            <a href={groundLink(ground.id)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-semibold underline decoration-line underline-offset-4 hover:decoration-current md:text-lg">
+            <a href={groundLink(ground.id)} className="mt-1 inline-flex min-h-11 md:mt-2 items-center gap-1.5 font-semibold underline decoration-line underline-offset-4 hover:decoration-current md:text-lg">
               <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-accent-text" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
                 <path d="M12 21.500c4.500-5 7-8.500 7-12a7 7 0 0 0-14 0c0 3.500 2.500 7 7 12Z" strokeLinejoin="round" />
                 <circle cx="12" cy="9.500" r="2.300" />
@@ -61,7 +64,7 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
               {placeOf(ground)}
             </a>
           )}
-          <dl className="mt-1 flex justify-center gap-x-5 md:mt-2 md:justify-start md:text-lg">
+          <dl className="flex justify-center gap-x-5 md:mt-2 md:justify-start md:text-lg">
             {rates.map(([name, value]) => (
               <div key={name} className="whitespace-nowrap">
                 <dt className="sr-only">{name}</dt>
@@ -72,22 +75,60 @@ export function Scoreboard({ matchId, data, chances }: { matchId: string; data: 
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-2xl font-bold tracking-tight md:text-3xl">{story}</p>
+          <p className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">{story}</p>
           <Tug data={data} chances={chances} />
         </div>
-        <div className="min-w-0 pt-4">
-          <div className="card">
-            {!inn.closed && <FaceOff inn={inn} />}
-            <LatestBalls balls={balls} />
-            <p className="border-t border-line px-4 py-2.5 text-sm text-muted">
-              {previousResult && <>Last match: {previousResult}. </>}
-              This is a simulation, not a real match.
-            </p>
-          </div>
+        <div className="min-w-0 pt-4 max-md:hidden">
+          <InTheMiddle data={data} />
         </div>
       </div>
     </section>
+    </>
   );
+}
+
+/** Who is batting and bowling, and the latest balls. */
+export function InTheMiddle({ data: { state, balls, previousResult } }: { data: LiveData }) {
+  const inn = currentInnings(state);
+  return (
+    <div className="card">
+      {!inn.closed && <FaceOff inn={inn} />}
+      <LatestBalls balls={balls} />
+      <p className="border-t border-line px-4 py-2.5 text-sm text-muted">
+        {previousResult && <>Last match: {previousResult}. </>}
+        This is a simulation, not a real match.
+      </p>
+    </div>
+  );
+}
+
+/** One line at the top of the screen while the scoreboard is out of sight. */
+function MiniScore({ inn, story }: { inn: Innings; story: string }) {
+  return (
+    <button aria-hidden="true" tabIndex={-1} onClick={() => window.scrollTo({ top: 0 })} className="fixed inset-x-0 top-0 z-30 h-11 border-b border-line bg-page">
+      <span className="mx-auto flex max-w-7xl items-center gap-2 px-4 md:px-8">
+        <Crest team={inn.battingTeam} className="size-6" />
+        <span className="font-display text-xl tabular-nums">
+          {inn.runs}/{inn.wickets}
+        </span>
+        <span className="text-sm text-muted tabular-nums">{formatOvers(inn.balls)} ov</span>
+        <span className="ml-auto truncate text-sm font-semibold">{story}</span>
+      </span>
+    </button>
+  );
+}
+
+/** Whether an element has scrolled past the top of the screen. */
+function useIsPast() {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [isPast, setIsPast] = useState(false);
+  useEffect(() => {
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setIsPast(!entry!.isIntersecting && entry!.boundingClientRect.top < 0), { rootMargin: '-44px 0px 0px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, isPast] as const;
 }
 
 function Side({ team, note }: { team: string; note: string }) {
@@ -105,7 +146,7 @@ function Tug({ data, chances }: { data: LiveData; chances: Chances | null }) {
   const { battingFirst, bowlingFirst } = data.state.fixture;
   const chance = chances ? percent(chances.now) : null;
   return (
-    <div className="mt-3 md:max-w-xl">
+    <div className="mt-2 md:mt-3 md:max-w-xl">
       <div aria-hidden="true" className="flex h-2.5 gap-1 overflow-hidden rounded-full">
         <span className="rounded-full bg-first transition-[width] duration-700" style={{ width: `${chance ?? 50}%` }} />
         <span className="flex-1 rounded-full bg-second" />
