@@ -49,7 +49,7 @@ export function usageToday(usage: Usage | undefined, now: Date): Usage {
   return { day, asked: 0, askedFor: { scores: 0, cards: 0, tables: 0 }, scoresAskedAt: usage?.scoresAskedAt ?? null };
 }
 
-const hoursOf = ({ format }: RealMatch) => (/t20|t10|hundred/i.test(format) ? 4 : 9) * HOUR;
+export const hoursOf = ({ format }: RealMatch) => (/t20|t10|hundred/i.test(format) ? 4 : 9) * HOUR;
 
 /** The hours of play that are on now or come next. */
 function playOf(match: RealMatch, now: Date): { from: number; to: number } {

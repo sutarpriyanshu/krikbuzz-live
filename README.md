@@ -119,6 +119,8 @@ With `HIGHLIGHTLY_API_KEY` set, the server gets scores of matches around the wor
 - Every other match gets its scorecard once, after it ends. Up to 25 requests are held back for these, 5 are for points tables, and 5 are spare.
 - If the service fails or the limit is reached, fans keep the last scores, with their time.
 
+Highlightly lists many small matches without a score. With `CRICKETDATA_API_KEY` set, `server/src/realCricket/small.ts` looks those up at [CricketData](https://cricketdata.org), which has another 100 free requests a day. It asks only while such a match is on, every 5 to 45 minutes, and gets up to four final scorecards a day, because each of them counts as ten requests.
+
 There is no ball by ball for these matches, because the source has none. Without the key, the pages show only the schedule. `/api/status` shows the day's count and the last error.
 
 ## How the Super League works

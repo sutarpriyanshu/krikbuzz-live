@@ -18,7 +18,7 @@ import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
 import type { InningsLine, Stage } from '../superLeague/types.js';
-import type { RealCard, RealGroup, RealMatch } from '../realCricket/types.js';
+import type { RealCard, RealGroup, RealMatch, SmallScore } from '../realCricket/types.js';
 import type { Card, Format, Photo } from '../leagues/types.js';
 
 export const userRole = pgEnum('user_role', ['fan', 'admin']);
@@ -345,6 +345,17 @@ export const realMatches = pgTable('real_matches', {
   card: jsonb('card').$type<RealCard>(),
   cardAskedAt: timestamp('card_asked_at', { withTimezone: true }),
   cardAt: timestamp('card_at', { withTimezone: true }),
+  /** From the second service, for a match without a score in the first. */
+  small: jsonb('small').$type<SmallScore>(),
+});
+
+/** Requests made today to the second service. It holds one row, shared by all servers. */
+export const smallUsage = pgTable('small_usage', {
+  id: boolean('id').primaryKey().default(true),
+  day: text('day').notNull(),
+  asked: integer('asked').notNull(),
+  cards: integer('cards').notNull(),
+  nextAt: timestamp('next_at', { withTimezone: true }).notNull(),
 });
 
 /** Points tables of real leagues, by the service's own league id. */

@@ -4,6 +4,7 @@ import { realMatches, realTables, realUsage } from '../db/schema.js';
 import { matchNotFound } from '../match/service.js';
 import { dayOf, followed, interestOf, nextFinal, nextTable, PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from './plan.js';
 import { isComplete, readCard, readMatches, readTable, withScoreOf } from './read.js';
+import { completed, SmallScores } from './small.js';
 import { isWithoutScore, type RealCard, type RealDetail, type RealMatch, type RealOverview } from './types.js';
 
 const API = 'https://cricket.highlightly.net';
@@ -28,14 +29,17 @@ type Purpose = keyof Usage['askedFor'];
 export class RealCricket {
   private cached: { at: number; value: RealOverview } | undefined;
   private lastError: string | null = null;
+  private small: SmallScores;
   /** How many matches the service has for the day. It sends 100 at most. */
   private total: number | null = null;
 
   constructor(
     private db: Db,
     private key: string | undefined,
-    private options: { fetcher?: typeof fetch; now?: () => Date } = {},
-  ) {}
+    private options: { fetcher?: typeof fetch; now?: () => Date; smallKey?: string } = {},
+  ) {
+    this.small = new SmallScores(db, options.smallKey, options);
+  }
 
   /** Looks once a minute whether something is due. */
   start() {
@@ -58,11 +62,12 @@ export class RealCricket {
     await this.updateScores();
     await this.updateFinal();
     await this.updateTable();
+    if (await this.small.tick()) this.cached = undefined;
   }
 
   async status() {
     const { asked, askedFor } = usageToday(await this.usage(), this.now());
-    return { isOn: Boolean(this.key), asked, askedFor, total: this.total, lastError: this.lastError };
+    return { isOn: Boolean(this.key), asked, askedFor, total: this.total, lastError: this.lastError, small: await this.small.status() };
   }
 
   async overview(): Promise<RealOverview> {
@@ -71,12 +76,13 @@ export class RealCricket {
     const [rows, usage] = await Promise.all([this.db.select().from(realMatches), this.usage()]);
     const oldest = this.now().getTime() - RECENT_MS;
     const matches = rows
+      .map((row) => ({ ...row, match: completed(row.match, row.small, this.now()) }))
       .filter(({ match, seenAt }) => (match.phase === 'finished' ? Date.parse(match.startsAt) > oldest || (match.isMultiDay && seenAt.getTime() > oldest) : seenAt.getTime() > this.now().getTime() - GONE_MS))
       .map(({ match }) => match)
       // Without a score or a result there is nothing to show later on.
       .filter((match) => match.phase !== 'finished' || match.report || match.teams.some(({ score }) => score) || (isWithoutScore(match) && Date.parse(match.startsAt) > this.now().getTime() - UNSCORED_MS))
       .sort(byInterest);
-    const value = { isOn: true, updatedAt: usage?.scoresAt?.toISOString() ?? null, matches };
+    const value = { isOn: true, updatedAt: [usage?.scoresAt?.toISOString(), ...rows.map(({ small }) => small?.at)].filter((at) => at !== undefined).sort().at(-1) ?? null, matches };
     this.cached = { at: this.now().getTime(), value };
     return value;
   }
@@ -84,7 +90,12 @@ export class RealCricket {
   async detail(id: string): Promise<RealDetail> {
     const [row] = await this.db.select().from(realMatches).where(eq(realMatches.id, id));
     if (!row) throw matchNotFound();
-    const { match, seenAt, cardAt } = row;
+    const match = completed(row.match, row.small, this.now());
+    if (match !== row.match && row.small) {
+      const { at, card } = row.small;
+      return { match, updatedAt: at, card, cardAt: card && at, table: null };
+    }
+    const { seenAt, cardAt } = row;
     // An older scorecard would contradict the score above it.
     const card = isInStep(row) ? row.card : null;
     const [table] = await this.db.select().from(realTables).where(tableOf(match));

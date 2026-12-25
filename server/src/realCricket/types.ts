@@ -47,6 +47,16 @@ export interface RealCard {
   bowlers: { name: string; overs: number; runs: number; wickets: number }[];
 }
 
+/** What a second service says of a match that the first one has no score for. */
+export interface SmallScore extends Pick<RealMatch, 'status' | 'report' | 'teams'> {
+  /** The match's id at that service. */
+  gameId: string;
+  phase: 'live' | 'finished';
+  at: string;
+  card: RealCard | null;
+  hasAskedCard: boolean;
+}
+
 export interface RealInnings {
   team: string;
   runs: number;

@@ -7,7 +7,7 @@ import { useLoad } from '../leagues/useLoad';
 import { inBattingOrder, momentOf, REFRESH_MS } from './scores';
 
 const NOTE =
-  'Scores come from Highlightly. Our server fetches them on its own timer, 100 times a day at most, so they can be 5 to 45 minutes behind play. A scorecard is always from the same moment as the score.';
+  'Scores come from Highlightly, and those of some smaller matches from CricketData. Our server fetches them on its own timer, 100 times a day at most from each, so they can be 5 to 45 minutes behind play. A scorecard is always from the same moment as the score.';
 
 export function RealMatchPage({ id }: { id: string }) {
   const loaded = useLoad<RealDetail>(`/api/real-matches/${encodeURIComponent(id)}`, REFRESH_MS);

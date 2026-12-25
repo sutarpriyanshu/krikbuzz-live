@@ -21,7 +21,6 @@ import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
-import { probe } from './realCricket/probe.js';
 import { RealCricket } from './realCricket/service.js';
 import { SuperLeague } from './superLeague/service.js';
 import { WhatIfService } from './whatIf/service.js';
@@ -69,8 +68,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const leagues = new LeagueService(db);
   const leagueIntervalMs = config.BALL_INTERVAL_MS * LEAGUE_PACE;
   const superLeague = new SuperLeague(db, matches, { ballMs: leagueIntervalMs });
-  const realCricket = new RealCricket(db, config.HIGHLIGHTLY_API_KEY);
-  const probed = probe(config.CRICKETDATA_API_KEY);
+  const realCricket = new RealCricket(db, config.HIGHLIGHTLY_API_KEY, { smallKey: config.CRICKETDATA_API_KEY });
   const whatIf = new WhatIfService(matches, ai);
   // Done before the first ball, because it holds everything else up for a moment.
   prepareForecast();
@@ -103,7 +101,6 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       alerts: alerts.status(),
       leagues: await leagues.status(),
       realCricket: await realCricket.status(),
-      probed,
       storage: await storageUsed(db),
       time: await matches.clock(),
     }),
