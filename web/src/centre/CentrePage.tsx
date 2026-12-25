@@ -289,7 +289,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
 }
 
 const CONTROL =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-surface/85 px-3 text-sm font-bold whitespace-nowrap hover:bg-raised disabled:opacity-60 aria-pressed:bg-ink aria-pressed:text-on-accent';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-surface/85 px-3 text-sm font-bold whitespace-nowrap hover:bg-raised disabled:opacity-60 aria-pressed:bg-ink aria-pressed:text-page';
 
 const Icon = ({ path }: { path: string }) => (
   <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -329,7 +329,7 @@ function BigWord({ ball, metres, onEnd }: { ball: Ball; metres: number | null; o
 
 function Result({ data }: { data: LiveData }) {
   return (
-    <div className="pointer-events-auto mx-auto mb-1 flex w-fit max-w-[95%] flex-wrap rounded-2xl items-center justify-center gap-x-4 gap-y-1 bg-ink px-5 py-2 text-center text-on-accent">
+    <div className="pointer-events-auto mx-auto mb-1 flex w-fit max-w-[95%] flex-wrap rounded-2xl items-center justify-center gap-x-4 gap-y-1 bg-ink px-5 py-2 text-center text-page">
       <p className="font-display text-xl @3xl:text-3xl">{data.state.result}</p>
       {data.isOnce ? (
         <a href={superLeagueLink} className="font-bold underline underline-offset-4">
