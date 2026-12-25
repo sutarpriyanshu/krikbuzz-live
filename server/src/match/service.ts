@@ -12,7 +12,7 @@ import { ApiError } from '../errors.js';
 export const DEMO_MATCH_ID = 'demo';
 /** Finished matches stay a while for fans who open them, but not for ever. */
 const MAX_SNAPSHOTS = 40;
-const KEEP_BALLS_FOR = sql`interval '7 days'`;
+const KEEP_BALLS_FOR = sql`interval '3 days'`;
 
 export interface BallMessage extends Omit<Ball, 'bowledAt'> {
   type: 'ball';
