@@ -1,64 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
-import { spoken, stopSpeaking } from '../app/speech';
 import type { LiveData } from '../feed/types';
-import { callOf, type Call } from './commentary';
+import { Commentators } from './commentators';
+import { callOf } from './commentary';
 
-export const canSpeak = 'speechSynthesis' in window;
-
-/** Calls every ball as it is seen, as a caption and with a voice. */
-export function useCommentary(data: LiveData, isOn: boolean, hasVoice: boolean): Call | null {
-  const [call, setCall] = useState<Call | null>(null);
-  const last = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (!isOn) {
-      last.current = null;
-      return setCall(null);
-    }
-    const ball = data.balls.at(-1);
-    if (!ball || last.current === ball.seq) return;
-    // What was on before the fan came isn't told again.
-    const isFirst = last.current === null;
-    last.current = ball.seq;
-    if (isFirst) return;
-    const next = callOf(ball, data);
-    setCall(next);
-    if (hasVoice && document.visibilityState === 'visible') say(next);
-  }, [data, isOn, hasVoice]);
+/** Lets the commentators react to the big moments as they are seen. Returns the words being said. */
+export function useCommentary(data: LiveData, isOn: boolean, hasVoice: boolean): string | null {
+  const [line, setLine] = useState<string | null>(null);
+  const team = useRef<Commentators | null>(null);
+  const last = useRef(0);
 
   useEffect(() => {
-    if (!isOn || !hasVoice) return;
-    const quiet = () => document.visibilityState === 'hidden' && stopSpeaking();
+    if (!isOn) return;
+    const commentators = (team.current = new Commentators(setLine));
+    commentators.open();
+    last.current = data.lastSeq;
+    if (!data.state.result) commentators.call({ topic: 'welcome', after: null, rank: 1 });
+    const quiet = () => document.visibilityState === 'hidden' && commentators.hush();
     document.addEventListener('visibilitychange', quiet);
     return () => {
       document.removeEventListener('visibilitychange', quiet);
-      stopSpeaking();
+      commentators.close();
+      team.current = null;
     };
+  }, [isOn]);
+
+  useEffect(() => {
+    const commentators = team.current;
+    if (!commentators) return;
+    if (commentators.isHeard && !hasVoice) commentators.hush();
+    commentators.isHeard = hasVoice;
   }, [isOn, hasVoice]);
 
-  return call;
-}
+  useEffect(() => {
+    if (!team.current || last.current === data.lastSeq) return;
+    // After a gap, such as a lost connection, the newest ball is old news.
+    const isNext = data.lastSeq === last.current + 1;
+    last.current = data.lastSeq;
+    const call = isNext && data.balls.length > 0 && document.visibilityState === 'visible' && callOf(data.balls, data);
+    if (call) team.current.call(call);
+  }, [data, isOn]);
 
-/** An Indian voice if the device has one, or else a British one. Devices write `en-IN` or `en_IN`. */
-function voiceFor(): SpeechSynthesisVoice | null {
-  const voices = speechSynthesis.getVoices();
-  const of = (lang: string) => voices.filter((voice) => voice.lang.replace('_', '-') === lang);
-  const usable = [...of('en-IN'), ...of('en-GB')];
-  return usable.find(({ name }) => /natural|google|enhanced/i.test(name)) ?? usable[0] ?? null;
-}
-
-function say({ text, isBig }: Call) {
-  if (!canSpeak) return;
-  const isTalking = speechSynthesis.speaking || speechSynthesis.pending;
-  // The voice never falls behind the picture: a quiet ball is skipped, and a big one cuts in.
-  if (isTalking && !isBig) return;
-  const utterance = new SpeechSynthesisUtterance(spoken(text));
-  utterance.lang = 'en-IN';
-  utterance.voice = voiceFor();
-  utterance.rate = isBig ? 1.22 : 1.12;
-  utterance.pitch = isBig ? 1.25 : 1;
-  if (!isTalking) return speechSynthesis.speak(utterance);
-  speechSynthesis.cancel();
-  // Chrome on Android drops a sentence that follows a cancel at once.
-  setTimeout(() => speechSynthesis.speak(utterance), 60);
+  return line;
 }

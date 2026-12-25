@@ -5,12 +5,11 @@ import { BallChip } from '../components/BallChip';
 import { Crest } from '../components/Crest';
 import { shortName } from '../feed/describe';
 import type { LiveData } from '../feed/types';
-import type { Call } from './commentary';
 
 const BUTTONS_MS = 4000;
 
 /** What lies over the picture in TV mode. The buttons stay away until the fan taps. */
-export function TvView({ data, story, call, isBehind, children }: { data: LiveData; story: string; call: Call | null; isBehind: boolean; children: ReactNode }) {
+export function TvView({ data, story, line, isBehind, children }: { data: LiveData; story: string; line: string | null; isBehind: boolean; children: ReactNode }) {
   const [tappedAt, setTappedAt] = useState(() => Date.now());
   const [hasButtons, setHasButtons] = useState(true);
   const buttons = useRef<HTMLDivElement>(null);
@@ -40,10 +39,10 @@ export function TvView({ data, story, call, isBehind, children }: { data: LiveDa
         </p>
       )}
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5 p-2 @3xl:p-4">
-        {/* The voice says the same, and screen readers hear the big moments elsewhere. */}
-        {call && (
-          <p key={call.seq} aria-hidden="true" className="max-w-[92%] animate-arrive rounded-lg bg-black/65 px-3 py-1 text-center text-sm leading-snug font-semibold text-white @3xl:text-lg">
-            {call.text}
+        {/* The voices say the same, and screen readers hear the big moments elsewhere. */}
+        {line && (
+          <p key={line} aria-hidden="true" className="max-w-[92%] animate-arrive rounded-lg bg-black/65 px-3 py-1 text-center text-sm leading-snug font-semibold text-white @3xl:text-lg">
+            {line}
           </p>
         )}
         <ScoreBug data={data} story={isBehind ? 'Reconnecting' : story} />

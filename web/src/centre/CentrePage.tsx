@@ -28,7 +28,7 @@ import type { Ball, LiveData } from '../feed/types';
 import type { CameraName } from './scene/Stadium';
 import { fillScreen, leaveFullScreen, useScreenAwake } from './screen';
 import { TvView } from './TvView';
-import { canSpeak, useCommentary } from './useCommentary';
+import { useCommentary } from './useCommentary';
 
 const Stage = lazy(() => import('./Stage'));
 
@@ -91,7 +91,7 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
 
   const data = (has3d && seen) || live;
   const chances = useChances(data);
-  const call = useCommentary(data, isTv, hasVoice);
+  const line = useCommentary(data, isTv, hasVoice);
   const { state } = data;
   const inn = currentInnings(state);
   const { battingFirst, bowlingFirst } = state.fixture;
@@ -204,18 +204,16 @@ function Centre({ matchId, account, feed, live }: { matchId: string; account: Ac
 
           <div className="pointer-events-none absolute inset-0 flex flex-col">
             {isTv ? (
-              <TvView data={data} story={storyOf(data, chances, inn)} call={call} isBehind={connection !== 'live'}>
+              <TvView data={data} story={storyOf(data, chances, inn)} line={line} isBehind={connection !== 'live'}>
                 <button onClick={closeTv} className={CONTROL}>
                   <Icon path="M15 5l-7 7 7 7" />
                   Leave<span className="@max-md:sr-only"> TV mode</span>
                 </button>
                 <div className="flex gap-1">
-                  {canSpeak && (
-                    <button aria-pressed={hasVoice} onClick={() => setHasVoice(!hasVoice)} className={CONTROL}>
-                      <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3" />
-                      <span className="@max-md:sr-only">Commentary</span>
-                    </button>
-                  )}
+                  <button aria-pressed={hasVoice} onClick={() => setHasVoice(!hasVoice)} className={CONTROL}>
+                    <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3" />
+                    <span className="@max-md:sr-only">Commentary</span>
+                  </button>
                   {soundButton}
                   {fullButton}
                 </div>
@@ -349,17 +347,14 @@ function BigWord({ ball, metres, isTv, onEnd }: { ball: Ball; metres: number | n
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div aria-hidden="true" className="mt-1 ml-4 w-fit animate-slam @3xl:ml-8">
+    <div aria-hidden="true" className={`mt-1 ml-4 w-fit animate-slam @3xl:ml-8 ${isTv ? '@max-md:flex @max-md:items-center @max-md:gap-2' : ''}`}>
       <p className={`w-fit rounded-2xl px-6 pb-[0.08em] font-display leading-none ${isTv ? 'text-[clamp(2rem,9cqw,6rem)]' : 'text-[clamp(3.5rem,13cqw,9rem)]'} ${BIG_STYLES[toneOf(ball)]}`}>
         {ball.wicket ? 'Out' : wordOf(ball)}
         {metres && <span className="ml-3 text-[0.4em] tabular-nums">{metres} m</span>}
       </p>
-      {/* On TV the commentary says it. */}
-      {!isTv && (
-        <p className="mt-1.5 w-fit rounded-lg bg-surface/90 px-3.5 py-1 font-bold @3xl:text-lg">
-          {ball.wicket ? outcomeOf(ball) : ball.striker}
-        </p>
-      )}
+      <p className={`w-fit rounded-lg bg-surface/90 font-bold ${isTv ? 'mt-1 px-3 text-sm @3xl:text-lg' : 'mt-1.5 px-3.5 py-1 @3xl:text-lg'}`}>
+        {ball.wicket ? outcomeOf(ball) : ball.striker}
+      </p>
     </div>
   );
 }
