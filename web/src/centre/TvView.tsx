@@ -28,7 +28,7 @@ export function TvView({ data, story, line, isBehind, children }: { data: LiveDa
 
   return (
     <>
-      <button aria-label="Show the buttons" onClick={() => (hasButtons ? setHasButtons(false) : keep())} onPointerMove={(event) => event.pointerType === 'mouse' && keep()} className="absolute inset-0 -outline-offset-4!" />
+      <button aria-label="Show the buttons" onClick={() => (hasButtons ? setHasButtons(false) : keep())} onPointerMove={(event) => event.pointerType === 'mouse' && keep()} className="pointer-events-auto absolute inset-0 touch-none -outline-offset-4!" />
       <div ref={buttons} onClick={keep} className={`relative flex items-start justify-between gap-2 p-2 transition-opacity duration-300 ${hasButtons ? '[&>*]:pointer-events-auto' : 'invisible opacity-0'}`}>
         {children}
       </div>

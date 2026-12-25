@@ -835,7 +835,7 @@ export class Stadium {
     this.orbit = { yaw: Math.atan2(x, z), pitch: Math.asin(clamp(y / distance, 0.03, 0.99)), distance };
   }
 
-  /** Dragging looks around from anywhere. Two fingers or the wheel move closer. */
+  /** Dragging looks around from anywhere but TV, where nobody at home moves the camera. Two fingers or the wheel move closer. */
   onDrag: () => void = () => {};
   private dragging = new AbortController();
   private addDragging() {
@@ -853,12 +853,13 @@ export class Stadium {
       this.onDrag();
     };
     canvas.addEventListener('pointerdown', (event) => {
+      if (this.view === 'TV') return;
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
     }, { signal });
     canvas.addEventListener('pointermove', (event) => {
       const finger = fingers.get(event.pointerId);
-      if (!finger) return;
+      if (!finger || this.view === 'TV') return;
       const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
       if (this.view !== 'Free' && Math.hypot(dx, dy) < 6) return;
       free();
@@ -871,6 +872,7 @@ export class Stadium {
     for (const name of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(name, (event) => void fingers.delete(event.pointerId), { signal });
     canvas.addEventListener('wheel', (event) => {
       event.preventDefault();
+      if (this.view === 'TV') return;
       free();
       this.zoom(Math.exp(event.deltaY * 0.001));
     }, { passive: false, signal });
