@@ -72,8 +72,7 @@ export function App() {
                     <path d={icon} />
                   </svg>
                 </span>
-                <span className="md:hidden">{name}</span>
-                <span className="whitespace-nowrap max-md:hidden">{name}</span>
+                <span className="whitespace-nowrap">{name}</span>
               </a>
             ))}
           </nav>
