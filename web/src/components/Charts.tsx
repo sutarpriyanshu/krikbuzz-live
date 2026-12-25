@@ -9,8 +9,6 @@ import { BallChip } from './BallChip';
 const HEIGHT = 150;
 /** Room for the numbers on the left. */
 const LEFT = 26;
-/** How far a bar has moved to the right at its top. */
-const lean = (height: number) => height * 0.08;
 const EMPTY = 'The first ball is on its way.';
 
 interface Side {
@@ -83,11 +81,12 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
                 overs.map(({ number, runs, wickets }) => {
                   const x = middle(number) + (sides.length === 1 ? -wide / 2 : side === 0 ? -wide - 1 : 1);
                   const height = HEIGHT - y(runs);
+                  const round = Math.max(0, Math.min(3, height, wide / 2));
                   return (
                     <g key={`${team} ${number}`}>
-                      <path d={`M${x} ${HEIGHT}l${lean(height)} ${-height}h${wide}l${-lean(height)} ${height}Z`} fill={colour} />
+                      <path d={`M${x} ${HEIGHT}v${round - height}q0 ${-round} ${round} ${-round}h${wide - 2 * round}q${round} 0 ${round} ${round}v${height - round}Z`} fill={colour} />
                       {Array.from({ length: wickets }, (_, i) => (
-                        <circle key={i} cx={x + wide / 2 + lean(height)} cy={y(runs) - 6 - i * 8} r="3.5" fill="var(--color-wicket)" />
+                        <circle key={i} cx={x + wide / 2} cy={y(runs) - 6 - i * 8} r="3.5" fill="var(--color-wicket)" />
                       ))}
                     </g>
                   );
@@ -119,7 +118,7 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
             </text>
           ))}
         </svg>
-        <div className="absolute inset-0" onPointerMove={chooseAt} onPointerDown={chooseAt} onPointerLeave={() => setChosen(null)} />
+        <div className="absolute inset-0 touch-pan-y" onPointerMove={chooseAt} onPointerDown={chooseAt} onPointerLeave={() => setChosen(null)} />
         <input
           type="range"
           min={1}
@@ -142,7 +141,7 @@ function OverChart({ sides, kind }: { sides: Side[]; kind: 'bars' | 'lines' }) {
 }
 
 /** The width an element has on the page, so that text and dots in a chart keep their size on a phone. */
-function useWidth() {
+export function useWidth() {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [width, setWidth] = useState(300);
   useLayoutEffect(() => {
@@ -234,7 +233,7 @@ function Partnerships({ inn }: { inn: Innings }) {
           <li key={i} className="flex items-center gap-3 text-sm">
             <span className="w-8 shrink-0 text-muted">{ORDINALS[i]}</span>
             <span className="min-w-0 flex-1">
-              <span className="block h-3 min-w-0.5" style={{ width: `${(runs / most) * 100}%`, background: colourOf(inn) }} />
+              <span className="block h-3 min-w-1 rounded-full" style={{ width: `${(runs / most) * 100}%`, background: colourOf(inn) }} />
               <span className="mt-1 block truncate text-muted">{end}</span>
             </span>
             <span className="w-20 shrink-0 text-right tabular-nums">
