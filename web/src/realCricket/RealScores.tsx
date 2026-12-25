@@ -25,10 +25,10 @@ export function RealScores() {
     .filter(({ matches }) => matches.length > 0)
     .map(({ name, matches }) => ({ name, content: <MatchList matches={matches} /> }));
   return (
-    <section aria-label="Real scores" className="card">
-      <h3 className="title px-4 pt-4">Real scores</h3>
+    <section aria-label="World scores" className="card">
+      <h3 className="title px-4 pt-4">World scores</h3>
       <p className="px-4 pb-2 text-sm text-muted">Updated {momentOf(data.updatedAt)}. New scores come every 5 to 45 minutes during play.</p>
-      <Tabs label="Real scores" tabs={tabs} />
+      <Tabs label="World scores" tabs={tabs} />
     </section>
   );
 }

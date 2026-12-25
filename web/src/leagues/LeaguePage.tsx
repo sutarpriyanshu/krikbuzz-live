@@ -52,7 +52,7 @@ export function LeaguePage({ id, series, ...wanted }: { id: string } & LeagueOpt
 
   return (
     <>
-      <PageHead back={isSeries ? { href: '#/series', label: 'All series' } : { href: '#/leagues', label: 'All cricket' }} title={name}>
+      <PageHead back={isSeries ? { href: '#/series', label: 'All series' } : { href: '#/leagues', label: 'World Cricket' }} title={name}>
         <div className="mt-4 flex flex-wrap gap-3">
           <Choice label={isSeries || seasons.some((item) => item.includes('/')) ? 'Season' : 'Year'} value={season} options={seasons} all={[ALL_SEASONS, 'All']} onChoose={(value) => open({ season: value })} />
           {detail.formats.length > 1 && <Choice label="Format" value={format} options={detail.formats} all={['', 'All formats']} onChoose={(value) => open({ format: value })} />}

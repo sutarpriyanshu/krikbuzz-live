@@ -26,7 +26,7 @@ export function LeaguesPage() {
 
   return (
     <>
-      <PageHead title="All cricket">
+      <PageHead title="World Cricket">
         <form role="search" onSubmit={(event) => event.preventDefault()} className="mt-3 max-w-2xl">
           <label htmlFor="league-search" className="font-medium">
             Search players, teams, series and leagues

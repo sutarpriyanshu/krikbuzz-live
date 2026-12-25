@@ -13,7 +13,7 @@ export function TeamsPage({ women }: { women: boolean }) {
   if (!loaded.data) return <Waiting of="The list of teams" loaded={loaded} />;
   return (
     <>
-      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title="Teams">
+      <PageHead back={{ href: '#/leagues', label: 'World Cricket' }} title="Teams">
         <div className="mt-4 flex">
           <Choice label="Cricket" value={women ? 'Women' : 'Men'} options={['Men', 'Women']} onChoose={(value) => (location.hash = teamsLink({ women: value === 'Women' }))} />
         </div>

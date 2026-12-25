@@ -16,7 +16,7 @@ export function RealMatchPage({ id }: { id: string }) {
   const { teams, contest, phase, status, report, startsAt, format, venue } = match;
   return (
     <>
-      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title={teams.map(({ name }) => name).join(' v ')}>
+      <PageHead back={{ href: '#/leagues', label: 'World Cricket' }} title={teams.map(({ name }) => name).join(' v ')}>
         <dl className="card mt-4 max-w-2xl space-y-1 p-4">
           {inBattingOrder(match).map(({ name, score, info }) => (
             <div key={name} className="flex items-center justify-between gap-4">

@@ -29,7 +29,7 @@ const SECTIONS: Record<World, Section[]> = {
   real: [
     {
       name: 'Cricket',
-      long: 'All cricket',
+      long: 'World Cricket',
       href: '#/leagues',
       icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M9 5c3 4 3 10 0 14M15 5c-3 4-3 10 0 14',
       pages: ['leagues', 'league', 'real', 'match', 'player'],

@@ -17,7 +17,7 @@ export function PlayerPage({ id }: { id: string }) {
   const bowls = total.ballsBowled > 0;
   return (
     <>
-      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title={name} aside={<PlayerCard name={name} team={teams[0] ?? ''} photo={photo} />}>
+      <PageHead back={{ href: '#/leagues', label: 'World Cricket' }} title={name} aside={<PlayerCard name={name} team={teams[0] ?? ''} photo={photo} />}>
         {rankings.length > 0 && (
           <ul aria-label="ICC rankings" className="mt-3 mb-3 flex flex-wrap gap-2">
             {rankings.map((ranking) => (

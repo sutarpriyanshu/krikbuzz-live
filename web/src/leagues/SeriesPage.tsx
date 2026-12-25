@@ -13,7 +13,7 @@ export function SeriesPage({ team, year, women }: { team: string | null; year: s
   const open = (options: Partial<typeof chosen>) => (location.hash = seriesLink({ ...chosen, ...options }));
   return (
     <>
-      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title="International series">
+      <PageHead back={{ href: '#/leagues', label: 'World Cricket' }} title="International series">
         <div className="mt-4 flex flex-wrap gap-3">
           <Choice label="Cricket" value={women ? 'Women' : 'Men'} options={['Men', 'Women']} onChoose={(value) => open({ women: value === 'Women' })} />
           <Choice label="Year" value={chosen.year} options={list.years} all={['', 'Latest']} onChoose={(value) => open({ year: value })} />

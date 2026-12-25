@@ -35,7 +35,7 @@ export function RealMatches({ overview }: { overview: Overview }) {
         <LiveFixture key={fixture.id} fixture={fixture} contest={contest} />
       ))}
       {next.length > 0 && (
-        <Panel title="Next real matches">
+        <Panel title="Next matches">
           <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
             {next.map((fixture) => (
               <FixtureRow key={fixture.id} fixture={fixture} withContest />

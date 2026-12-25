@@ -23,7 +23,7 @@ export function RankingsPage({ women, format }: { women: boolean; format: string
   const chosen = formats.find((name) => name === format) ?? formats[0]!;
   return (
     <>
-      <PageHead back={{ href: '#/leagues', label: 'All cricket' }} title="ICC rankings">
+      <PageHead back={{ href: '#/leagues', label: 'World Cricket' }} title="ICC rankings">
         <div className="mt-4 flex flex-wrap gap-3">
           <Choice
             label="Cricket"
