@@ -31,6 +31,9 @@ export function useCommentary(data: LiveData, isOn: boolean, hasVoice: boolean):
     commentators.isHeard = hasVoice;
   }, [isOn, hasVoice]);
 
+  // Nobody talks about the last match while the next one is on.
+  useEffect(() => () => team.current?.hush(), [data.loop]);
+
   useEffect(() => {
     if (!team.current || last.current === data.lastSeq) return;
     // After a gap, such as a lost connection, the newest ball is old news.

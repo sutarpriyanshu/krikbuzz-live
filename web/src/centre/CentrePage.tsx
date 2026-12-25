@@ -353,7 +353,7 @@ function BigWord({ ball, metres, isTv, onEnd }: { ball: Ball; metres: number | n
         {metres && <span className="ml-3 text-[0.4em] tabular-nums">{metres} m</span>}
       </p>
       <p className={`w-fit rounded-lg bg-surface/90 font-bold ${isTv ? 'mt-1 px-3 text-sm @3xl:text-lg' : 'mt-1.5 px-3.5 py-1 @3xl:text-lg'}`}>
-        {ball.wicket ? outcomeOf(ball) : ball.striker}
+        {!ball.wicket ? ball.striker : isTv ? ball.wicket.playerOut : outcomeOf(ball)}
       </p>
     </div>
   );
