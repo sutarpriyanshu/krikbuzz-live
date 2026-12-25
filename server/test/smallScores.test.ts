@@ -42,6 +42,7 @@ const card = {
       batting: [{ batsman: { name: 'Ali Mumtaz' }, 'dismissal-text': 'lbw b Nopphon Senamontree', r: 120, b: 60, '4s': 4, '6s': 0 }, { batsman: { name: 'Asad Ullah' }, r: 4, b: 2, '4s': 1, '6s': 0 }],
       bowling: [{ bowler: { name: 'Nopphon Senamontree' }, o: 4, m: 1, r: 12, w: 3, eco: 3 }],
     },
+    { inning: 'Thailand Inning 1', batting: [{ batsman: { name: 'Akshay Yadav' }, 'dismissal-text': 'batting', r: 131, b: 60 }], bowling: [] },
   ],
 };
 const at = (time: string) => new Date(`2026-12-25T${time}Z`);
@@ -60,13 +61,15 @@ describe('reading CricketData', () => {
   });
 
   it('takes a result as the end, even before the service does', () => {
-    expect(scoreOf(match!, readGames([over])[0]!, at('10:00:00'))).toMatchObject({ phase: 'finished', report: 'Thailand won by 5 wkts' });
+    expect(scoreOf(match!, readGames([over])[0]!, at('10:00:00'))).toMatchObject({ phase: 'finished', report: 'Thailand won by 5 wickets' });
     expect(scoreOf(match!, readGames([{ ...game, score: [], status: 'Match not started', matchStarted: false }])[0]!, at('06:40:00'))).toBeNull();
   });
 
   it('reads a scorecard', () => {
     expect(readSmallCard(card, match!)!.innings[0]).toMatchObject({ team: 'Uzbekistan', runs: 130, wickets: 3, extras: 6, batting: [{ name: 'Ali Mumtaz' }, { name: 'Asad Ullah', howOut: 'not out' }], bowling: [{ wickets: 3 }] });
     expect(readSmallCard({ scorecard: [] }, match!)).toBeNull();
+    // The second innings is still missing.
+    expect(readSmallCard({ ...card, scorecard: card.scorecard.slice(0, 1) }, match!)).toBeNull();
   });
 });
 
@@ -101,10 +104,13 @@ describe('the scores of small matches', () => {
     current = over;
     now = at('09:50:00');
     await one.tick();
-    expect((await one.overview()).matches).toMatchObject([{ phase: 'finished', report: 'Thailand won by 5 wkts' }]);
-    expect((await one.detail('7')).card!.innings).toHaveLength(1);
+    expect((await one.overview()).matches).toMatchObject([{ phase: 'finished', report: 'Thailand won by 5 wickets' }]);
+    expect((await one.detail('7')).card).toBeNull();
+    now = at('10:21:00');
+    await one.tick();
+    expect((await one.detail('7')).card!.innings).toHaveLength(2);
     const made = paths.length;
-    for (now = at('10:00:00'); now < at('14:00:00'); now = new Date(now.getTime() + 60_000)) await one.tick();
+    for (now = at('10:22:00'); now < at('14:00:00'); now = new Date(now.getTime() + 60_000)) await one.tick();
     expect(paths).toHaveLength(made);
     expect(paths.filter((path) => path === 'match_scorecard')).toHaveLength(1);
   });

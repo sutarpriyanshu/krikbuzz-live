@@ -12,6 +12,9 @@ export const SMALL_PER_DAY = 100;
 const SPARE = 5;
 const CARD_COST = 10;
 const MAX_CARDS = 4;
+/** Right after the end, the scorecard often still lacks an innings. */
+const CARD_AFTER_MS = 30 * 60_000;
+const MAX_TRIES = 2;
 const PAGE = 25;
 const MAX_PAGES = 3;
 const MINUTE = 60_000;
@@ -83,13 +86,16 @@ export function scoreOf(match: RealMatch, game: Game, now: Date): SmallScore | n
     const overs = last && isLast && (isChasing || !isOver) ? `${last.o}${!isOver && limit ? `/${limit}` : ''} ov${isChasing ? `, T:${target}` : ''}` : null;
     return { ...side, score: own.map(({ r, w }) => (w === 10 ? `${r}` : `${r}/${w}`)).join(' & ') || null, info: overs, isChasing };
   }) as [RealSide, RealSide];
-  return { gameId: game.id, phase: isOver ? 'finished' : 'live', status: isOver ? 'Finished' : 'In play', report: game.status, teams, at: now.toISOString(), card: null, hasAskedCard: false };
+  return { gameId: game.id, phase: isOver ? 'finished' : 'live', status: isOver ? 'Finished' : 'In play', report: game.status.replace(/\bwkts?\b/, (word) => (word === 'wkt' ? 'wicket' : 'wickets')), teams, at: now.toISOString(), card: null, cardTries: 0 };
 }
 
+/** Null for one that isn't complete yet. */
 export function readSmallCard(data: unknown, match: RealMatch): RealCard | null {
   const parsed = cardBody.safeParse(data);
   if (!parsed.success || parsed.data.scorecard.length === 0) return null;
   const { score, scorecard } = parsed.data;
+  const isBehind = ({ batting }: (typeof scorecard)[number], i: number) => i < scorecard.length - 1 && batting.some((item) => item['dismissal-text'] === 'batting');
+  if (scorecard.length < score.length || scorecard.some(isBehind)) return null;
   return {
     isFinal: true,
     batters: [],
@@ -103,7 +109,7 @@ export function readSmallCard(data: unknown, match: RealMatch): RealCard | null 
         wickets: total?.w ?? 0,
         overs: total?.o ?? 0,
         extras: Math.max(0, runs - batting.reduce((sum, { r }) => sum + r, 0)),
-        batting: batting.map((item) => ({ name: item.batsman.name, howOut: item['dismissal-text'] || 'not out', runs: item.r, balls: item.b, fours: item['4s'], sixes: item['6s'] })),
+        batting: batting.map((item) => ({ name: item.batsman.name, howOut: (item['dismissal-text'] ?? '').replace(/^batting$/, '') || 'not out', runs: item.r, balls: item.b, fours: item['4s'], sixes: item['6s'] })),
         bowling: bowling.map(({ bowler, o, m, r, w, eco }) => ({ name: bowler.name, overs: o, maidens: m, runs: r, wickets: w, economy: eco })),
         notBatted: [],
         fallOfWickets: [],
@@ -115,6 +121,9 @@ export function readSmallCard(data: unknown, match: RealMatch): RealCard | null 
 /** The first service lists the match, it has begun, and there is no score. */
 export const isUncovered = ({ status, report, teams, startsAt }: RealMatch, now: Date) =>
   WITHOUT_NEWS.includes(status) && !report && !teams.some(({ score }) => score) && Date.parse(startsAt) <= now.getTime();
+
+export const hasWholeCard = ({ card, teams }: SmallScore) => (card?.innings.length ?? 0) >= teams.filter(({ score }) => score).length;
+const lacksCard = (small: SmallScore) => !hasWholeCard(small) && (small.cardTries ?? 0) < MAX_TRIES;
 
 /** The match with what the second service knows, if the first one knows nothing. */
 export function completed(match: RealMatch, small: SmallScore | null, now: Date): RealMatch {
@@ -150,7 +159,7 @@ export class SmallScores {
     const rows = await this.db.select().from(realMatches);
     const missing = rows.filter(({ match, small }) => !match.isMultiDay && isUncovered(match, now) && now.getTime() - Date.parse(match.startsAt) < 2 * hoursOf(match) && small?.phase !== 'finished');
     const ended = rows
-      .filter(({ match, small }) => small?.phase === 'finished' && !small.hasAskedCard && isUncovered(match, now))
+      .filter(({ match, small }) => small?.phase === 'finished' && lacksCard(small) && now.getTime() - Date.parse(small.at) >= CARD_AFTER_MS && isUncovered(match, now))
       .sort((a, b) => Number(b.match.isBilateral) - Number(a.match.isBilateral));
     if (missing.length === 0 && ended.length === 0) return false;
 
@@ -179,6 +188,7 @@ export class SmallScores {
 
     let isNew = false;
     let pages = 0;
+    const over = new Set<string>();
     const waiting = new Map(missing.map((row) => [row.id, row]));
     for (let more = true; more && waiting.size > 0 && pages < MAX_PAGES && asked < SMALL_PER_DAY - SPARE; pages++) {
       await spend(1);
@@ -195,8 +205,8 @@ export class SmallScores {
         const small = scoreOf(row.match, game, now);
         if (!small) continue;
         await save(row.id, small);
+        if (small.phase === 'finished') over.add(row.id);
         isNew = true;
-        if (small.phase === 'finished') ended.push({ ...row, small });
       }
       more = (totalRows ?? 0) > (pages + 1) * PAGE;
     }
@@ -205,15 +215,15 @@ export class SmallScores {
       if (cards >= MAX_CARDS || asked + CARD_COST > SMALL_PER_DAY - SPARE) break;
       await spend(CARD_COST);
       const answer = await this.ask(`match_scorecard?id=${encodeURIComponent(small!.gameId)}`);
-      await save(id, { ...small!, hasAskedCard: true, card: answer && readSmallCard(answer.data, match) });
+      await save(id, { ...small!, cardTries: (small!.cardTries ?? 0) + 1, card: answer && readSmallCard(answer.data, match) });
       isNew = true;
     }
 
     // What is left is spread over the play that is left, with some held back for final scorecards.
-    const open = missing.filter(({ id }) => !ended.some((row) => row.id === id));
+    const open = missing.filter(({ id }) => !over.has(id));
     const midnight = Math.floor(now.getTime() / DAY) * DAY + DAY;
     const ends = Math.min(midnight, Math.max(now.getTime(), ...open.map(({ match }) => Date.parse(match.startsAt) + hoursOf(match))));
-    const held = CARD_COST * Math.min(open.length, MAX_CARDS - cards);
+    const held = CARD_COST * Math.min(open.length + over.size, MAX_CARDS - cards);
     const left = SMALL_PER_DAY - SPARE - asked - held;
     const isFound = waiting.size < missing.length;
     const gap = left > 0 && isFound ? ((ends - now.getTime()) * Math.max(1, pages)) / left : LONGEST_GAP;

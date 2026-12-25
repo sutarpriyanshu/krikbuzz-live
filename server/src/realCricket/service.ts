@@ -4,7 +4,7 @@ import { realMatches, realTables, realUsage } from '../db/schema.js';
 import { matchNotFound } from '../match/service.js';
 import { dayOf, followed, interestOf, nextFinal, nextTable, PER_DAY, scoresDueAt, usageToday, type CardState, type Usage } from './plan.js';
 import { isComplete, readCard, readMatches, readTable, withScoreOf } from './read.js';
-import { completed, SmallScores } from './small.js';
+import { completed, hasWholeCard, SmallScores } from './small.js';
 import { isWithoutScore, type RealCard, type RealDetail, type RealMatch, type RealOverview } from './types.js';
 
 const API = 'https://cricket.highlightly.net';
@@ -92,7 +92,8 @@ export class RealCricket {
     if (!row) throw matchNotFound();
     const match = completed(row.match, row.small, this.now());
     if (match !== row.match && row.small) {
-      const { at, card } = row.small;
+      const { at } = row.small;
+      const card = hasWholeCard(row.small) ? row.small.card : null;
       return { match, updatedAt: at, card, cardAt: card && at, table: null };
     }
     const { seenAt, cardAt } = row;

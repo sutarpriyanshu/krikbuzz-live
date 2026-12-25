@@ -54,7 +54,8 @@ export interface SmallScore extends Pick<RealMatch, 'status' | 'report' | 'teams
   phase: 'live' | 'finished';
   at: string;
   card: RealCard | null;
-  hasAskedCard: boolean;
+  /** How often its scorecard was asked for. */
+  cardTries: number;
 }
 
 export interface RealInnings {
