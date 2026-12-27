@@ -20,8 +20,8 @@ export function OnNow({ current }: { current: string }) {
 
   return (
     <nav aria-label="Matches on now" className="bg-page">
-      {/* As tall as it will be once the matches arrive, so the score below doesn't jump. */}
-      <ul ref={row} className="mx-auto flex min-h-19 max-w-7xl gap-2 overflow-x-auto p-2 md:min-h-31 md:px-8 md:py-3">
+      {/* As tall as it will be once the matches arrive, so the score below doesn't jump. "relative" keeps hidden labels inside: they would widen the page, and phones then zoom out. */}
+      <ul ref={row} className="relative mx-auto flex min-h-19 max-w-7xl gap-2 overflow-x-auto p-2 md:min-h-31 md:px-8 md:py-3">
         {matches.map(({ id, title, teams, innings, result, venue }) => (
           <li key={id} className="min-w-40 flex-1 shrink-0">
             <a

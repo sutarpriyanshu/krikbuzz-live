@@ -244,7 +244,7 @@ export function WideTable({ label, columns, main, groups }: { label: string; col
   return (
     <>
       {/* Focusable, so that the keyboard can scroll it on a narrow screen. */}
-      <div className="overflow-x-auto pb-3 -outline-offset-2!" tabIndex={0} role="region" aria-label={label}>
+      <div className="relative overflow-x-auto pb-3 -outline-offset-2!" tabIndex={0} role="region" aria-label={label}>
         <table className="w-full text-sm">
           <thead className="border-y border-line bg-page text-muted">
             <tr>

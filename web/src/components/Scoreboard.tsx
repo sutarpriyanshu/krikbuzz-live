@@ -175,7 +175,7 @@ function LatestBalls({ balls }: { balls: Ball[] }) {
     row.current?.scrollTo({ left: row.current.scrollWidth });
   }, [balls.length]);
   return (
-    <div ref={row} tabIndex={0} role="group" aria-label="Latest balls" className="flex min-h-15 items-center gap-1.5 overflow-x-auto border-t border-line px-4">
+    <div ref={row} tabIndex={0} role="group" aria-label="Latest balls" className="relative flex min-h-15 items-center gap-1.5 overflow-x-auto border-t border-line px-4">
       {shown.map((ball, i) => (
         <Fragment key={ball.seq}>
           {i > 0 && shown[i - 1]!.over !== ball.over && <span className="mx-1 h-6 w-px shrink-0 bg-muted/60" />}
