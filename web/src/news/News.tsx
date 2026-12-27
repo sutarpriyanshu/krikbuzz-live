@@ -26,7 +26,7 @@ export function NewsPage() {
             <a href="https://www.gdeltproject.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">
               The GDELT Project
             </a>
-            , and new ones come about every 30 minutes. The articles belong to their papers, and some ask for a subscription.
+            , and new ones come about every 15 minutes. The articles belong to their papers, and some ask for a subscription.
           </>
         }
       >
@@ -37,7 +37,7 @@ export function NewsPage() {
         ) : (
           <div className="card px-4 py-12 text-center">
             <h3 className="title">No headlines yet</h3>
-            <p className="mt-1 text-muted">New ones are looked for every half hour.</p>
+            <p className="mt-1 text-muted">New ones are looked for every 15 minutes.</p>
           </div>
         )}
       </PageBody>

@@ -134,6 +134,13 @@
       "when": 1798393117839,
       "tag": "0018_news",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798394253330,
+      "tag": "0019_news_from_lists",
+      "breakpoints": true
     }
   ]
 }

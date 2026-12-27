@@ -359,7 +359,7 @@ export const smallUsage = pgTable('small_usage', {
   nextAt: timestamp('next_at', { withTimezone: true }).notNull(),
 });
 
-/** The latest headlines, and when to ask for more. It holds one row, shared by all servers. */
+/** The latest headlines, and from which time on the lists of articles are still to be read. It holds one row, shared by all servers. */
 export const news = pgTable('news', {
   id: boolean('id').primaryKey().default(true),
   items: jsonb('items').$type<NewsItem[]>().notNull(),

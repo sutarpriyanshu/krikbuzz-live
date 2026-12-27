@@ -1,121 +1,119 @@
+import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connect, runMigrations } from '../src/db/client.js';
 import { news } from '../src/db/schema.js';
-import { merge, readArticles, tidy } from '../src/news/read.js';
+import { merge, readArticle } from '../src/news/read.js';
 import { CricketNews } from '../src/news/service.js';
 
-const article = (title: string, url: string, seendate = '20261227T120000Z') => ({ url, title, seendate, domain: 'x', language: 'English' });
-const kohli = article('Kohli hits a hundred in Pune', 'https://www.thehindu.com/sport/cricket/kohli/article1.ece');
-const answerOf = (...articles: unknown[]) => JSON.stringify({ articles });
 const at = (time: string) => new Date(`2026-12-27T${time}Z`);
+const now = at('15:00:00');
+const lineOf = (title: string, url: string, more: object = {}) => JSON.stringify({ date: '2026-12-27T12:00:00.000Z', url, title, desc: '', lang: 'en', ...more });
+const kohli = lineOf("Kohli's T20I hundred", 'https://www.thehindu.com/sport/kohli.ece');
 
-describe('reading headlines', () => {
+describe('reading the lists', () => {
   it('names the paper and gives the time', () => {
-    expect(readArticles(answerOf(kohli), at('15:00:00'))).toEqual([{ url: kohli.url, title: kohli.title, source: 'The Hindu', at: '2026-12-27T12:00:00.000Z' }]);
-    expect(readArticles(answerOf(article('England name their squad', 'https://sports.ndtv.com/cricket/squad-1')), at('15:00:00'))).toMatchObject([{ source: 'NDTV' }]);
+    expect(readArticle(kohli, now)).toEqual({ url: 'https://www.thehindu.com/sport/kohli.ece', title: "Kohli's T20I hundred", source: 'The Hindu', at: '2026-12-27T12:00:00.000Z' });
+    expect(readArticle(lineOf('Squad named for the Ashes', 'https://sports.ndtv.com/1'), now)).toMatchObject({ source: 'NDTV' });
+  });
+
+  it('knows a report by its summary', () => {
+    const title = 'Carey takes epic catch with broken finger';
+    expect(readArticle(lineOf(title, 'https://www.theage.com.au/1', { desc: 'He was batting an hour later.' }), now)).toMatchObject({ title });
+    expect(readArticle(lineOf('Shami joins a party', 'https://www.theage.com.au/2', { desc: 'The cricketer said so on Sunday.' }), now)).toBeNull();
   });
 
   it.each([
-    ['a site that is not listed', article('Kohli hits a hundred', 'https://spam.example/cricket/1')],
-    ['a site that only looks like a listed one', article('Kohli hits a hundred', 'https://notwisden.com/cricket/1')],
-    ['an article about something else', article('Kohli meets his fans at a tiger reserve', 'https://www.thehindu.com/movies/actor.ece')],
-    ['fantasy tips', article('IND vs SL Dream11 prediction and tips', 'https://www.crictracker.com/a')],
-    ['an address that is not a web page', article('Kohli hits a hundred', 'javascript:alert(1)//wisden.com')],
-    ['an unprotected address', article('Kohli hits a hundred', 'http://wisden.com/a')],
-    ['an old article that was found again', article('Smith named T20 captain', 'https://www.theroar.com.au/2026/01/18/smith/')],
-    ['an odd article', { title: 5 }],
-  ])('leaves out %s', (_, item) => {
-    expect(readArticles(answerOf(item, kohli), at('15:00:00'))).toHaveLength(1);
-  });
-
-  it('tells an error from an empty answer', () => {
-    expect(readArticles('Please limit requests to one every 5 seconds', at('15:00:00'))).toBeNull();
-    expect(readArticles('{}', at('15:00:00'))).toEqual([]);
+    ['a site that is not listed', lineOf('Kohli out of T20I series', 'https://spam.example/cricket/1')],
+    ['a site that only looks like a listed one', lineOf('Kohli out of T20I series', 'https://notwisden.com/1')],
+    ['an article about something else', lineOf('Hurricane batters Mexico', 'https://www.thehindu.com/1')],
+    ['another language', lineOf('Kohli out of T20I series', 'https://www.thehindu.com/1', { lang: 'ta' })],
+    ['fantasy tips', lineOf('IND vs SL T20I Dream11 prediction', 'https://www.crictracker.com/a')],
+    ['a front page', lineOf('Breaking News, Latest News, Cricket', 'https://www.hindustantimes.com/')],
+    ['a list of articles', lineOf('Topic | Big Bash | The Age', 'https://www.theage.com.au/topic/1')],
+    ['an address that is not a web page', lineOf('Kohli out of T20I series', 'javascript:alert(1)//wisden.com')],
+    ['an unprotected address', lineOf('Kohli out of T20I series', 'http://wisden.com/a')],
+    ['an old article that was found again', lineOf('Smith named T20 captain', 'https://www.theroar.com.au/2026/01/18/smith/')],
+    ['a broken line', '{"lang":"en","title":"cricket'],
+  ])('leaves out %s', (_, line) => {
+    expect(readArticle(line, now)).toBeNull();
   });
 
   it.each([
-    ['Jamieson equals Hadlee 45 - year - old record | The Shillong Times', '/2026/12/27/jamieson-equals-hadlees-45-year-old-record/', "Jamieson equals Hadlee's 45-year-old record"],
-    ['Historic ! Root first to 7 , 000 runs', '/historic-root', 'Historic! Root first to 7,000 runs'],
-    ['  He doesnt miss : Dube on India total of 259 / 6 ( 20 ov )', '', "He doesn't miss: Dube on India total of 259/6 (20 ov)"],
-    ['They were out , and theyre fine', '', "They were out, and they're fine"],
-  ])('tidies %s', (title, path, tidied) => {
-    expect(tidy(title, path)).toBe(tidied);
+    ['England lead in Test series - Daily Excelsior', 'https://www.dailyexcelsior.com/1', 'England lead in Test series'],
+    ['India sweep T20I series 3-0 - OrissaPOST', 'https://www.orissapost.com/1', 'India sweep T20I series 3-0'],
+    ['Murphy takes first wicket | The Age', 'https://www.theage.com.au/1', 'Murphy takes first wicket'],
+    ['Pant - the wicket keeper - is back', 'https://www.theage.com.au/1', 'Pant - the wicket keeper - is back'],
+  ])('tidies %s', (title, url, tidied) => {
+    expect(readArticle(lineOf(title, url), now)?.title).toBe(tidied);
   });
 
   it('puts the newest first, without copies or old ones', () => {
-    const [first] = readArticles(answerOf(kohli), at('15:00:00'))!;
-    const copy = { ...first!, url: 'https://wisden.com/copy', title: 'Kohli hits a hundred in Pune!', at: '2026-12-27T13:00:00.000Z' };
-    const later = { ...first!, url: 'https://wisden.com/b', title: 'Rain in Durban', at: '2026-12-27T14:00:00.000Z' };
-    const old = { ...first!, url: 'https://wisden.com/c', title: 'Old story', at: '2026-12-20T14:00:00.000Z' };
-    expect(merge([first!, copy, old, later, later], at('15:00:00'))).toEqual([later, first]);
+    const first = readArticle(kohli, now)!;
+    const copy = { ...first, url: 'https://wisden.com/copy', title: 'Kohli’s T20I Hundred', at: '2026-12-27T13:00:00.000Z' };
+    const later = { ...first, url: 'https://wisden.com/b', title: 'Rain in Durban', at: '2026-12-27T14:00:00.000Z' };
+    const old = { ...first, url: 'https://wisden.com/c', title: 'Old story', at: '2026-12-20T14:00:00.000Z' };
+    expect(merge([copy, first, old, later, later], now)).toEqual([later, first]);
   });
-});
-
-it('keeps the better written copy of a headline, with the time of the first', () => {
-  const poor = { url: 'https://prokerala.com/1', title: 'Hadlee record falls', source: 'Prokerala', at: '2026-12-27T12:00:00.000Z' };
-  const good = { url: 'https://ianslive.in/1', title: "Hadlee's record falls", source: 'IANS', at: '2026-12-27T13:00:00.000Z' };
-  const kept = { ...good, at: poor.at };
-  expect(merge([good, poor], at('15:00:00'))).toEqual([kept]);
-  expect(merge([kept, poor, good], at('15:00:00'))).toEqual([kept]);
 });
 
 describe('the news timer', () => {
   const { db, pool } = connect(process.env.TEST_DATABASE_URL!);
-  let now = at('12:30:00');
-  let answer = answerOf(kohli);
+  let time = now;
   let asked: string[] = [];
-  let busyFor = 0;
+  let files: Record<string, Response | Buffer> = {};
   const fetcher = (async (url: string) => {
-    asked.push(url);
-    return busyFor-- > 0 ? new Response('Please limit requests', { status: 429 }) : new Response(answer);
+    const name = url.replace('https://news.example/gdeltv3/gal/', '').replace('.gal.json.gz', '');
+    asked.push(name);
+    const file = files[name];
+    if (file instanceof Response) return file;
+    return file ? new Response(new Uint8Array(file)) : new Response('none', { status: 404 });
   }) as unknown as typeof fetch;
-  const start = () => new CricketNews(db, 'https://news.example', { fetcher, now: () => now, pauseMs: 0 });
+  const start = () => new CricketNews(db, 'https://news.example', { fetcher, now: () => time });
 
   beforeAll(() => runMigrations(pool));
   beforeEach(async () => {
     await db.delete(news);
-    now = at('12:30:00');
-    answer = answerOf(kohli);
+    await db.insert(news).values({ items: [], nextAt: at('14:30:00') });
+    time = now;
     asked = [];
-    busyFor = 0;
+    files = { '20261227143100': gzipSync(`${kohli}\n${lineOf('Weather', 'https://wisden.com/w')}\n`) };
   });
   afterAll(() => pool.end());
 
-  it('asks every half hour, once for all servers', async () => {
+  it('reads each file once, for all servers', async () => {
     const [one, two] = [start(), start()];
     await Promise.all([one.tick(), two.tick()]);
-    expect(asked).toHaveLength(1);
-    expect(await two.overview()).toMatchObject({ updatedAt: now.toISOString(), items: [{ title: kohli.title }] });
-    now = at('12:59:00');
+    expect(asked).toEqual(['20261227143000', '20261227143100', '20261227143200', '20261227143300', '20261227143400']);
+    expect(await two.overview()).toMatchObject({ updatedAt: time.toISOString(), items: [{ title: "Kohli's T20I hundred" }] });
+    time = at('15:02:00');
     await one.tick();
-    expect(asked).toHaveLength(1);
-    now = at('13:00:00');
+    expect(asked).toHaveLength(5);
+    time = at('15:03:00');
     await one.tick();
-    expect(asked).toHaveLength(2);
+    expect(asked.slice(5)).toContain('20261227144500');
   });
 
-  it('tries a few times while the service is busy', async () => {
+  it('starts with the last day and catches up in steps', async () => {
+    await db.delete(news);
     const service = start();
-    busyFor = 3;
     await service.tick();
-    expect(asked).toHaveLength(4);
-    expect(await service.status()).toMatchObject({ items: 1, lastError: null });
-    busyFor = 9;
-    now = at('13:00:00');
+    expect(asked[0]).toBe('20261226150000');
+    expect(asked).toHaveLength(40);
     await service.tick();
-    expect(asked).toHaveLength(9);
-    expect(await service.status()).toMatchObject({ items: 1, lastError: 'HTTP 429: Please limit requests' });
+    expect(asked[40]).toBe('20261226170000');
   });
 
-  it('keeps the headlines when the service fails, and tries again sooner', async () => {
+  it.each([
+    ['fails', () => new Response('no', { status: 503 })],
+    ['breaks off', () => gzipSync(kohli.repeat(50)).subarray(0, 60)],
+  ])('reads a file again if it %s, and keeps the headlines', async (_, broken) => {
     const service = start();
     await service.tick();
-    answer = 'Please limit requests';
-    now = at('13:00:00');
+    files['20261227144600'] = broken();
+    time = at('15:05:00');
     await service.tick();
-    expect(await service.status()).toMatchObject({ items: 1, lastError: 'HTTP 200: Please limit requests' });
-    now = at('13:05:00');
-    answer = answerOf(article('Rain stops the second Test', 'https://wisden.com/rain', '20261227T130400Z'));
+    expect(await service.status()).toMatchObject({ items: 1, lastError: expect.any(String) });
+    files['20261227144600'] = gzipSync(lineOf('Rain stops the second Test', 'https://wisden.com/rain'));
     await service.tick();
     expect(await service.status()).toMatchObject({ items: 2, lastError: null });
   });

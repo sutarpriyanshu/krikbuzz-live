@@ -34,7 +34,7 @@ const schema = z
     /** Where the results of real leagues come from. `off` loads none, which suits tests. */
     LEAGUE_DATA_URL: z.union([z.literal('off'), z.url({ protocol: /^https?$/ })]).default('https://cricsheet.org'),
     /** Where headlines about real cricket come from. `off` loads none, which suits tests. */
-    NEWS_URL: z.union([z.literal('off'), z.url({ protocol: /^https?$/ })]).default('https://api.gdeltproject.org'),
+    NEWS_URL: z.union([z.literal('off'), z.url({ protocol: /^https?$/ })]).default('https://storage.googleapis.com/data.gdeltproject.org'),
     ADMIN_EMAIL: z.email().optional(),
     ADMIN_PASSWORD: z.string().min(12, 'must be at least 12 characters').optional(),
   })

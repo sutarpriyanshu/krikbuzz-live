@@ -126,11 +126,12 @@ There is no ball by ball for these matches, because the source has none. Without
 
 ## How the cricket news works
 
-The News page shows headlines from about 45 papers, agencies and cricket sites. They come from [The GDELT Project](https://www.gdeltproject.org), which follows news around the world, needs no key, and lets anyone show its data with a credit and a link.
+The News page shows headlines from about 50 papers, agencies and cricket sites. They come from the article lists of [The GDELT Project](https://www.gdeltproject.org), which follows news around the world, needs no key, and lets anyone show its data with a credit and a link.
 
-- Like the scores, a timer on the server asks, every 30 minutes (5 after a failure), once for all servers. The service often says it is busy, because a free host shares its address with other apps, so each update tries up to five times, 9 seconds apart. `/api/status` shows the last error under `news`.
+- GDELT publishes the lists as files every 15 minutes. Its search service would be simpler, but it often refuses requests from a free host, which shares its address with other apps.
+- A timer on the server reads each new file once, for all servers, about 20 minutes after its time. It reads line by line, so the live balls don't wait. After a pause it catches up with the last day. `/api/status` shows the last error under `news`.
 - Only the headline, its paper and its time are kept, for three days. There are no copied articles or pictures: each headline opens at its paper.
-- `server/src/news/read.ts` lists the papers and repairs the headlines, which arrive without apostrophes. It leaves out articles that aren't about cricket, betting tips, fantasy teams, and copies of the same headline.
+- `server/src/news/read.ts` lists the papers and decides what is cricket news. It leaves out betting tips, fantasy teams, and copies of the same headline.
 
 ## How the Super League works
 
