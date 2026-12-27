@@ -91,6 +91,7 @@ These live in the dashboard because Railway retires `railway.json` on 1 January 
 | `GET /api/alerts/key` | Anyone | `publicKey`, which a browser needs to subscribe to wicket alerts |
 | `POST /api/matches/:id/alerts` | Anyone, 20 a minute | Body is the browser's push subscription: `endpoint` and `keys`. 201 with `until`, an hour from now |
 | `POST /api/matches/:id/alerts/off` | Anyone, 20 a minute | Body `{ "endpoint": "..." }`. Stops the alerts |
+| `GET /api/news` | Anyone | `items`, the latest cricket headlines with `title`, `source`, `url` and `at`, and `updatedAt` |
 | `GET /api/status` | Anyone | This server's `instance`, `realtime` mode, `viewers`, `time` on the clock that stamps balls, how long the last 100 balls took to store (`storeMs`), how many network packets were sent again (`packetResends`), and how the AI models and wicket alerts are doing |
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | See below |
 
@@ -122,6 +123,14 @@ With `HIGHLIGHTLY_API_KEY` set, the server gets scores of matches around the wor
 Highlightly lists many small matches without a score. With `CRICKETDATA_API_KEY` set, `server/src/realCricket/small.ts` looks those up at [CricketData](https://cricketdata.org), which has another 100 free requests a day. It asks only while such a match is on, every 5 to 45 minutes, and gets up to four final scorecards a day, because each of them counts as ten requests.
 
 There is no ball by ball for these matches, because the source has none. Without the key, the pages show only the schedule. `/api/status` shows the day's count and the last error.
+
+## How the cricket news works
+
+The News page shows headlines from about 45 papers, agencies and cricket sites. They come from [The GDELT Project](https://www.gdeltproject.org), which follows news around the world, needs no key, and lets anyone show its data with a credit and a link.
+
+- Like the scores, a timer on the server asks, every 30 minutes (5 after a failure), once for all servers. `/api/status` shows the last error under `news`.
+- Only the headline, its paper and its time are kept, for three days. There are no copied articles or pictures: each headline opens at its paper.
+- `server/src/news/read.ts` lists the papers and repairs the headlines, which arrive without apostrophes. It leaves out articles that aren't about cricket, betting tips, fantasy teams, and copies of the same headline.
 
 ## How the Super League works
 

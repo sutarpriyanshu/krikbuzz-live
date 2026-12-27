@@ -1,5 +1,6 @@
 import type { Route } from '../app/route';
 import { RealMatchPage } from '../realCricket/RealMatchPage';
+import { NewsPage } from '../news/News';
 import { LeaguePage } from './LeaguePage';
 import { LeaguesPage } from './LeaguesPage';
 import { MatchPage } from './MatchPage';
@@ -14,6 +15,8 @@ export function Leagues({ route }: { route: Exclude<Route, { page: 'live' | 'sup
   switch (route.page) {
     case 'leagues':
       return <LeaguesPage />;
+    case 'news':
+      return <NewsPage />;
     case 'league':
       return <LeaguePage key={`${route.id} ${route.series}`} {...route} />;
     case 'rankings':

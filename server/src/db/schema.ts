@@ -18,6 +18,7 @@ import { BUCKETS, type Bucket } from '../cricket/predictions.js';
 import type { Score } from '../cricket/scoring.js';
 import type { BallDetail, Extra, Fixture, MatchState, Wicket } from '../cricket/types.js';
 import type { InningsLine, Stage } from '../superLeague/types.js';
+import type { NewsItem } from '../news/types.js';
 import type { RealCard, RealGroup, RealMatch, SmallScore } from '../realCricket/types.js';
 import type { Card, Format, Photo } from '../leagues/types.js';
 
@@ -355,6 +356,14 @@ export const smallUsage = pgTable('small_usage', {
   day: text('day').notNull(),
   asked: integer('asked').notNull(),
   cards: integer('cards').notNull(),
+  nextAt: timestamp('next_at', { withTimezone: true }).notNull(),
+});
+
+/** The latest headlines, and when to ask for more. It holds one row, shared by all servers. */
+export const news = pgTable('news', {
+  id: boolean('id').primaryKey().default(true),
+  items: jsonb('items').$type<NewsItem[]>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
   nextAt: timestamp('next_at', { withTimezone: true }).notNull(),
 });
 

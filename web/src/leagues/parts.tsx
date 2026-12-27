@@ -44,7 +44,7 @@ export function PageHead({ back, title, aside, children }: { back?: { href: stri
 }
 
 /** `note` takes the place of the credits for real matches. */
-export function PageBody({ note, children }: { note?: string; children: ReactNode }) {
+export function PageBody({ note, children }: { note?: ReactNode; children: ReactNode }) {
   if (note) {
     return (
       <div className={BODY}>

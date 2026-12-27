@@ -1,4 +1,4 @@
-import { groundsLink, readRoute, seriesLink, superLeagueLink, useHash, useScrollMemory, type Route } from './app/route';
+import { groundsLink, newsLink, readRoute, seriesLink, superLeagueLink, useHash, useScrollMemory, type Route } from './app/route';
 import { worldOf, type World } from './app/world';
 import { CentrePage } from './centre/CentrePage';
 import { AccountMenu, useAccount } from './components/Account';
@@ -32,6 +32,7 @@ const SECTIONS: Record<World, Section[]> = {
       icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M9 5c3 4 3 10 0 14M15 5c-3 4-3 10 0 14',
       pages: ['leagues', 'league', 'real', 'match', 'player'],
     },
+    { name: 'News', href: newsLink, icon: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 12h5M8 15h5', pages: ['news'] },
     { name: 'Series', href: seriesLink(), icon: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', pages: ['series'] },
     { name: 'Teams', href: '#/teams', icon: 'M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M3 19c0-4 3-5 6-5s6 1 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .5 3 2 3 5', pages: ['teams', 'team'] },
     { name: 'Rankings', href: '#/rankings', icon: 'M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10', pages: ['rankings'] },

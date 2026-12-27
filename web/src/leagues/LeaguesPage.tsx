@@ -4,6 +4,7 @@ import { leagueLink, playerLink, teamLink } from '../app/route';
 import { Crest } from '../components/Crest';
 import { Tabs } from '../components/Tabs';
 import { plural } from '../feed/describe';
+import { TopNews } from '../news/News';
 import { fixtureDay, matchCount, timeOf } from './format';
 import { PageBody, PageHead, Panel, ResultRow, Waiting } from './parts';
 import { Avatar } from './PlayerPhoto';
@@ -67,6 +68,7 @@ function Dashboard() {
   return (
     <>
       <RealMatches overview={loaded.data} />
+      <TopNews />
       <Panel title="Leagues and tournaments">
         <Tabs
           label="Leagues and tournaments"

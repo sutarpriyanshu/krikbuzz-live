@@ -21,6 +21,7 @@ import { Bus, type MatchEvent } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { packetResends } from './realtime/resends.js';
 import { serveSockets } from './realtime/socket.js';
+import { CricketNews } from './news/service.js';
 import { RealCricket } from './realCricket/service.js';
 import { SuperLeague } from './superLeague/service.js';
 import { WhatIfService } from './whatIf/service.js';
@@ -69,6 +70,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   const leagueIntervalMs = config.BALL_INTERVAL_MS * LEAGUE_PACE;
   const superLeague = new SuperLeague(db, matches, { ballMs: leagueIntervalMs });
   const realCricket = new RealCricket(db, config.HIGHLIGHTLY_API_KEY, { smallKey: config.CRICKETDATA_API_KEY });
+  const news = new CricketNews(db, config.NEWS_URL);
   const whatIf = new WhatIfService(matches, ai);
   // Done before the first ball, because it holds everything else up for a moment.
   prepareForecast();
@@ -91,6 +93,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
     leagues,
     superLeague,
     realCricket,
+    news,
     status: async () => ({
       instance: bus.instance,
       realtime: bus.mode,
@@ -101,6 +104,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       alerts: alerts.status(),
       leagues: await leagues.status(),
       realCricket: await realCricket.status(),
+      news: await news.status(),
       storage: await storageUsed(db),
       time: await matches.clock(),
     }),
@@ -113,6 +117,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
   await app.listen({ host: config.HOST, port: config.PORT });
   chat.recheckRecent().catch((error) => app.log.error(error, 'Chat messages were not rechecked'));
   const realScores = realCricket.start();
+  const newsUpdates = news.start();
   const bowling = startBowling({
     pool,
     service: matches,
@@ -129,6 +134,7 @@ export async function startServer(config: Config, options: { ai?: Ai } = {}) {
       await Promise.all([bowling.stop(), loads.stop()]);
       clearInterval(viewerReports);
       realScores.close();
+      newsUpdates.close();
       commentary.close();
       sockets.close();
       hub.close();

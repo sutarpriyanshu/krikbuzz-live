@@ -7,7 +7,7 @@ describe('simulation and real cricket', () => {
     expect(worldOf(readRoute(hash))).toBe('simulation');
   });
 
-  it.each(['#/leagues', '#/leagues/ipl', '#/series', '#/series/Ashes', '#/teams', '#/team/India', '#/rankings', '#/real/1', '#/match/1', '#/player/1'])(
+  it.each(['#/leagues', '#/leagues/ipl', '#/series', '#/series/Ashes', '#/teams', '#/team/India', '#/rankings', '#/news', '#/real/1', '#/match/1', '#/player/1'])(
     'keeps %s with real cricket',
     (hash) => {
       expect(worldOf(readRoute(hash))).toBe('real');
