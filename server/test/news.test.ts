@@ -64,11 +64,12 @@ describe('the news timer', () => {
   let now = at('12:30:00');
   let answer = answerOf(kohli);
   let asked: string[] = [];
+  let busyFor = 0;
   const fetcher = (async (url: string) => {
     asked.push(url);
-    return new Response(answer);
+    return busyFor-- > 0 ? new Response('Please limit requests', { status: 429 }) : new Response(answer);
   }) as unknown as typeof fetch;
-  const start = () => new CricketNews(db, 'https://news.example', { fetcher, now: () => now });
+  const start = () => new CricketNews(db, 'https://news.example', { fetcher, now: () => now, pauseMs: 0 });
 
   beforeAll(() => runMigrations(pool));
   beforeEach(async () => {
@@ -76,6 +77,7 @@ describe('the news timer', () => {
     now = at('12:30:00');
     answer = answerOf(kohli);
     asked = [];
+    busyFor = 0;
   });
   afterAll(() => pool.end());
 
@@ -90,6 +92,19 @@ describe('the news timer', () => {
     now = at('13:00:00');
     await one.tick();
     expect(asked).toHaveLength(2);
+  });
+
+  it('tries a few times while the service is busy', async () => {
+    const service = start();
+    busyFor = 3;
+    await service.tick();
+    expect(asked).toHaveLength(4);
+    expect(await service.status()).toMatchObject({ items: 1, lastError: null });
+    busyFor = 9;
+    now = at('13:00:00');
+    await service.tick();
+    expect(asked).toHaveLength(9);
+    expect(await service.status()).toMatchObject({ items: 1, lastError: 'HTTP 429: Please limit requests' });
   });
 
   it('keeps the headlines when the service fails, and tries again sooner', async () => {

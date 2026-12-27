@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { and, eq, lte } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { news } from '../db/schema.js';
@@ -8,6 +9,10 @@ const TICK_MS = 60_000;
 const TIMEOUT_MS = 20_000;
 const GAP_MS = 30 * 60_000;
 const GAP_AFTER_ERROR_MS = 5 * 60_000;
+/** The service answers one request every 5 seconds from each address, and a free host shares its address with other apps. */
+const TRIES = 5;
+const PAUSE_MS = 9000;
+const BUSY = 429;
 const CACHE_MS = 60_000;
 const MAX_BYTES = 1_000_000;
 /** The service refuses a long query, so the choice of papers is made here. */
@@ -26,7 +31,7 @@ export class CricketNews {
     private db: Db,
     /** `off` asks for nothing. */
     private url: string,
-    private options: { fetcher?: typeof fetch; now?: () => Date } = {},
+    private options: { fetcher?: typeof fetch; now?: () => Date; pauseMs?: number } = {},
   ) {}
 
   /** Looks once a minute whether an update is due. */
@@ -56,7 +61,7 @@ export class CricketNews {
       .where(and(eq(news.id, true), lte(news.nextAt, now)))
       .returning();
     if (!mine) return;
-    const found = await this.ask();
+    const found = await this.askPatiently();
     if (!found) return;
     await this.db.update(news).set({ items: merge([...mine.items, ...found], now), updatedAt: now, nextAt: inMs(GAP_MS) });
     this.cached = undefined;
@@ -79,6 +84,14 @@ export class CricketNews {
     return this.options.now?.() ?? new Date();
   }
 
+  private async askPatiently() {
+    for (let tries = 1; ; tries++) {
+      const { found, isBusy } = await this.ask();
+      if (found || !isBusy || tries === TRIES) return found;
+      await setTimeout(this.options.pauseMs ?? PAUSE_MS);
+    }
+  }
+
   private async ask() {
     const options = new URLSearchParams({ query: QUERY, mode: 'artlist', format: 'json', timespan: '3d', sort: 'datedesc', maxrecords: '250' });
     try {
@@ -86,10 +99,10 @@ export class CricketNews {
       const text = await response.text();
       const found = response.ok && text.length < MAX_BYTES ? readArticles(text, this.now()) : null;
       this.lastError = found ? null : `HTTP ${response.status}: ${text.slice(0, 100)}`;
-      return found;
+      return { found, isBusy: response.status === BUSY };
     } catch (error) {
       this.lastError = (error as Error).name;
-      return null;
+      return { found: null, isBusy: false };
     }
   }
 }
