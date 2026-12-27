@@ -38,7 +38,7 @@ function MatchList({ matches }: { matches: RealMatch[] }) {
   const shown = isOpen ? matches : matches.slice(0, FIRST);
   return (
     <>
-      <ul className="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
         {shown.map((match) => (
           <li key={match.id} className="bg-surface">
             <MatchItem match={match} />

@@ -75,7 +75,7 @@ function Dashboard() {
           tabs={SECTIONS.map(({ id, title }) => ({
             name: title,
             content: (
-              <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-3">
                 {leagues
                   .filter(({ section }) => section === id)
                   .map((league) => (

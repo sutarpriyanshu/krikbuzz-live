@@ -36,7 +36,7 @@ export function RealMatches({ overview }: { overview: Overview }) {
       ))}
       {next.length > 0 && (
         <Panel title="Next matches">
-          <ul className="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
+          <ul className="grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-y-0">
             {next.map((fixture) => (
               <FixtureRow key={fixture.id} fixture={fixture} withContest />
             ))}

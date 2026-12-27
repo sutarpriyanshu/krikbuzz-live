@@ -57,7 +57,7 @@ function Scorecard({ card: { innings, batters, bowlers, isFinal } }: { card: Rea
     <>
       {!isFinal && batters.length + bowlers.length > 0 && (
         <Panel title="In the middle">
-          <ul className="grid gap-x-8 px-4 pb-4 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-8 px-4 pb-4 md:grid-cols-2">
             {batters.map(({ name, runs, balls }) => (
               <Figure key={name} name={name} value={`${runs} (${balls})`} />
             ))}
